@@ -93,11 +93,11 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 ## Next
 
-Complete the focused Home reliability PR and its preview/failure recovery gates.
-Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence and consider the compact editorial FAQ
-below the approved landing experience. Evaluate MMR with human listening feedback
-before changing default recommendation ranking.
+Review the existing Auth candidates #317/#318 and the isolated OG recovery
+candidate; require exact-head CI and preview verification before integration.
+Continue [SEO #305](https://github.com/francozeta/kocteau/issues/305) with
+indexability/Search Console evidence. Do not add an FAQ to the landing.
+Evaluate MMR with human listening feedback before changing default ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,
 #267 React 419 attribution and #228 catalog invalidation. #243, #242,
