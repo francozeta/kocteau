@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 // Keep the app shell and navigation usable when a private feed read fails.
@@ -7,6 +9,19 @@ export default function MainRouteError({ reset }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  useEffect(() => {
+    function recover() {
+      startTransition(() => {
+        router.refresh();
+        reset();
+      });
+    }
+    window.addEventListener("online", recover);
+    return () => window.removeEventListener("online", recover);
+  }, [router, reset]);
+
   return (
     <section
       role="alert"
@@ -16,8 +31,8 @@ export default function MainRouteError({ reset }: {
       <p className="max-w-sm text-sm leading-6 text-muted-foreground">
         We could not load this page. Your reviews and account are still here.
       </p>
-      <Button type="button" variant="outline" onClick={reset}>
-        Try again
+      <Button type="button" variant="outline" disabled={isPending} onClick={() => startTransition(() => { router.refresh(); reset(); })}>
+        {isPending ? "Retrying…" : "Try again"}
       </Button>
     </section>
   );

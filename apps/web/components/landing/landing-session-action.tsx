@@ -13,16 +13,40 @@ export default function LandingSessionAction() {
   useEffect(() => {
     let alive = true;
     const auth = supabaseBrowser().auth;
-    void auth.getSession().then(({ data }) => {
-      if (alive) setAuthenticated(Boolean(data.session?.user));
-    }).catch(() => {
-      // Public landing still works if a browser rejects session storage.
+    let generation = 0;
+    let checking = false;
+    async function recoverSession(reconnected = false) {
+      if (checking) return;
+      checking = true;
+      const started = generation;
+      try {
+        const { data, error } = await auth.getSession();
+        if (!alive || error || started !== generation) return;
+        const hasSession = Boolean(data.session?.user);
+        setAuthenticated(hasSession);
+        // A root landing reached during an outage can re-enter the app once.
+        // /home remains an explicit public alias, and the server verifies Auth.
+        if (reconnected && hasSession && window.location.pathname === "/") {
+          window.location.reload();
+        }
+      } catch {
+        // Public landing remains available during a transport failure.
+      } finally {
+        checking = false;
+      }
+    }
+    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+      generation += 1;
+      if (alive && (session || navigator.onLine || event === "SIGNED_OUT")) {
+        setAuthenticated(Boolean(session?.user));
+      }
     });
-    const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
-      if (alive) setAuthenticated(Boolean(session?.user));
-    });
+    const handleOnline = () => { void recoverSession(true); };
+    window.addEventListener("online", handleOnline);
+    void recoverSession();
     return () => {
       alive = false;
+      window.removeEventListener("online", handleOnline);
       subscription.unsubscribe();
     };
   }, []);

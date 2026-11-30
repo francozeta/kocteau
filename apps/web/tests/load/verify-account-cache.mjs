@@ -65,6 +65,11 @@ const bundle = await build({
             else notify(accountId, event);
           };
           export function supabaseBrowser() { return { auth: {
+            async getSession() {
+              window.fixtureSessionChecks = (window.fixtureSessionChecks || 0) + 1;
+              const id = localStorage.getItem("fixture:account");
+              return { data: {session: id ? {user: {id}} : null}, error: null };
+            },
             onAuthStateChange(callback) {
               callbacks.add(callback);
               window.fixtureAuthReady = true;
@@ -120,6 +125,15 @@ try {
   const documents = await page.evaluate(() => sessionStorage.getItem("fixture:documents"));
   await page.evaluate(() => window.emitAuth("listener-a", "TOKEN_REFRESHED"));
   await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("fixture:documents")), documents);
+  // A disconnected initial callback must not send a known viewer to login.
+  await context.setOffline(true);
+  await page.evaluate(() => window.emitAuth(null, "INITIAL_SESSION"));
+  assert.equal(page.url(), target);
+  assert.equal(await page.locator('[data-account="listener-a"]').textContent(), "listener-a");
+  await page.evaluate(() => localStorage.setItem("fixture:account", "listener-a"));
+  await context.setOffline(false);
+  await page.waitForFunction(() => window.fixtureSessionChecks === 1);
   assert.equal(await page.evaluate(() => sessionStorage.getItem("fixture:documents")), documents);
   await page.evaluate(() => window.startRead());
   await Promise.all([

@@ -34,14 +34,20 @@ export default function Providers({ children, accountId }: {
 
   React.useEffect(() => {
     let navigating = false;
-    const { data: { subscription } } = supabaseBrowser().auth.onAuthStateChange(
-      (event, session) => {
-        if (navigating) return;
+    let disposed = false;
+    let reconciling = false;
+    let authGeneration = 0;
+    const auth = supabaseBrowser().auth;
+    function reconcile(event: string, browserAccountId: string | null) {
+        if (disposed || navigating) return;
+        // A missing initial session while disconnected is not an explicit logout.
+        // Actual sign-out and account changes must still clear private caches.
+        if (!navigator.onLine && !browserAccountId && event !== "SIGNED_OUT") return;
         let storage: Storage | null = null;
         try { storage = window.sessionStorage; } catch {}
         const path = accountTransitionPath({
           serverAccountId: accountId,
-          browserAccountId: session?.user.id ?? null,
+          browserAccountId,
           event,
           currentPath: window.location.href,
           storage,
@@ -52,9 +58,32 @@ export default function Providers({ children, accountId }: {
         // Server-rendered viewer props must change with the cookie, too.
         if (path === window.location.href) window.location.reload();
         else window.location.replace(path);
-      },
-    );
-    return () => subscription.unsubscribe();
+    }
+    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+      authGeneration += 1;
+      reconcile(event, session?.user.id ?? null);
+    });
+    async function recoverSession() {
+      if (disposed || navigating || reconciling) return;
+      reconciling = true;
+      const generation = authGeneration;
+      try {
+        const { data, error } = await auth.getSession();
+        if (!error && !disposed && generation === authGeneration && navigator.onLine) {
+          reconcile("INITIAL_SESSION", data.session?.user.id ?? null);
+        }
+      } catch {
+        // An unavailable network is not an account transition.
+      } finally {
+        reconciling = false;
+      }
+    }
+    window.addEventListener("online", recoverSession);
+    return () => {
+      disposed = true;
+      window.removeEventListener("online", recoverSession);
+      subscription.unsubscribe();
+    };
   }, [accountId]);
 
   return (
