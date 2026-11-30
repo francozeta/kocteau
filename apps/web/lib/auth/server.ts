@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { classifySessionClaims } from "@/lib/auth/proxy-session-policy";
 import {
   isLegacyTasteOnboardedColumnError,
   VIEWER_CONTEXT_READ_BUDGET_MS,
@@ -62,7 +63,11 @@ export const getCurrentUserId = cache(async (): Promise<string | null> => {
   const { data, error } = await supabase.auth.getClaims();
   const subject = data?.claims?.sub;
 
-  return !error && typeof subject === "string" ? subject : null;
+  const outcome = classifySessionClaims(typeof subject === "string" && subject.length > 0, error);
+  if (outcome === "unavailable") {
+    throw new Error("Authentication temporarily unavailable");
+  }
+  return outcome === "authenticated" && typeof subject === "string" ? subject : null;
 });
 
 const getCurrentViewerContext = cache(async (): Promise<CurrentViewerContext | null> => {

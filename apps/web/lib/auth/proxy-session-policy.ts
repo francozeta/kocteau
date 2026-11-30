@@ -1,16 +1,27 @@
 // Session-cookie refresh and authorization decisions for the Next.js 16 Proxy.
 // This module has no Next.js runtime dependency so edge cases can be unit tested.
+const INVALID_SESSION_CODES = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "invalid_refresh_token",
+  "invalid_grant",
+  "session_not_found",
+  "session_expired",
+  "bad_jwt",
+  "invalid_jwt",
+]);
+
 export function isTransientAuthFailure(error: unknown): boolean {
   if (!error || typeof error !== "object") return true;
   const info = error as { status?: number; name?: string; code?: string };
-  if (info.name === "AuthRetryableFetchError" || info.name === "TypeError") {
+  // An HTTP/transport failure must never be interpreted as logout, even if
+  // the error includes a generic invalid-session code.
+  if (info.status === 429 || (typeof info.status === "number" && info.status >= 500) ||
+      info.name === "AuthRetryableFetchError" || info.name === "TypeError") {
     return true;
   }
-  if (typeof info.status === "number") {
-    return info.status === 429 || info.status >= 500;
-  }
-  // Unknown failures must not turn an existing session into a false logout.
-  return true;
+  if (info.name === "AuthSessionMissingError") return false;
+  return !info.code || !INVALID_SESSION_CODES.has(info.code);
 }
 
 export function classifySessionClaims(

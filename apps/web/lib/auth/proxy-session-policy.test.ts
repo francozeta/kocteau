@@ -18,8 +18,19 @@ test("Auth 503, 504, 429 and network failures are NOT anonymous sessions", () =>
     new TypeError("fetch failed"),
     { code: "unexpected_failure" },
   ]) assert.equal(classifySessionClaims(false, error), "unavailable");
-  assert.equal(classifySessionClaims(false, { status: 401 }), "anonymous");
-  assert.equal(classifySessionClaims(false, { status: 403 }), "anonymous");
+  for (const error of [
+    { status: 401 }, { status: 403 }, { status: 0 },
+    { status: 503, code: "invalid_grant" },
+    { status: 429, code: "session_expired" },
+  ]) assert.equal(classifySessionClaims(false, error), "unavailable");
+});
+
+test("only explicit invalid or missing sessions are anonymous", () => {
+  for (const error of [
+    { name: "AuthSessionMissingError" },
+    { status: 400, code: "refresh_token_not_found" },
+    { status: 401, code: "invalid_jwt" },
+  ]) assert.equal(classifySessionClaims(false, error), "anonymous");
 });
 
 test("session refresh cookies must mark the response private and preserve expiry headers", () => {
