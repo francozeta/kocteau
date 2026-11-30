@@ -15,7 +15,14 @@ export default function LandingSessionAction() {
     const auth = supabaseBrowser().auth;
     let generation = 0;
     let checking = false;
-    async function recoverSession(reconnected = false) {
+    let reconnectRequested = false;
+    function enterRecoveredRoot(hasSession: boolean) {
+      if (alive && reconnectRequested && navigator.onLine && hasSession && window.location.pathname === "/") {
+        reconnectRequested = false;
+        window.location.reload();
+      }
+    }
+    async function recoverSession() {
       if (checking) return;
       checking = true;
       const started = generation;
@@ -26,9 +33,7 @@ export default function LandingSessionAction() {
         setAuthenticated(hasSession);
         // A root landing reached during an outage can re-enter the app once.
         // /home remains an explicit public alias, and the server verifies Auth.
-        if (reconnected && hasSession && window.location.pathname === "/") {
-          window.location.reload();
-        }
+        enterRecoveredRoot(hasSession);
       } catch {
         // Public landing remains available during a transport failure.
       } finally {
@@ -39,9 +44,13 @@ export default function LandingSessionAction() {
       generation += 1;
       if (alive && (session || navigator.onLine || event === "SIGNED_OUT")) {
         setAuthenticated(Boolean(session?.user));
+        enterRecoveredRoot(Boolean(session?.user));
       }
     });
-    const handleOnline = () => { void recoverSession(true); };
+    const handleOnline = () => {
+      reconnectRequested = true;
+      void recoverSession();
+    };
     window.addEventListener("online", handleOnline);
     void recoverSession();
     return () => {

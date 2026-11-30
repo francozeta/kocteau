@@ -39,25 +39,25 @@ export default function Providers({ children, accountId }: {
     let authGeneration = 0;
     const auth = supabaseBrowser().auth;
     function reconcile(event: string, browserAccountId: string | null) {
-        if (disposed || navigating) return;
-        // A missing initial session while disconnected is not an explicit logout.
-        // Actual sign-out and account changes must still clear private caches.
-        if (!navigator.onLine && !browserAccountId && event !== "SIGNED_OUT") return;
-        let storage: Storage | null = null;
-        try { storage = window.sessionStorage; } catch {}
-        const path = accountTransitionPath({
-          serverAccountId: accountId,
-          browserAccountId,
-          event,
-          currentPath: window.location.href,
-          storage,
-        });
-        if (!path) return;
-        navigating = true;
-        browserQueryCache.clear();
-        // Server-rendered viewer props must change with the cookie, too.
-        if (path === window.location.href) window.location.reload();
-        else window.location.replace(path);
+      if (disposed || navigating) return;
+      // A missing initial session while disconnected is not an explicit logout.
+      // Actual sign-out and account changes must still clear private caches.
+      if (!navigator.onLine && !browserAccountId && event !== "SIGNED_OUT") return;
+      let storage: Storage | null = null;
+      try { storage = window.sessionStorage; } catch {}
+      const path = accountTransitionPath({
+        serverAccountId: accountId,
+        browserAccountId,
+        event,
+        currentPath: window.location.href,
+        storage,
+      });
+      if (!path) return;
+      navigating = true;
+      browserQueryCache.clear();
+      // Server-rendered viewer props must change with the cookie, too.
+      if (path === window.location.href) window.location.reload();
+      else window.location.replace(path);
     }
     const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
       authGeneration += 1;

@@ -58,6 +58,12 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/kocteau-browser" --no-save --no-package-lock playwright@1.64.1
           "$RUNNER_TEMP/kocteau-browser/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Verify account cache and reconnect in WebKit
+        env:
+          ACCOUNT_CACHE_BROWSER: webkit
+        run: |
+          export KOCTEAU_PLAYWRIGHT_MODULE="$RUNNER_TEMP/kocteau-browser/node_modules/playwright"
+          node apps/web/tests/load/verify-account-cache.mjs
       - name: Verify native navigation and editor
         env:
           KOCTEAU_EDITOR_BASELINE_REF: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[compare-editor-bytes]') && github.event.pull_request.base.sha || '' }}
