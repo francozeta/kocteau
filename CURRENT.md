@@ -1,11 +1,20 @@
 # Current Project State
 
-Last checked: 2026-11-17. Compact-route SEO is integrated; public Home build
+Last checked: 2026-11-29. Compact-route SEO is integrated; public Home build
 reliability is the current stage. Contracts: [AGENTS](./AGENTS.md),
 [Product](./PRODUCT.md), [Design](./DESIGN.md),
 [architecture](./docs/core-architecture.md).
 
 ## Active Work
+
+Stability review: main `fa81fbb` already includes the Feed recovery (#316),
+profile false-404 fix (#315), canonical root (#314), and Home ISR (#313).
+Auth candidates #317 and #318 remain unmerged; Verify and Native navigation
+passed on the reviewed candidate SHAs. Do not treat either as deployed.
+The independent `fix/og-asset-recovery` candidate bounds optional OG artwork
+reads, rejects invalid/oversized responses, and retains fallback rendering.
+Focused unit regressions are included; full CI and preview verification remain
+required. No production deployment or database changes are part of this work.
 
 [PR #312](https://github.com/francozeta/kocteau/pull/312) is integrated in main at
 `1c115b4`; #306/#307 were closed as replaced. Vercel reports the production
@@ -84,11 +93,11 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 ## Next
 
-Complete the focused Home reliability PR and its preview/failure recovery gates.
-Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence and consider the compact editorial FAQ
-below the approved landing experience. Evaluate MMR with human listening feedback
-before changing default recommendation ranking.
+Review the existing Auth candidates #317/#318 and the isolated OG recovery
+candidate; require exact-head CI and preview verification before integration.
+Continue [SEO #305](https://github.com/francozeta/kocteau/issues/305) with
+indexability/Search Console evidence. Do not add an FAQ to the landing.
+Evaluate MMR with human listening feedback before changing default ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,
 #267 React 419 attribution and #228 catalog invalidation. #243, #242,

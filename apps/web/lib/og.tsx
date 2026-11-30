@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { cache } from "react";
 import { ImageResponse } from "next/og";
 import { getMetadataBase } from "@/lib/metadata";
+import { readOgImageDataUrl } from "@/lib/og-image-data";
 
 export const ogSize = {
   width: 1200,
@@ -55,38 +56,9 @@ function resolveOgAssetUrl(value: string) {
 }
 
 const getImageDataUrl = cache(async (source: string) => {
-  if (!source) {
-    return null;
-  }
-
-  if (isDataUrl(source)) {
-    return source;
-  }
-
-  const resolvedSource = resolveOgAssetUrl(source);
-
-  if (isDataUrl(resolvedSource)) {
-    return resolvedSource;
-  }
-
+  if (!source) return null;
   try {
-    const response = await fetch(resolvedSource, {
-      next: { revalidate: 60 * 60 },
-    });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const contentType =
-      response.headers.get("content-type")?.split(";")[0]?.trim() || "image/png";
-    const bytes = await response.arrayBuffer();
-
-    if (bytes.byteLength === 0) {
-      return null;
-    }
-
-    return `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
+    return await readOgImageDataUrl(resolveOgAssetUrl(source));
   } catch {
     return null;
   }
@@ -278,21 +250,20 @@ function Surface({
 }
 
 async function CoverArt({
-  src,
+  imageSrc,
   alt,
   size,
   fallbackLabel,
   fit = "cover",
   padding = 0,
 }: {
-  src?: string | null;
+  imageSrc: string | null;
   alt: string;
   size: number;
   fallbackLabel: string;
   fit?: "cover" | "contain";
   padding?: number;
 }) {
-  const imageSrc = src ? await getImageDataUrl(src) : null;
   const imageSize = Math.max(size - padding * 2, 0);
 
   return (
@@ -438,8 +409,9 @@ export async function createTrackOgImage({
   artistName?: string | null;
   coverUrl?: string | null;
 }) {
+  const imageSrc = coverUrl ? await getImageDataUrl(coverUrl) : null;
   const coverArt = await CoverArt({
-    src: coverUrl,
+    imageSrc,
     alt: title,
     size: 470,
     fallbackLabel: (artistName ?? title).slice(0, 1),
@@ -467,10 +439,10 @@ export async function createTrackOgImage({
             "radial-gradient(circle at top left, rgba(255,255,255,0.08), transparent 34%), radial-gradient(circle at bottom right, rgba(255,255,255,0.06), transparent 28%)",
         }}
       />
-      {coverUrl ? (
+      {imageSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={await getImageDataUrl(coverUrl) ?? undefined}
+          src={imageSrc}
           alt={title}
           width={1200}
           height={630}
@@ -525,8 +497,9 @@ export async function createProfileOgImage({
 }) {
   const title = displayName?.trim() || `@${username}`;
   const initial = (displayName || username).slice(0, 1).toUpperCase();
+  const imageSrc = avatarUrl ? await getImageDataUrl(avatarUrl) : null;
   const avatarArt = await CoverArt({
-    src: avatarUrl,
+    imageSrc,
     alt: title,
     size: 360,
     fallbackLabel: initial,
@@ -555,10 +528,10 @@ export async function createProfileOgImage({
             "radial-gradient(circle at top, rgba(255,255,255,0.08), transparent 36%), radial-gradient(circle at bottom right, rgba(255,255,255,0.05), transparent 28%)",
         }}
       />
-      {avatarUrl ? (
+      {imageSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={await getImageDataUrl(avatarUrl) ?? undefined}
+          src={imageSrc}
           alt={title}
           width={1200}
           height={630}
