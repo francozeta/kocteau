@@ -514,6 +514,64 @@ try {
         addedDecodedBytes: afterOpen.decodedBytes - listScripts.decodedBytes,
       });
     }
+    if (mobile && authenticated) {
+      const dock = page.getByRole("navigation", { name: "Primary navigation" });
+      const revisitRequests = [];
+      const collectRevisit = (request) => {
+        const url = new URL(request.url());
+        if (url.origin === new URL(appUrl).origin &&
+            (request.headers().rsc === "1" || request.isNavigationRequest())) {
+          revisitRequests.push({ path: url.pathname, rsc: request.headers().rsc === "1" });
+        }
+      };
+      page.on("request", collectRevisit);
+      try {
+        for (const [label, pathname, content] of [
+          ["Home", "/", '.kocteau-feed-tabs'],
+          ["Reviews", "/reviews", '#reviews-structured-data'],
+          ["Home", "/", '.kocteau-feed-tabs'],
+          ["Reviews", "/reviews", '#reviews-structured-data'],
+        ]) {
+          const beforeReads = fixture.state.reads;
+          const beforeViewer = fixture.state.viewerReads;
+          const beforeRequests = revisitRequests.length;
+          await page.evaluate(() => {
+            window.__revisitLoading = false;
+            window.__revisitObserver?.disconnect();
+            const check = () => {
+              if (document.querySelector('[aria-label="Loading feed"], [aria-label="Loading music reviews"]')) {
+                window.__revisitLoading = true;
+              }
+            };
+            window.__revisitObserver = new MutationObserver(check);
+            window.__revisitObserver.observe(document.body, { childList: true, subtree: true, attributes: true });
+            check();
+          });
+          const t0 = performance.now();
+          await dock.getByRole("link", { name: label, exact: true }).click();
+          await page.waitForURL((url) => url.pathname === pathname);
+          await page.locator(content).first().waitFor({ state: "attached" });
+          if (pathname === "/reviews") await reviewLink.waitFor();
+          const contentReadyMs = Math.round(performance.now() - t0);
+          await settle();
+          const sawLoading = await page.evaluate(() => {
+            window.__revisitObserver?.disconnect();
+            return window.__revisitLoading;
+          });
+          const observation = {
+            journey: "mobile-dock-revisit", mobile, authenticated, pathname,
+            contentReadyMs, sawLoading,
+            originReads: fixture.state.reads - beforeReads,
+            viewerReads: fixture.state.viewerReads - beforeViewer,
+            routeRequests: revisitRequests.slice(beforeRequests),
+          };
+          results.push(observation);
+          console.log("MOBILE_REVISIT " + JSON.stringify(observation));
+        }
+      } finally {
+        page.off("request", collectRevisit);
+      }
+    }
     const reviewPath = await reviewLink.getAttribute("href");
     started = performance.now();
     await reviewLink.click({ noWaitAfter: true });

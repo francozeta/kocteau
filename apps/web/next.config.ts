@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["radix-ui", "@hugeicons/core-free-icons"],
+    // Preview-only experiment: compare short-lived client route reuse.
+    staleTimes: { dynamic: 30 },
   },
   async redirects() {
     return [
