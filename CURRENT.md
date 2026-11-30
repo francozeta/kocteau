@@ -1,11 +1,20 @@
 # Current Project State
 
-Last checked: 2026-11-17. Compact-route SEO is integrated; public Home build
-reliability is the current stage. Contracts: [AGENTS](./AGENTS.md),
+Last checked: 2026-11-29. Mobile recovery and repeated navigation are the current stability stage. Contracts: [AGENTS](./AGENTS.md),
 [Product](./PRODUCT.md), [Design](./DESIGN.md),
 [architecture](./docs/core-architecture.md).
 
 ## Active Work
+
+Physical iPhone feedback: connectivity loss required a manual reload to recover
+session recognition; repeated Feed/Reviews visits displayed loading skeletons.
+The Auth candidate #317 passed Verify and Native navigation at `31f97ad` before
+this report. The stacked `fix/mobile-reconnection` candidate preserves explicit
+sign-out, ignores ambiguous disconnected initial-session callbacks, reconciles
+on browser reconnect and retries a mounted route error. The isolated WebKit
+account-cache fixture now exercises reconnect; real device validation remains
+required. No claim is made about lost database records. Repeated route reads
+require measurement independently of loading states. No production changes.
 
 [PR #312](https://github.com/francozeta/kocteau/pull/312) is integrated in main at
 `1c115b4`; #306/#307 were closed as replaced. Vercel reports the production
@@ -84,11 +93,10 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 ## Next
 
-Complete the focused Home reliability PR and its preview/failure recovery gates.
-Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence and consider the compact editorial FAQ
-below the approved landing experience. Evaluate MMR with human listening feedback
-before changing default recommendation ranking.
+Validate mobile reconnect against the exact preview and existing account-isolation
+fixtures; compare repeated authenticated Feed/Reviews navigation and origin reads.
+Continue SEO #305 with indexability evidence only; no FAQ. Evaluate MMR with
+human listening feedback before changing recommendation ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,
 #267 React 419 attribution and #228 catalog invalidation. #243, #242,

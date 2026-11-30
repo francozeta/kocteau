@@ -13,16 +13,49 @@ export default function LandingSessionAction() {
   useEffect(() => {
     let alive = true;
     const auth = supabaseBrowser().auth;
-    void auth.getSession().then(({ data }) => {
-      if (alive) setAuthenticated(Boolean(data.session?.user));
-    }).catch(() => {
-      // Public landing still works if a browser rejects session storage.
+    let generation = 0;
+    let checking = false;
+    let reconnectRequested = false;
+    function enterRecoveredRoot(hasSession: boolean) {
+      if (alive && reconnectRequested && navigator.onLine && hasSession && window.location.pathname === "/") {
+        reconnectRequested = false;
+        window.location.reload();
+      }
+    }
+    async function recoverSession() {
+      if (checking) return;
+      checking = true;
+      const started = generation;
+      try {
+        const { data, error } = await auth.getSession();
+        if (!alive || error || started !== generation) return;
+        const hasSession = Boolean(data.session?.user);
+        setAuthenticated(hasSession);
+        // A root landing reached during an outage can re-enter the app once.
+        // /home remains an explicit public alias, and the server verifies Auth.
+        enterRecoveredRoot(hasSession);
+      } catch {
+        // Public landing remains available during a transport failure.
+      } finally {
+        checking = false;
+      }
+    }
+    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+      generation += 1;
+      if (alive && (session || navigator.onLine || event === "SIGNED_OUT")) {
+        setAuthenticated(Boolean(session?.user));
+        enterRecoveredRoot(Boolean(session?.user));
+      }
     });
-    const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
-      if (alive) setAuthenticated(Boolean(session?.user));
-    });
+    const handleOnline = () => {
+      reconnectRequested = true;
+      void recoverSession();
+    };
+    window.addEventListener("online", handleOnline);
+    void recoverSession();
     return () => {
       alive = false;
+      window.removeEventListener("online", handleOnline);
       subscription.unsubscribe();
     };
   }, []);
