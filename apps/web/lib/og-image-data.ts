@@ -10,8 +10,9 @@ export async function readOgImageDataUrl(
 ): Promise<string | null> {
   try {
     if (url.startsWith("data:")) {
+      if (url.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 64) return null;
       const match = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(url);
-      if (!match || !IMAGE_TYPES.has(match[1])) return null;
+      if (!match || !IMAGE_TYPES.has(match[1]) || match[2].length % 4 !== 0) return null;
       return Buffer.from(match[2], "base64").byteLength <= MAX_IMAGE_BYTES ? url : null;
     }
     const parsed = new URL(url);
@@ -26,7 +27,7 @@ export async function readOgImageDataUrl(
     const contentLength = Number(response.headers.get("content-length"));
     if (!response.ok || !contentType || !IMAGE_TYPES.has(contentType) ||
         contentLength > MAX_IMAGE_BYTES || !response.body) {
-      await response.body?.cancel().catch(() => undefined);
+      void response.body?.cancel().catch(() => undefined);
       return null;
     }
 
@@ -39,7 +40,7 @@ export async function readOgImageDataUrl(
         if (done) break;
         size += value.byteLength;
         if (size > MAX_IMAGE_BYTES) {
-          await reader.cancel().catch(() => undefined);
+          void reader.cancel().catch(() => undefined);
           return null;
         }
         chunks.push(value);
