@@ -73,8 +73,12 @@ missing identities remain distinct. See [canonical recovery](../../../../.plan/c
 Canonical short-review reads hydrate the public author/entity in one origin query
 and reuse a 60-second entry per normalized route ID. Errors throw rather than
 becoming cached absence. Review creation, edits and deletion immediately expire
-UUID and 8/12-ID aliases; likes/comments retain their existing revalidation
-policy. Viewer state remains private. See [navigation reads](../../../../.plan/canonical-navigation.md)
+UUID and 8/12-ID aliases. In the publication recovery candidate, likes mark only
+the affected UUID and canonical identity stale; shared lists use their existing
+TTL and may show an older count or ranking until refreshed. The initiating
+viewer receives the authoritative mutation response. Comments retain their
+existing policy. Verify multi-user list/detail convergence and optimistic rollback
+before integration. Viewer state remains private. See [navigation reads](../../../../.plan/canonical-navigation.md)
 for the invalidation contract and reproducible read-count checks.
 
 The edit dialog loads its form when rendered while retaining SSR for query-driven
