@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { trackServerAnalyticsEvent } from "@/lib/analytics/server";
+import { canonicalRouteTag } from "@/lib/queries/canonical-cache";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
 import { supabaseServer } from "@/lib/supabase/server";
 import { reviewIdParamsSchema } from "@/lib/validation/schemas";
@@ -73,8 +74,9 @@ export async function POST(
     });
   }
 
-  revalidateTag("feed", "max");
-  revalidateTag("reviews", "max");
+  // Shared lists refresh on their existing TTL; the viewer receives the new count.
+  revalidateTag(`review:${reviewId.toLowerCase()}`, "max");
+  revalidateTag(canonicalRouteTag("review", reviewId), "max");
 
   return NextResponse.json({
     ok: true,
