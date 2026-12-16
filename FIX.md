@@ -5,7 +5,35 @@ Status: source candidate, not deployed. Review before opening a PR. No productio
 
 ## Incident and evidence
 
-The public project was previously observed with live=false despite a READY production deployment. Billing history returned costs_not_found (404); the attempted historical observability query returned 400. These do not establish which resource exhausted its allowance or what proportion came from bots. Preserve the usage dashboard screenshots and export available metrics before changing providers. No measurements of the new architecture are claimed.
+The public project was previously observed with live=false despite a READY production deployment. Billing history returned costs_not_found (404); the attempted historical observability query returned 400. Those failed API queries are superseded for team-level attribution by the maintainer-provided dashboard audit below; they still explain why this branch has no independent per-route historical measurements. No measurements of the new architecture are claimed.
+
+### Measured incident — dashboard audit supplied 2026-12-15
+
+Period: 2026-11-14 through 2026-12-14. [CPU usage by project](https://vercel.com/franco-zetas-projects/~/usage/vercel-functions-fluid-cpu-duration?from=1794715200000&to=1797307200000&view=Projects).
+
+| Metric | Reported value |
+|---|---:|
+| Team active CPU | 4h 4s / 4h |
+| Kocteau active CPU | 3h 31m (~88.1% as reported by dashboard audit) |
+| SOMA staging CPU | 16m 9s |
+| Portfolio CPU | 11m 3s |
+| Kocteau ISR write units | 83,058 |
+| Team ISR write units | 83,573 |
+| Kocteau share of ISR writes | 99.38% (calculated) |
+
+CPU times are reported at mixed rounding precision; do not infer exact attribution from the rounded subtotals. ISR write units are metered cache units, not a count of page regenerations. The incident establishes CPU exhaustion and concentration in Kocteau; it does NOT establish bot causation, CPU per path, or that ISR write allowance was exhausted. Historical visits were reportedly available but Hobby no longer retained route-level CPU for the affected period. The dashboard figures and recovery status are transcribed from the supplied audit summary; the full attachment was not accessible in this session.
+
+Priority experiments (same fixed workload and fixture, instrument actual origin requests and CPU):
+1. Like/unlike: compare broad feed/reviews invalidation against targeted dependency invalidation; verify aggregate consistency and all affected views.
+2. Canonical anonymous crawler/HEAD reads: compare proxy existence request versus authoritative published route index; check hits, random misses, expired/incomplete manifests, redirects, privacy revocation and identical SEO.
+3. Search: audit the reported local + remote request per term. Measure typing, cancellations, deduplication, repeated terms, local hits and explicit remote expansion. Preserve discovery quality; do not remove provider search blindly. Test debounce, normalized keys, bounded remote fallback and edge abuse limits.
+4. Treat artist-cache changes as secondary to these three measured hypotheses. No aggressive bot blocking without evidence; never cache session-specific responses.
+
+### Recovery status reported by maintainer
+
+- Portfolio and both CV versions reportedly respond on Cloudflare: https://francozeta.francozeta.workers.dev/ ; https://francozeta.francozeta.workers.dev/cv-es.pdf ; https://francozeta.francozeta.workers.dev/cv-en.pdf . Verify actual document contents, headers, links and canonical production domain before DNS; portfolio recovery is no longer starting from scratch.
+- Existing Kocteau test Worker reportedly returns 404 for root and sitemap. Diagnose routes, asset manifest and adapter entrypoint first; reuse the existing preview if feasible. A Worker responding is not a successful preview. Validate root, sitemap, public documents, auth and cross-user cache isolation before any cutover.
+- No DNS/production changes or builds/Actions reported in the audit. This documentation update does not deploy or change configuration.
 
 | Evidence at baseline | Hypothesis / remediation |
 |---|---|
@@ -42,9 +70,9 @@ Keep Supabase as transactional source of truth. Use a public publication model s
 
 ## Verification and release gates
 
-- First run focused tests: pnpm --filter web exec tsx --test lib/publication/route-index.test.ts lib/queries/music-io.test.ts; then lint, typecheck, one reviewed build; reuse CI only if necessary. The current environment has no installed repo dependencies/pnpm. Isolated prototype verified: copied the two committed files into a temporary environment and matched their Git blob SHA-1 hashes to the remote files (b7738e9 and c192d08). Node 22.16.0 with --experimental-strip-types passed all 6 tests, including 10,000 unknown route identities (28.7 ms in this local fixture; not production latency). No database or network dependency is used by the index. Direct repository download failed because the environment cannot resolve raw.githubusercontent.com; the hash-matched copies avoid claiming a checkout or full build. Artist cache tests are authored but not executed; full tests, browser, build, deployment and historical metrics remain unverified.
+- First run focused tests: pnpm --filter web exec tsx --test lib/publication/route-index.test.ts lib/queries/music-io.test.ts; then lint, typecheck, one reviewed build; reuse CI only if necessary. The current environment has no installed repo dependencies/pnpm. Isolated prototype verified: copied the two committed files into a temporary environment and matched their Git blob SHA-1 hashes to the remote files (b7738e9 and c192d08). Node 22.16.0 with --experimental-strip-types passed all 6 tests, including 10,000 unknown route identities (28.7 ms in this local fixture; not production latency). No database or network dependency is used by the index. Direct repository download failed because the environment cannot resolve raw.githubusercontent.com; the hash-matched copies avoid claiming a checkout or full build. Artist cache tests are authored but not executed; full tests, browser and build remain unverified; historical project-level metrics are now reported above, but per-route attribution is unavailable.
 - Reconcile older branches fix/public-read-cache-recovery and perf/public-read-reliability before integration; not inspected here.
-- Obtain historical request counts, ISR read/write units, middleware/function invocation and active CPU, transfer, image transforms, paths/statuses, bot classifications and deployment/build usage. Compare user traffic with verified bots and unknowns, not inferred identities. If unavailable, reproduce old and candidate on same fixture and workload; do not stress production.
+- Preserve the supplied historical project CPU and ISR write-unit baseline; obtain remaining request counts, ISR read units, middleware/function invocation, transfer, image transforms, paths/statuses, bot classifications and deployment/build usage where retained. Compare user traffic with verified bots and unknowns, not inferred identities. If unavailable, reproduce old and candidate on same fixture and workload; do not stress production.
 - Fixture crawler: 10k random valid IDs, known IDs, HEAD, repeat hits, old aliases, malformed URLs, tracking params, private paths, paginated reviews, multiple cache locations, expired/incomplete manifest, delete/privacy revocation. Instrument origin attempts and enforce zero Supabase/Deezer calls for published anonymous documents and authoritative misses. Record request counts, cache hit ratio, CPU, bytes, P50/P95/P99, error counts and publication cost. The zero-read requirement applies to public documents, not legitimate private actions or live search.
 - Compare public HTML/metadata/canonical/robots/sitemap and status codes to baseline; verify unauthenticated/authorized/expired cookies, passkeys, OTP, profile and review publishing, edit/delete, recommendations, mobile Safari and RSC. Test stale content and recovery.
 - Restore francozeta.com independently first; no portfolio changes in this branch. Use a separate Cloudflare preview and validate before DNS. Kocteau preview must not alter production; keep SOMA isolated. No Vercel builds or production changes requested.
@@ -57,7 +85,7 @@ Keep Supabase as transactional source of truth. Use a public publication model s
 - Can the root remain both anonymous landing and authenticated Feed without cache ambiguity, or should routing use a distinct private target while preserving product URLs?
 - Can a single object publication workflow cover our small catalogue without R2/Queues, and what change volume makes incremental delivery necessary?
 - Which older branch fixes overlap? Which current data/API reads can be deleted rather than layered over?
-- What actually exhausted the provider allowance? Do not equate READY with live, no logs with healthy, or architecture hypotheses with proven billing attribution.
+- Which workloads explain the measured CPU exhaustion and ISR write concentration? Do not equate READY with live, no logs with healthy, or architecture hypotheses with proven route-level billing attribution.
 
 ## References
 
