@@ -1,8 +1,8 @@
 # Current Project State
 
-## Recovery candidate — 2026-12-15
+## Recovery candidate — 2026-12-16
 
-Infrastructure recovery is the immediate priority. The isolated publication-recovery candidate starts from main at fa81fbb; [FIX.md](./FIX.md) owns evidence, implementation scope, risks, and the release gates. It adds an interim artist lookup cache, an offline route-index prototype, and a candidate narrow like invalidation policy; no runtime projection, deployment, DNS, or database changes. Historical consumption attribution and full verification remain pending. Recover the portfolio independently; keep SOMA isolated. The November notes below are historical baseline, not the active recovery phase.
+Active: stabilize the Cloudflare runtime before expanding the publication architecture. [FIX.md](./FIX.md) owns the incident, decisions, gates and next phase. The recovery branch contains interim artist caching, an offline route-index prototype and candidate narrow like invalidation. Cloudflare Worker kocteau is reserved but not publicly deployed. The first compatibility scan reported 95% support; its build failed on the workerd install-script policy. Commit b172e8c narrowly approves that package; a single manual fixture build is queued. No production DB, DNS, or SOMA changes. Full build, reproducible adapter lockfile, isolated environment and runtime verification remain required. Next (deferred): static public HTML/Markdown/JSON and origin-read budgets, as defined in FIX.md. The November notes below are historical baseline.
 
 Last checked: 2026-11-17. Compact-route SEO is integrated; public Home build
 reliability is the current stage. Contracts: [AGENTS](./AGENTS.md),
