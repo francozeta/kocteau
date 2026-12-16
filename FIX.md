@@ -176,3 +176,28 @@ References: https://developers.cloudflare.com/workers/static-assets/routing/work
 ### Reproducible configuration capture (2026-12-16)
 
 The successful fixture build did not persist its generated configuration. Local Git checkout still fails DNS; Cloudflare can clone and install. Added `apps/web/scripts/capture-cloudflare-config.mjs` (0e7b8ed) to pin changed direct dependencies to their installed versions, regenerate the lockfile and emit a compressed, checksummed allowlist of generated config files for review. It refuses non-fixture Supabase URLs and does not export environment files. The long inline build command was rejected (HTTP 400); the short script-based trigger update succeeded. One manual capture build `0b185d1a-d4c2-4fe7-ae26-3c9dc80594b4` is queued. This is configuration preparation, not full compilation or publication; deploy is echo-only. Inspect complete capture, verify hashes and review dependency/config diffs before committing generated files. Then change normal build to frozen-lockfile install plus build, and verify an isolated preview. No additional paid Supabase project, no secrets needed for this step, no Vercel or GitHub Actions, no DNS or SOMA changes.
+
+
+### Local migration candidate and traffic policy — 2026-12-16
+
+Capture build 0b185d1a stopped/success. Retrieved all 114 chunks (204352 base64 bytes), decompressed and verified all eight SHA-256 hashes against its manifest. Commit 313e6c7 persists the generated package.json, vite.config.ts, cloudflare.config.ts, web .gitignore and 536945-byte pnpm-lock.yaml (SHA-256 2c256f75a0e2d8203e00fbdffb336bcafb3ba0b0502aec43b6c7837df3208bbf). Direct adapter dependencies pinned, including vinext 1.4.9, @vinext/cloudflare 1.5.1, React 19.3.1, Vite 8.3.0 and @mdx-js/rollup 3.1.1. The previous fixture compile succeeded before this capture; frozen install and runtime parity of the committed candidate still require validation. Keep existing Next scripts as a rollback option. No full cloud build or deployment triggered by this step. The capture command remains manual and echo-only; after local validation replace it with a reproducible build/deploy command before publication.
+
+Local test on a network-enabled checkout:
+```sh
+git fetch origin
+git switch perf/publication-recovery
+git pull --ff-only
+corepack enable
+pnpm install --frozen-lockfile
+pnpm docs:check
+# With Docker running:
+pnpm supabase:start
+pnpm supabase:status
+# Create apps/web/.env.local from .env.example without overwriting existing env;
+# set local URL and publishable key from supabase status, site localhost:3001.
+# Disable optional Sentry and Studio; leave privileged production secrets out.
+pnpm --filter web dev:vinext
+```
+Open http://localhost:3001. Use separate local data for write/auth tests; a production public key is not a read-only sandbox. Do not use production service-role credentials, deploy commands, linked database commands or reset existing databases during local verification. Public variables are inlined at build time. Server-only variables need explicit Worker binding declarations and runtime secret configuration when required; not all local .env values become runtime bindings. No production secrets in logs or Git. Test local build and preview with docs generated. Verify cookie isolation, routes/SEO, media, Search/Discovery, OTP/passkeys on test origins, errors, mobile navigation, and measure cold/warm request fan-out. Production canonical metadata intentionally remains kocteau.com. Preview should be access-restricted or noindex before external exposure.
+
+Traffic and analytics: preserve legitimate search crawlers and user-directed agents; block/throttle abusive patterns, not all bots or all AI user-agent strings. robots.txt is discovery policy, not a security boundary. Start with request/security metrics, verified-bot categories where available and an independent browser Web Analytics beacon for the final domain; neither edge requests nor JS beacons establish unique humans. Browser automation can execute JavaScript. No custom per-hit database inserts, no analytics beacon in local/preview, no double tracking or fabricated human counts. Gate old Vercel layout beacons to Vercel production; do not yet remove packages or other tracked events until usage is audited. Cloudflare zone WAF and bot features depend on zone plan, not Workers Paid; review permissions, verified bots, IP/rate limit availability and preview hostname coverage before activation. Do not turn on blanket challenge or account-level spending kill switches that affect SOMA. Prioritize expensive anonymous search/provider endpoints, malformed identifiers and auth abuse; design per-route limits from measured legitimate traffic, safe 429 behavior and cache-aware request handling. Test SEO, OTP, accessibility and real browsers before enforcing. Preserve private/no-store content. For future publication, serve immutable public assets without Worker execution, validate revocation on mutable content, and bound expensive origin calls. No bot rules or analytics site activated yet. References: https://developers.cloudflare.com/web-analytics/faq/ ; https://developers.cloudflare.com/use-cases/solutions/stop-malicious-bots/ ; https://developers.cloudflare.com/bots/concepts/bot/verified-bots/ ; https://vinext.dev/docs/deploying/cloudflare .

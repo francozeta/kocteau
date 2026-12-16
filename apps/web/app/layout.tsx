@@ -86,8 +86,12 @@ export default function RootLayout({
       <body className={`${GeistSans.className} antialiased`}>
         <JsonLd data={buildSiteGraphJsonLd()} id="site-structured-data" />
         {children}
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" ? (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        ) : null}
       </body>
     </html>
   );

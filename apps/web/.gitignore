@@ -1,3 +1,7 @@
 /dist/
 .vinext/
 .cloudflare/
+
+# Local Cloudflare secrets
+.dev.vars
+.dev.vars.*
