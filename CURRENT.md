@@ -1,5 +1,9 @@
 # Current Project State
 
+## Recovery candidate — 2026-12-15
+
+Infrastructure recovery is the immediate priority. The isolated publication-recovery candidate starts from main at fa81fbb; [FIX.md](./FIX.md) owns evidence, implementation scope, risks, and the release gates. It adds an interim artist lookup cache and an offline route-index prototype; no runtime projection, deployment, DNS, or database changes. Historical consumption attribution and full verification remain pending. Recover the portfolio independently; keep SOMA isolated. The November notes below are historical baseline, not the active recovery phase.
+
 Last checked: 2026-11-17. Compact-route SEO is integrated; public Home build
 reliability is the current stage. Contracts: [AGENTS](./AGENTS.md),
 [Product](./PRODUCT.md), [Design](./DESIGN.md),

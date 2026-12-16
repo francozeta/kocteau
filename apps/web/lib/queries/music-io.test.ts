@@ -7,6 +7,7 @@ import type { DeezerTrackResult } from "../deezer";
 
 const calls: string[] = [];
 let retainTasteCache = false;
+let retainArtistCache = false;
 const tasteCache = new Map<string, unknown>();
 const requests: URL[] = [];
 const collectionRequests: string[][] = [];
@@ -42,7 +43,8 @@ const stubs = {
   empty: {},
   cache: { unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
     const key = JSON.stringify(keys);
-    const retain = retainTasteCache && keys[0] === "entity-taste-tags";
+    const retain = (retainTasteCache && keys[0] === "entity-taste-tags") ||
+      (retainArtistCache && keys[0] === "artist-route-v1");
     if (retain && tasteCache.has(key)) return tasteCache.get(key);
     const result = await run();
     if (retain) tasteCache.set(key, result);
@@ -81,6 +83,7 @@ const modules = new Map([
 ]);
 let recommendations: typeof import("./track-recommendations");
 let entities: typeof import("./entities");
+let artists: typeof import("./artists");
 
 before(async () => {
   Object.defineProperty(globalThis, stubKey, { value: stubs, configurable: true });
@@ -104,6 +107,7 @@ before(async () => {
   try {
     recommendations = await import("./track-recommendations");
     entities = await import("./entities");
+    artists = await import("./artists");
   } finally {
     hooks.deregister();
   }
@@ -111,6 +115,7 @@ before(async () => {
 after(() => { Reflect.deleteProperty(globalThis, stubKey); });
 beforeEach(() => {
   retainTasteCache = false;
+  retainArtistCache = false;
   tasteCache.clear();
   calls.length = 0;
   requests.length = 0;
@@ -362,4 +367,27 @@ test("canonical entity failures reject while optional ID reads retain their fall
   queryRows = () => [];
   assert.equal(await entities.getEntityPageByRouteId(shortId), null);
   assert.equal(await entities.getEntityPageByRouteId(id), null);
+});
+
+test("artist short-id reads reuse a normalized persistent cache key", async () => {
+  retainArtistCache = true;
+  const artist = { id: "abcdef12-3456-4000-8000-000000000001", name: "Artist" };
+  queryRows = () => [artist];
+  assert.equal((await artists.getArtistPageByRouteId("abcdef123456"))?.id, artist.id);
+  assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.id, artist.id);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("short_id"), "eq.abcdef123456");
+});
+
+test("artist route cache never turns an origin error into a missing record", async (t) => {
+  retainArtistCache = true;
+  t.mock.method(console, "error", () => {});
+  queryStatus = 503;
+  queryRows = () => ({ code: "XX000", message: "unavailable" });
+  await assert.rejects(artists.getArtistPageByRouteId("abcdef123456"));
+  const failed = requests.length;
+  queryStatus = 200;
+  queryRows = () => [{ id: "abcdef12-3456-4000-8000-000000000001", name: "Artist" }];
+  assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.name, "Artist");
+  assert.equal(requests.length, failed + 1);
 });

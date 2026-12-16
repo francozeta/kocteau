@@ -68,7 +68,7 @@ export const getArtistPageByRouteId = cache(async function getArtistPageByRouteI
   routeId: string,
 ) {
   if (isFullUuid(routeId)) {
-    return getArtistPageById(routeId, { throwOnError: true });
+    return getArtistPageById(routeId.toLowerCase(), { throwOnError: true });
   }
 
   if (!isShortUuidPrefix(routeId)) {
@@ -77,21 +77,23 @@ export const getArtistPageByRouteId = cache(async function getArtistPageByRouteI
 
   try {
     const normalizedRouteId = routeId.toLowerCase();
-    const supabase = supabasePublic();
-    let query = supabase.from("artists").select(artistSelect).limit(2);
+    return await unstable_cache(
+      async () => {
+        const supabase = supabasePublic();
+        let query = supabase.from("artists").select(artistSelect).limit(2);
 
-    query =
-      normalizedRouteId.length === 8
-        ? query.like("short_id", `${normalizedRouteId}%`)
-        : query.eq("short_id", normalizedRouteId);
+        query =
+          normalizedRouteId.length === 8
+            ? query.like("short_id", `${normalizedRouteId}%`)
+            : query.eq("short_id", normalizedRouteId);
 
-    const { data, error } = await query.returns<ArtistPage[]>();
-
-    if (error) {
-      throw error;
-    }
-
-    return data?.length === 1 ? data[0] : null;
+        const { data, error } = await query.returns<ArtistPage[]>();
+        if (error) throw error;
+        return data?.length === 1 ? data[0] : null;
+      },
+      ["artist-route-v1", normalizedRouteId],
+      { revalidate: 60, tags: ["artists"] },
+    )();
   } catch (error) {
     logArtistQueryError(
       "getArtistPageByRouteId",
