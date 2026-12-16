@@ -87,6 +87,33 @@ Keep Supabase as transactional source of truth. Use a public publication model s
 - Which older branch fixes overlap? Which current data/API reads can be deleted rather than layered over?
 - Which workloads explain the measured CPU exhaustion and ISR write concentration? Do not equate READY with live, no logs with healthy, or architecture hypotheses with proven route-level billing attribution.
 
+
+## Follow-up: cost-first delivery and community evidence
+
+### Candidate change: narrow like invalidation (e7a5255)
+
+The like route now marks the affected review UUID and canonical route identity stale instead of globally marking feed and reviews stale. RPC, rate limit, permissions, analytics and authoritative response are unchanged; useReviewLike already updates TanStack Query optimistically and reconciles the result. Public feed, profile and entity lists retain time-based refresh. This is an intentional candidate trade-off: another browser may see an older count or ordering until a list refreshes (feed TTL configurable 60–3600 seconds; stale-while-revalidate is not a hard freshness guarantee). Review creation/edit/deletion invalidation is unchanged. The eight-character canonical tag can include colliding prefixes. Revert this change if list freshness/ranking regressions outweigh saved CPU.
+
+Verification gates: same fixture and mixed users; toggle a review, verify mutation response and optimistic rollback; count origin reads and cache writes for unrelated review A versus liked review B, across feed, author and entity lists. Test UUID, 8/12-character aliases, list convergence and auth. No integration or browser tests executed for this change; no measured saving claimed.
+
+### Comparable developer reports (not causal evidence for Kocteau)
+
+- https://github.com/vercel/next.js/discussions/81967 — developer attributed high CPU to automated scans; measure unique-path workloads rather than assuming bots.
+- https://www.reddit.com/r/vercel/comments/1vjwzvg/vercel_free_tier_almost_maxed_out_because_of/ — report of user-specific bookmarks defeating public caching; audit cookies/viewer state at render boundaries.
+- https://github.com/vercel/next.js/issues/93210 — report of router.refresh and viewport prefetch increasing ISR writes after a Next 16 upgrade. Kocteau uses router.refresh in retry, delete/create review and onboarding/profile flows, not in the inspected like hook. Test mutation and navigation network traces before removing required refreshes.
+- https://vercel.com/academy/optimize-your-vercel-account/isr-writes — event-based invalidation rather than short timers.
+- https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/ and https://github.com/cloudflare/vinext — vinext is the current recommended path; compatibility checks mandatory. Preserve Next source and lock versions; no speculative dependency upgrade.
+
+### Search: preserve existing recovery work
+
+Discovery uses default 300ms debounce, local and remote queries in parallel, stale-result hiding, AbortSignal, disabled automatic retries and fresh-only re-fetch on mount/reconnect. Existing server tests assert seven origin reads for uncached broad all-scope local query. Remote all-scope fans out to three provider search branches, with separate canonical entity-link lookup. Do not undo partial-results UX or shared lookup protection. Next experiment: compact public catalog index, followed by bounded provider search when local coverage is insufficient or user explicitly expands; compare rank/recall, time to first selection, stale/error states, per-keystroke requests and CPU. No search changes in this iteration.
+
+### Cloudflare decision and deployment gates
+
+Read-only inspection: kocteau-edge-probe exists, one listed version, no bindings or Node compatibility flags, with full log and trace sampling. Not evidence of a functioning app deployment; do not mistake a probe for the definitive Worker. Do not modify it or SOMA. Choose one isolated full-app preview after compatibility spike. Stable assets should bypass Worker code wherever safe (https://developers.cloudflare.com/workers/static-assets/). Workers Cache can avoid code execution on hits but charges standard Worker request rates when enabled, including normally free static asset requests (https://developers.cloudflare.com/workers/cache/). Avoid enabling it globally; isolate private state and measure total CPU, requests and storage. The publication pointer needs versioning, revocation and a complete authoritative index; offline prototype does not serve full public documents.
+
+A full reproducible app build, compatibility check and browser verification require checkout and dependencies. No DNS, production or deployment changes made. No new full-app preview generated in this iteration.
+
 ## References
 
 - https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/
