@@ -22,7 +22,7 @@ const row: PublicReviewRow = {
   }
 };
 const base = "https://core-integrity-kocteau.francozeta.workers.dev/publication/reviews/";
-const req = (suffix = "abcdef123456.json", options?: RequestInit) => new Request(base + suffix, options);
+const req = (suffix = "abcdef123456.md", options?: RequestInit) => new Request(base + suffix, options);
 test("public projection excludes private fields and quotes literal markup", () => {
   const dirty = { ...row, author_id: "private", viewer_has_liked: true, author: { ...row.author!, email: "private@example.test" } };
   const doc = projectPublicReview(dirty)!;
@@ -39,7 +39,7 @@ test("nonindexable and incomplete records fail closed", () => {
 test("invalid formats, hosts and query variants make zero origin calls", async () => {
   let reads = 0;
   const read = async () => { reads++; return [row]; };
-  for (const request of [req("bad.md"), req("abcdef123456.html"), req("abcdef123456.json?q=1"), new Request("https://kocteau.com/publication/reviews/abcdef123456.md"), req(undefined, { method: "POST" })]) {
+  for (const request of [req("bad.md"), req("abcdef123456.html"), req("abcdef123456.json"), req("abcdef123456.md?q=1"), new Request("https://kocteau.com/publication/reviews/abcdef123456.md"), req(undefined, { method: "POST" })]) {
     assert.equal((await serveReviewDocument(request, read)).status, 404);
   }
   assert.equal(reads, 0);
@@ -47,11 +47,10 @@ test("invalid formats, hosts and query variants make zero origin calls", async (
 test("fresh documents preserve canonical content and do not retain removed content", async () => {
   let rows = [row];
   const read = async () => rows;
-  const json = await serveReviewDocument(req(), read);
-  assert.equal(json.status, 200);
-  assert.equal(json.headers.get("Cache-Control"), "private, no-store");
-  assert.equal((await json.json()).id, "abcdef123456");
-  const md = await serveReviewDocument(req("abcdef123456.md"), read);
+  const md = await serveReviewDocument(req(), read);
+  assert.equal(md.status, 200);
+  assert.equal(md.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(md.headers.get("Link"), "<https://kocteau.com/reviews/example-track-example-artist-abcdef123456>; rel=\"canonical\"");
   assert.ok(md.headers.get("Content-Type")?.startsWith("text/markdown"));
   assert.ok((await md.text()).includes("Listener-written review"));
   assert.equal((await serveReviewDocument(req(undefined, { method: "HEAD" }), read)).body, null);
@@ -68,6 +67,6 @@ test("ambiguity and dependency errors are retryable failures rather than empty s
 test("static synthetic files match the public projection", async () => {
   const root = new URL("../../public/publication-demo/", import.meta.url);
   const doc = projectPublicReview(row)!;
-  assert.deepEqual(JSON.parse(await readFile(new URL("review.json", root), "utf8")), doc);
+  await assert.rejects(readFile(new URL("review.json", root), "utf8"), { code: "ENOENT" });
   assert.equal(await readFile(new URL("review.md", root), "utf8"), renderReviewMarkdown(doc));
 });

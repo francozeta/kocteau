@@ -14,8 +14,8 @@ export type PublicReviewRow = {
 
 const origin = "https://kocteau.com";
 export function parseReviewDocumentPath(path: string) {
-  const match = /^\/publication\/reviews\/([0-9a-f]{12})\.(md|json)$/.exec(path);
-  return match ? { id: match[1]!, format: match[2] === "md" ? "md" as const : "json" as const } : null;
+  const match = /^\/publication\/reviews\/([0-9a-f]{12})\.md$/.exec(path);
+  return match ? { id: match[1]! } : null;
 }
 
 export function projectPublicReview(row: PublicReviewRow) {
@@ -75,8 +75,8 @@ export async function serveReviewDocument(request: Request, read: (id: string, s
     const doc = projectPublicReview(row);
     if (!doc) return reply(404);
     headers.set("Link", "<" + doc.canonical_url + '>; rel="canonical"');
-    headers.set("Content-Type", route.format === "md" ? "text/markdown; charset=utf-8" : "application/json; charset=utf-8");
-    return reply(200, route.format === "md" ? renderReviewMarkdown(doc) : JSON.stringify(doc));
+    headers.set("Content-Type", "text/markdown; charset=utf-8");
+    return reply(200, renderReviewMarkdown(doc));
   } catch {
     if (request.signal.aborted) return reply(499);
     headers.set("Retry-After", "10");

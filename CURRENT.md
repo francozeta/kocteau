@@ -2,7 +2,7 @@
 
 ## Publication pilot — 2026-12-17
 
-Preview-only public review projection, Markdown/JSON with canonical links and fresh anonymous reads; no real listener content is persisted in assets or shared caches. Synthetic HTML/Markdown/JSON fixture tests asset-first delivery. Existing app HTML/auth unchanged. No new resources, database writes, production publication or DNS changes. Validate preview HTTP and asset invocation metrics; real static publication needs a complete authoritative index and revocation protocol first.
+Preview-only public review projection, Markdown with canonical links and fresh anonymous reads; no real listener content is persisted in assets or shared caches. Synthetic HTML/Markdown fixture tests asset-first delivery. Existing app HTML/auth unchanged. No new resources, database writes, production publication or DNS changes. Validate preview HTTP and asset invocation metrics; real static publication needs a complete authoritative index and revocation protocol first.
 
 ## Search comparison candidate — 2026-12-17
 
