@@ -337,3 +337,26 @@ test("isolated Worker requests share only completed failure hints, not pending I
   assert.equal(second.readiness.local, "degraded");
   assert.equal(calls.length, 1, "a separate request honors the bounded failure cooldown");
 });
+
+test("combined catalog keeps the local entity with one RPC and a degraded external source", async (t) => {
+  const remote: URL[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.deezer.com") {
+      remote.push(url);
+      return url.pathname === "/search/album"
+        ? Response.json({ error: { message: "Unavailable" } }, { status: 400 })
+        : Response.json({ data: [] });
+    }
+    return matched(input);
+  });
+  const response = await searchRoute.GET(new Request("https://kocteau.test/api/search?q=cocteau&type=all&source=all"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kocteau-Search-Status"), "degraded");
+  assert.equal(response.headers.get("X-Kocteau-Search-Local"), "fresh");
+  assert.equal(response.headers.get("X-Kocteau-Search-Provider"), "degraded");
+  assert.equal((await response.json())[0]?.entity_id, row.id);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.pathname, "/rest/v1/rpc/search_local_catalog");
+  assert.deepEqual(remote.map(url => url.pathname).sort(), ["/search", "/search/album", "/search/artist"]);
+});

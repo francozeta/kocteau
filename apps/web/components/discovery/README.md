@@ -18,31 +18,31 @@
 - Artist familiarity and diversity use provider artist IDs when available, with a normalized-name fallback only for missing identity. Candidate responses retain those IDs through browser ranking. Taste-memory payload version 2 migrates legacy name-only visits without guessing artist IDs, retaining their track revisits and expiry. Frozen canvas frames remain stable.
 - Candidate HTTP and Query keys use the same provider/type/ID, lane and variation inputs. Album artist fallback is part of both keys; client labels and local entity IDs do not fragment the shared public pool. The API still accepts optional legacy display metadata without using it for retrieval.
 - Header ownership: seed URLs share one Search route-transition key. `discovery-navigation.tsx` and `discovery-search.tsx` relinquish all shell portals when their route starts exiting, preventing overlapping identities, inputs and actions on desktop/mobile.
-- Server catalog lookups and provider orchestration: `lib/search/catalog.ts`.
-  `/api/search` accepts `source=local|remote|all` (default `all` retains the
-  combined response). The hook requests local and remote phases in parallel;
-  available matches stay visible and selectable while the other phase loads.
-- Local catalog retrieval uses separate anonymous ranked SQL functions for each
-  title/artist branch. Exact and prefix matches precede substring matches before
-  each existing eighteen-row cap; final grouping/ranking remains TypeScript.
-  Branches retain independent failures and the shared three-second fill budget.
-  Deploy the reviewed `ranked_local_catalog_search` migration before this code;
-  missing functions fail visibly rather than issuing a legacy-query fallback.
+- Server catalog orchestration: `lib/search/catalog.ts`; Deezer-specific
+  mapping and requests: `lib/search/deezer-provider.ts`. Deezer remains the
+  only active external provider; existing identities and routes remain intact.
+  The hook requests the existing combined `/api/search?source=all` response
+  once per debounced query. Local/remote API phases remain for comparison and
+  compatibility. Combined responses wait for both bounded branches.
+- Local catalog retrieval uses one anonymous `search_local_catalog` RPC
+  containing the ranked title/artist branches and existing eighteen-row caps.
+  Final grouping/ranking remains TypeScript. A missing consolidated RPC fails
+  visibly rather than falling back to seven requests.
   [Local evidence and rollout gates](../../../../.plan/search-ranked-retrieval.md)
   distinguish coverage from sorting cost.
-- Phase responses retain ranking metadata and all candidates; the client applies
-  the same grouping, quotas, identity merging, and Kocteau boost as the combined API.
-  Client query data also retains the per-source readiness headers. Stale/degraded
+- The combined API owns grouping, quotas, identity merging and Kocteau boost.
+  Client query data retains the per-source readiness headers. Stale/degraded
   200 responses keep their usable matches without being marked fresh for 60 seconds;
-  they do not restart on remount/reconnect. Explicit recovery refetches only failed
-  or degraded phases when present. The hook exposes partial degradation separately
-  from an empty-search error; the approved results presentation is unchanged.
-  Changing the input hides matches from the previous debounced query immediately.
+  they do not restart on remount/reconnect. Explicit recovery refetches the combined
+  request and may revisit a healthy branch. Compare time to first selectable result
+  and recovery cost against the phased baseline before production. The hook
+  exposes degradation separately from an empty-search error. Changing the input
+  hides matches from the previous debounced query immediately.
 - Anonymous local catalog lookups are cached for 60 seconds,
   tagged with `entities`, `artists`, and `starter-tracks`. Review mutations
   invalidate `entities`; artist and starter updates currently refresh through
   the 60-second TTL. Private data never
-  enters this cache; transient lookup failures return partial data without caching it.
+  enters this cache; transient lookup failures are not cached as success.
   Entity links use a separate `entities`-tagged cache keyed by sorted provider IDs,
   covering both phases and the combined API. Errors are caught outside the cache.
   ASCII query casing shares the same local cache key; original text still controls
@@ -55,7 +55,7 @@
   `lib/search/entity-links.ts` reuses canonical identities already present in a
   response before looking up only unresolved provider IDs. Failed lookups retain
   those known identities and available candidates.
-  The live region announces partial results as soon as they become available.
+  The live region announces available results when the combined response arrives.
 - Provider transport: `lib/deezer/request.ts`; external budget:
   `lib/search/deadline.ts`. One three-second budget covers requests, retries,
   backoff, and artist enrichment. Completed providers remain usable when another
