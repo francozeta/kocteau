@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createPublicRouteIndex } from "./route-index.mjs";
-import { classifyPublicRead, createRouteExistenceHints } from "./traffic-policy.ts";
+import { classifyPublicRead } from "./traffic-policy.ts";
 import { buildEntityCanonicalPath, getShortRouteId, parseSeoRouteSegment, slugifyForUrl } from "../seo-routes.ts";
 import { safeInternalPath } from "../internal-path.ts";
 import { attachEntityIds } from "../search/entity-links.ts";
@@ -60,31 +60,6 @@ test("property: no write or auth callback falls under public-read policy", () =>
   for (const path of ["/auth/callback", "/login", "/signup", "/_next/static/chunks/a.js"]) {
     for (const method of ["GET", "HEAD"]) assert.equal(classifyPublicRead(method, path), null);
   }
-});
-test("property: bounded route hints agree with independent LRU model over generated operations", () => {
-  for (const capacity of [0, 1, 2, 4, 16]) {
-    const hints = createRouteExistenceHints(capacity);
-    let model: { key: string; exists: boolean; until: number }[] = [];
-    let seed = 42;
-    let now = 0;
-    for (let n = 0; n < 2048; n++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const key = String((seed >>> 8) % 24);
-      now += (seed >>> 16) % 3000;
-      if (seed & 1) {
-        const exists = Boolean(seed & 2);
-        hints.set(key, exists, now);
-        if (capacity) model = [...model.filter(x => x.key !== key), { key, exists, until: now + (exists ? 300000 : 15000) }].slice(-capacity);
-      } else {
-        const found = model.find(x => x.key === key);
-        const valid = found && found.until > now ? found : undefined;
-        model = model.filter(x => x.key !== key);
-        if (valid) model.push(valid);
-        assert.equal(hints.get(key, now), valid?.exists, `capacity=${capacity}, step=${n}`);
-      }
-    }
-  }
-  for (const capacity of [Infinity, NaN, -1, 0.5]) assert.throws(() => createRouteExistenceHints(capacity), RangeError);
 });
 test("property: canonical linking never guesses on conflict or re-queries known identities", async () => {
   for (let n = 1; n <= 128; n++) {

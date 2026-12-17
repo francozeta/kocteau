@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyPublicRead, malformedProviderPath, createRouteExistenceHints } from "./traffic-policy.ts";
+import { classifyPublicRead, malformedProviderPath, deniedPublicRead } from "./traffic-policy.ts";
 
 test("limits costly public reads, not auth callbacks, writes or static assets", () => {
   for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/search/track/music/123", "/album/deezer/12", "/artist/deezer/12", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
@@ -24,16 +24,20 @@ test("rejects malformed external IDs without changing valid canonical or provide
   }
 });
 
-test("existence hints expire, distinguish misses and bound memory", () => {
-  const hints = createRouteExistenceHints(2);
-  hints.set("a", false, 0);
-  hints.set("b", true, 0);
-  assert.equal(hints.get("a", 14_999), false);
-  assert.equal(hints.get("a", 15_000), undefined);
-  assert.equal(hints.get("b", 15_000), true);
-  hints.set("c", true, 15_001);
-  hints.set("d", false, 15_002);
-  assert.equal(hints.get("b", 15_003), undefined);
-  assert.equal(hints.get("c", 315_001), undefined);
-  assert.equal(hints.get("d", 15_003), false);
+test("crawlers cannot trigger interactive provider work, but canonical content stays reachable", () => {
+  for (const userAgent of ["Googlebot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "GPTBot"]) {
+    const headers = { "user-agent": userAgent };
+    for (const path of ["/search", "/search/track/x/12", "/track/deezer/12", "/album/deezer/12", "/artist/deezer/12", "/api/search", "/api/deezer/search", "/api/discovery/map"]) {
+      for (const method of ["GET", "HEAD"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers, method})), 404, path);
+    }
+    for (const path of ["/", "/reviews", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/albums/music-abcdef123456", "/artists/music-abcdef123456", "/u/franco", "/robots.txt", "/sitemap.xml", "/llms.txt", "/docs", "/tracks/music-abcdef123456/opengraph-image"]) {
+      assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers})), null, path);
+    }
+  }
+  for (const path of ["/search", "/track/deezer/12", "/api/search"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers: {"user-agent":"Mozilla/5.0"}})), null);
+  assert.equal(deniedPublicRead(new Request("https://kocteau.com/api/search", {method:"POST", headers:{"user-agent":"Googlebot"}})), null);
+});
+test("malformed canonical and legacy IDs stop before origin regardless of user agent", () => {
+  for (const path of ["/tracks/nonsense", "/reviews/bogus", "/albums/foo/bad", "/artists/foo/%ZZ", "/reviews/nope/slug", "/u/!bad"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), 404, path);
+  for (const path of ["/tracks/music-abcdef123456", "/reviews/abcdef12/slug", "/artists/foo/abcdef12", "/tracks/foo/abcdef12-3456-4000-8000-000000000001", "/u/franco"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), null, path);
 });

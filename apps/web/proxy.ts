@@ -1,14 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import {
-  isFullUuid,
-  isSeoRouteId,
-  parseSeoRouteSegment,
-} from "@/lib/seo-routes";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
-import { createRouteExistenceHints, malformedProviderPath } from "@/lib/publication/traffic-policy";
-
-const publicRouteHints = createRouteExistenceHints();
+import { deniedPublicRead } from "@/lib/publication/traffic-policy";
 
 function isMetadataRequest(pathname: string) {
   return (
@@ -18,165 +11,6 @@ function isMetadataRequest(pathname: string) {
     pathname.includes("/opengraph-image") ||
     pathname.includes("/twitter-image")
   );
-}
-
-function isDeezerResolverPath(pathname: string) {
-  return pathname.startsWith("/track/deezer/");
-}
-
-function isKnownCrawler(request: NextRequest) {
-  const userAgent = request.headers.get("user-agent") ?? "";
-
-  return /(?:bot|crawler|spider|slurp|ahrefs|semrush|bytespider|gptbot|claudebot|ccbot|petalbot|dotbot|mj12bot)/i.test(
-    userAgent,
-  );
-}
-
-function getResolverRejectionResponse(crawlerOnly = false) {
-  return new NextResponse(null, {
-    status: 404,
-    headers: {
-      "Cache-Control": crawlerOnly ? "private, no-store" : "public, max-age=60",
-      ...(crawlerOnly ? { Vary: "User-Agent" } : {}),
-      "X-Robots-Tag": "noindex, nofollow, noarchive",
-    },
-  });
-}
-
-function getPublicRouteNotFoundResponse() {
-  return new NextResponse(null, {
-    status: 404,
-    headers: {
-      "Cache-Control": "public, max-age=15, s-maxage=15",
-      "X-Robots-Tag": "noindex, nofollow, noarchive",
-    },
-  });
-}
-
-type PublicRouteLookup = {
-  table: "artists" | "entities" | "profiles" | "reviews";
-  column: "id" | "short_id" | "username";
-  value: string;
-  prefix?: boolean;
-  entityType?: "album" | "track";
-};
-
-function decodeRoutePart(value: string) {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-}
-
-function getPublicRouteLookup(pathname: string): PublicRouteLookup | null | false {
-  const compact = /^\/(tracks|albums|artists|reviews)\/([^/]+)\/?$/.exec(pathname);
-  if (compact) {
-    const segment = decodeRoutePart(compact[2]);
-    const identity = segment && parseSeoRouteSegment(segment);
-    if (!identity) return false;
-    return {
-      table: compact[1] === "reviews" ? "reviews" : compact[1] === "artists" ? "artists" : "entities",
-      column: "short_id",
-      value: identity.id,
-      ...(compact[1] === "tracks" || compact[1] === "albums"
-        ? { entityType: compact[1] === "albums" ? "album" as const : "track" as const }
-        : {}),
-    };
-  }
-  const reviewMatch = pathname.match(/^\/reviews\/([^/]+)\/[^/]+\/?$/);
-  if (reviewMatch?.[1]) {
-    const routeId = decodeRoutePart(reviewMatch[1]);
-    if (!routeId || !isSeoRouteId(routeId)) return false;
-
-    return {
-      table: "reviews",
-      column: isFullUuid(routeId) ? "id" : "short_id",
-      value: routeId.toLowerCase(),
-      prefix: routeId.length === 8,
-    };
-  }
-
-  const entityMatch = pathname.match(/^\/(tracks|albums)\/[^/]+\/([^/]+)\/?$/);
-  if (entityMatch?.[1] && entityMatch[2]) {
-    const routeId = decodeRoutePart(entityMatch[2]);
-    if (!routeId || !isSeoRouteId(routeId)) return false;
-
-    return {
-      table: "entities",
-      column: isFullUuid(routeId) ? "id" : "short_id",
-      value: routeId.toLowerCase(),
-      prefix: routeId.length === 8,
-      entityType: entityMatch[1] === "albums" ? "album" : "track",
-    };
-  }
-
-  const artistMatch = pathname.match(/^\/artists\/[^/]+\/([^/]+)\/?$/);
-  if (artistMatch?.[1]) {
-    const routeId = decodeRoutePart(artistMatch[1]);
-    if (!routeId || !isSeoRouteId(routeId)) return false;
-
-    return {
-      table: "artists",
-      column: isFullUuid(routeId) ? "id" : "short_id",
-      value: routeId.toLowerCase(),
-      prefix: routeId.length === 8,
-    };
-  }
-
-  const profileMatch = pathname.match(/^\/u\/([^/]+)\/?$/);
-  if (profileMatch?.[1]) {
-    const username = decodeRoutePart(profileMatch[1]);
-    if (!username || !/^[a-z0-9_]{3,20}$/.test(username)) return false;
-
-    return {
-      table: "profiles",
-      column: "username",
-      value: username,
-    };
-  }
-
-  return null;
-}
-
-async function publicRouteExists(lookup: PublicRouteLookup) {
-  const cacheKey = JSON.stringify([lookup.table, lookup.column, lookup.value, Boolean(lookup.prefix), lookup.entityType ?? null]);
-  const hint = publicRouteHints.get(cacheKey);
-  if (hint !== undefined) return hint;
-  const url = new URL(`/rest/v1/${lookup.table}`, getSupabaseUrl());
-  const filter = lookup.prefix ? `like.${lookup.value}*` : `eq.${lookup.value}`;
-  const publishableKey = getSupabasePublishableKey();
-
-  url.searchParams.set("select", "id");
-  url.searchParams.set(lookup.column, filter);
-  url.searchParams.set("limit", "2");
-
-  if (lookup.entityType) {
-    url.searchParams.set("type", `eq.${lookup.entityType}`);
-  }
-
-  try {
-    const response = await fetch(url, {
-      headers: {
-        apikey: publishableKey,
-        Authorization: `Bearer ${publishableKey}`,
-      },
-      // Avoid persistent ISR/data-cache writes for attacker-controlled identities.
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      return true;
-    }
-
-    const rows = (await response.json()) as Array<{ id: string }>;
-    if (!Array.isArray(rows)) return true;
-    const exists = rows.length === 1;
-    publicRouteHints.set(cacheKey, exists);
-    return exists;
-  } catch {
-    return true;
-  }
 }
 
 function canReceiveAuthCallback(pathname: string) {
@@ -221,29 +55,16 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (malformedProviderPath(pathname)) {
-    return getResolverRejectionResponse();
-  }
-
-  if (isDeezerResolverPath(pathname) && isKnownCrawler(request)) {
-    return getResolverRejectionResponse(true);
-  }
+  const denial = deniedPublicRead(request);
+  if (denial) return new NextResponse(null, {
+    status: denial,
+    headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" },
+  });
 
   const hasSbCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
-  const publicRouteLookup = getPublicRouteLookup(pathname);
-  if (publicRouteLookup === false) {
-    return getPublicRouteNotFoundResponse();
-  }
-
-  if (
-    publicRouteLookup &&
-    !hasSbCookie &&
-    (request.method === "HEAD" || isKnownCrawler(request)) &&
-    !(await publicRouteExists(publicRouteLookup))
-  ) {
-    return getPublicRouteNotFoundResponse();
-  }
-
+  // Canonical pages already own identity/visibility resolution. Do not make
+  // a second PostgREST existence request simply because a visitor is a crawler.
+  
   if (canReceiveAuthCallback(pathname) && request.nextUrl.searchParams.has("code")) {
     const callbackUrl = request.nextUrl.clone();
     callbackUrl.pathname = "/auth/callback";

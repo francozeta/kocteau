@@ -1,4 +1,4 @@
-import { classifyPublicRead, malformedProviderPath } from "./traffic-policy";
+import { classifyPublicRead, deniedPublicRead } from "./traffic-policy";
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 export type EdgeReadLimiters = {
@@ -11,7 +11,7 @@ export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimit
   const path = new URL(request.url).pathname;
   const kind = classifyPublicRead(request.method, path);
   if (!kind) return null;
-  if (malformedProviderPath(path)) {
+  if (deniedPublicRead(request)) {
     return new Response(null, {
       status: 404,
       headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },

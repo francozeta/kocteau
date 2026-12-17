@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
     "/studio",
     "/auth/",
     "/api/",
-    "/search/",
+    "/search",
     "/track/deezer/",
     "/album/deezer/",
     "/artist/deezer/",

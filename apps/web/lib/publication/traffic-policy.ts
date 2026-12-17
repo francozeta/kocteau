@@ -1,3 +1,5 @@
+import { isSeoRouteId, parseSeoRouteSegment } from "../seo-routes";
+
 /** Public read protection only. Never infer authorization from user agent/IP. */
 export type PublicReadClass = "documents" | "expensive";
 
@@ -26,28 +28,31 @@ export function malformedProviderPath(pathname: string): boolean {
   }
 }
 
-/** Bounded isolate-local hint cache. Never cache failures or private data. */
-export function createRouteExistenceHints(capacity = 512) {
-  if (!Number.isSafeInteger(capacity) || capacity < 0) throw new RangeError("Invalid hint capacity");
-  const entries = new Map<string, { exists: boolean; expiresAt: number }>();
-  return {
-    get(key: string, now = Date.now()): boolean | undefined {
-      const value = entries.get(key);
-      if (!value) return undefined;
-      entries.delete(key);
-      if (value.expiresAt <= now) return undefined;
-      entries.set(key, value);
-      return value.exists;
-    },
-    set(key: string, exists: boolean, now = Date.now()) {
-      if (capacity <= 0) return;
-      entries.delete(key);
-      while (entries.size >= capacity) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
-      entries.set(key, { exists, expiresAt: now + (exists ? 300_000 : 15_000) });
-    },
-  };
+/** Keep route syntax checks, including historical compact/legacy aliases. */
+export function malformedPublicDocumentPath(pathname: string): boolean {
+  const compact = /^\/(tracks|albums|artists|reviews)\/([^/]+)\/?$/.exec(pathname);
+  const legacyReview = /^\/reviews\/([^/]+)\/[^/]+\/?$/.exec(pathname);
+  const legacyEntity = /^\/(?:tracks|albums|artists)\/[^/]+\/([^/]+)\/?$/.exec(pathname);
+  const profile = /^\/u\/([^/]+)\/?$/.exec(pathname);
+  try {
+    if (compact) return !parseSeoRouteSegment(decodeURIComponent(compact[2]!));
+    if (legacyReview || legacyEntity) return !isSeoRouteId(decodeURIComponent((legacyReview ?? legacyEntity)![1]!));
+    if (profile) return !/^[a-z0-9_]{3,20}$/.test(decodeURIComponent(profile[1]!));
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** UA is a cost hint only, never identity, authentication, or a rate-limit exemption. */
+export function deniedPublicRead(request: Request): 404 | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const path = new URL(request.url).pathname;
+  if (malformedProviderPath(path) || malformedPublicDocumentPath(path)) return 404;
+  const agent = request.headers.get("user-agent") ?? "";
+  const crawler = /bot|crawler|spider|slurp|ahrefs|semrush|chatgpt-user/i.test(agent);
+  // Live interactive search and provider resolver paths are not indexable.
+  // Canonical documents, sitemap, robots and social cards remain reachable.
+  if (crawler && /^\/(?:search(?:\/|$)|(?:track|album|artist)\/deezer(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map)(?:\/|$))/.test(path)) return 404;
+  return null;
 }

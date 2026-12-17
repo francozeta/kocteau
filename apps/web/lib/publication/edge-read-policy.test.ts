@@ -20,7 +20,7 @@ test("malformed provider IDs never reach limit bindings or origin", async () => 
 
 test("rate limits use the ingress IP and independent route classes", async () => {
   const { env, calls } = fixture();
-  const headers = { "CF-Connecting-IP": "192.0.2.1", "X-Forwarded-For": "192.0.2.99", "User-Agent": "Googlebot" };
+  const headers = { "CF-Connecting-IP": "192.0.2.1", "X-Forwarded-For": "192.0.2.99", "User-Agent": "Mozilla/5.0" };
   assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com/reviews", { headers }), env), null);
   const result = await enforceEdgeReadPolicy(new Request("https://kocteau.com/api/search?q=fixture", { headers, method: "HEAD" }), env);
   assert.equal(result?.status, 429);
@@ -48,4 +48,15 @@ test("binding errors deny expensive work with a retryable uncached 503", async (
   assert.equal(result?.status, 503);
   assert.equal(result?.headers.get("Cache-Control"), "no-store");
   assert.equal(result?.headers.get("Retry-After"), "10");
+});
+
+test("declared crawlers are denied before provider reads or rate-limiter calls", async () => {
+  const {env,calls} = fixture();
+  const headers = {"CF-Connecting-IP":"192.0.2.1","User-Agent":"Googlebot"};
+  for (const path of ["/api/search","/api/deezer/search","/api/discovery/map","/track/deezer/12","/album/deezer/12","/search/track/music/12","/tracks/broken"]) {
+    assert.equal((await enforceEdgeReadPolicy(new Request("https://kocteau.com"+path,{headers}),env))?.status,404);
+  }
+  assert.equal(calls.length,0);
+  assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com/reviews",{headers}),env),null);
+  assert.equal(calls.length,1);
 });
