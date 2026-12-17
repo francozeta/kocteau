@@ -38,7 +38,7 @@ export default defineConfig(({ isPreview }) => ({
       ASSETS: bindings.assets(),
       // Keep staging cache isolated. Production namespace is provisioned separately.
       VINEXT_KV_CACHE: isPreview
-        ? bindings.kv({ id: "c3603e328297447c82bb5d18b6018788" })
+        ? bindings.kv({ id: "8746be1583d74c2387ebb559e8bc4442" })
         : bindings.kv(),
       // Distinct Kocteau namespaces; no account-wide policy or database calls.
       KOCTEAU_DOCUMENT_LIMIT: bindings.rateLimit({ namespace: "62121601", simple: { limit: 180, period: 60 } }),
