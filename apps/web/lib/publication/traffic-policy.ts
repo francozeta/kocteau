@@ -30,6 +30,8 @@ export function malformedProviderPath(pathname: string): boolean {
 
 /** Keep route syntax checks, including historical compact/legacy aliases. */
 export function malformedPublicDocumentPath(pathname: string): boolean {
+  // Metadata images are children of the canonical or legacy document, not IDs.
+  pathname = pathname.replace(/\/(?:opengraph-image|twitter-image)(?:\/[^/]+)?\/?$/, "");
   const compact = /^\/(tracks|albums|artists|reviews)\/([^/]+)\/?$/.exec(pathname);
   const legacyReview = /^\/reviews\/([^/]+)\/[^/]+\/?$/.exec(pathname);
   const legacyEntity = /^\/(?:tracks|albums|artists)\/[^/]+\/([^/]+)\/?$/.exec(pathname);

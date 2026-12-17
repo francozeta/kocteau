@@ -41,3 +41,8 @@ test("malformed canonical and legacy IDs stop before origin regardless of user a
   for (const path of ["/tracks/nonsense", "/reviews/bogus", "/albums/foo/bad", "/artists/foo/%ZZ", "/reviews/nope/slug", "/u/!bad"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), 404, path);
   for (const path of ["/tracks/music-abcdef123456", "/reviews/abcdef12/slug", "/artists/foo/abcdef12", "/tracks/foo/abcdef12-3456-4000-8000-000000000001", "/u/franco"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), null, path);
 });
+
+test("social image routes validate their parent identity instead of treating the image as an ID", () => {
+  for (const path of ["/tracks/music-abcdef123456/opengraph-image", "/tracks/music-abcdef123456/twitter-image", "/reviews/abcdef12/slug/opengraph-image", "/tracks/music-abcdef123456/opengraph-image/abc"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), null, path);
+  for (const path of ["/tracks/bogus/opengraph-image", "/reviews/bogus/twitter-image"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), 404, path);
+});
