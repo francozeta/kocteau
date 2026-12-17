@@ -3,7 +3,7 @@
 ## Active candidates — 2026-12-16
 
 - Recovery: `perf/publication-recovery` at `b4f9eb5`. Frozen install, docs, local production build and preview were exercised. Preview product analytics disabled; native traffic controls implemented but Cloudflare bindings and real edge performance still unverified. [FIX.md](./FIX.md) owns recovery evidence.
-- Experimental: `perf/invariants`. [INVARIANTS.md](./INVARIANTS.md) and [REVIEW.md](./REVIEW.md) own audit findings, changes and validation gates. No merge or cloud rollout.
+- Experimental: `perf/invariants`. Request-local Worker I/O, private response guard and edge admission tests added; 10 isolated tests pass, full suite/build and actual Worker runtime pending. [INVARIANTS.md](./INVARIANTS.md) and [REVIEW.md](./REVIEW.md) own evidence. Cloudflare connection currently cannot access the intended Worker; no merge or rollout.
 - Next: complete local regression checks and protected Cloudflare preview before changing DNS. Supabase Free remains the constraint; no production database modifications.
 
 The November notes below are historical baseline.

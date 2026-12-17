@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { after, before, beforeEach, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
+import { runWithWorkerRequest } from "../runtime/request-scope.ts";
 
 const calls: URL[] = [];
 const snapshots = new Map<string, { value: unknown; at: number }>();
@@ -318,4 +319,19 @@ test("empty and invalid search responses cannot be cached", async (t) => {
     assert.equal(invalid.headers.get("Cache-Control"), "no-store");
   }
   assert.equal(upstream.mock.callCount(), 0);
+});
+
+test("isolated Worker requests share only completed failure hints, not pending I/O", async (t) => {
+  cacheEnabled = true;
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    calls.push(new URL(String(input)));
+    return new Response("unavailable", { status: 503 });
+  });
+  const query = "worker-failure-hint-fixture";
+  const first = await runWithWorkerRequest(() => catalog.searchCatalog(query, "all", "local"));
+  assert.equal(first.readiness.local, "degraded");
+  assert.equal(calls.length, 7);
+  const second = await runWithWorkerRequest(() => catalog.searchCatalog(query, "all", "local"));
+  assert.equal(second.readiness.local, "degraded");
+  assert.equal(calls.length, 7, "a separate request honors the bounded failure cooldown");
 });
