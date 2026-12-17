@@ -32,6 +32,31 @@ Before production promotion:
 - Verify isolated caches, secrets, and safe preview writes. No production data mutation during smoke tests.
 - Record version, measured CPU/error baseline, caveats, and rollback. A failed gate stops promotion.
 
+## Provisional resource budgets — 2026-12-17
+
+Production-version aggregate (11:41–13:40 Lima, before alternate-host closure): 204 invocations, 0 execution errors, 20.819 CPU seconds; CPU p50 72.9 ms, p99 488.6 ms; wall p50 207.3 ms, p99 3.894 s. Version-level aggregates are not per-route or per-host evidence. Public-host route telemetry returned no rows; do not infer zero requests.
+
+Initial engineering targets, not hard runtime caps. Validate with a bounded fixture and representative traffic window before making them release gates.
+
+| Surface | Initial CPU p95 target | Origin budget / invariant |
+| --- | ---: | --- |
+| Static assets | No Worker invocation on eligible asset hits | No database or provider |
+| WAF-rejected probes / blocked crawlers | No Worker invocation | No database or provider |
+| Public document cache hit | 20 ms if Worker invoked | Zero database/provider on hit |
+| Public document miss | 100 ms | At most one bounded published-data lookup; no live provider expansion |
+| Unknown/unpublished routes | 20 ms | Reject from authoritative index when complete; do not cache upstream failure as 404 |
+| Local Search | 100 ms | One ranked local lookup per settled query |
+| External catalog expansion | 250 ms | One bounded remote request per settled explicit expansion, unless measured product requirements justify more |
+| Authenticated writes / Feed | 250 ms | Existing authorization, bounded RPCs and targeted invalidation; measure separately |
+
+Review comparable windows if CPU p99 exceeds 500 ms, wall p99 exceeds 4 s, new execution errors appear, published-document hits call external providers, or cache performance regresses. These are investigation triggers, not automatic shutdowns. For monthly resources use actual account allowance and alerts at 50/75/90% where available; do not infer Workers plan from domain plan. No new meter or automated load generator is required.
+
+## Current rollout evidence
+
+- Production alternate workers.dev hostname disabled via Cloudflare API; preview URLs remain enabled. Custom domain and preview-only Access policy confirmed before the change; subsequent Worker read confirmed both subdomain flags and original version at 100% traffic. Existing WAF and rate-limit rules remain active.
+- Independent HTTP smoke (root, robots, sitemap, alternate host, anonymous preview) could not be completed because outbound DNS/HTTP was unavailable from the verification environment. Authenticated preview, installed CLI type/config validation, and post-change traffic measurements are outstanding.
+- Source configuration is in the candidate branch; no merge, build or redeployment occurred. Reconcile with active development before next release. Recheck public domain and both subdomain flags after deploy. For emergency rollback of hostname settings only, restore prior flags without altering Access or DNS.
+
 ## References
 
 - [Programmatic configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
