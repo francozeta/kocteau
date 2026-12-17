@@ -2,7 +2,7 @@
 
 ## Edge-first operating contract candidate — 2026-12-17
 
-[Engineering principles](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) define reusable delivery/resource gates and Kocteau-specific configuration. Source candidate sets production workers.dev off while preserving preview URLs. Existing zone firewall and private-preview Access policy were observed active; closing the production alternate hostname, CLI validation, authenticated preview smoke and post-change drift checks remain pending. No deploy, DNS, database or paid service change; integrate with the current core candidate after review.
+[Engineering principles](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) define reusable delivery/resource gates and Kocteau-specific configuration. Source candidate sets production workers.dev off while preserving preview URLs. Production alternate hostname is now disabled in Cloudflare with preview URLs retained; WAF, rate limiting and the existing deployment remain active. [Resource budgets](./docs/maintainers/edge-security.md#provisional-resource-budgets--2026-12-17) are provisional. Independent HTTP smoke was blocked by outbound connectivity; installed CLI validation, authenticated preview and post-change traffic measurement remain pending. No deploy, DNS, database or paid service change; integrate with the current core candidate after review.
 
 ## Search comparison candidate — 2026-12-17
 
