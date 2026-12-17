@@ -1836,6 +1836,10 @@ export type Database = {
           proposal_id: string
         }[]
       }
+      search_local_catalog: {
+        Args: { p_query: string; p_scope: string }
+        Returns: Json
+      }
       search_local_artists: {
         Args: { p_limit?: number; p_query: string }
         Returns: {

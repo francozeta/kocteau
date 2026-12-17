@@ -86,11 +86,15 @@ const row = {
 function matched(input: RequestInfo | URL) {
   const url = new URL(String(input));
   calls.push(url);
-  const rows = url.pathname.endsWith("/search_local_entities") && url.searchParams.get("p_type") === "track" ? [row] : [];
-  return Response.json(rows);
+  const scope = url.searchParams.get("p_scope");
+  return Response.json({
+    track_title: scope === "track" || scope === "all" ? [row] : [],
+    track_artist: [], album_title: [], album_artist: [], artists: [],
+    starter_title: [], starter_artist: [],
+  });
 }
 
-test("16 simultaneous casing variants share seven reads and preserve the same entity", async (t) => {
+test("16 simultaneous casing variants share one read and preserve the same entity", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     return matched(input);
@@ -98,62 +102,55 @@ test("16 simultaneous casing variants share seven reads and preserve the same en
   const variants = Array.from({ length: 16 }, (_, i) =>
     [..."cocteau"].map((c, bit) => i & (1 << bit) ? c.toUpperCase() : c).join(""));
   const results = await Promise.all(variants.map((q) => catalog.searchCatalog(q, "all", "local")));
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 1);
   for (const result of results) {
     assert.equal(result.results[0]?.entity_id, row.id);
     assert.equal(result.readiness.local, "fresh");
   }
 });
 
-test("ranked local RPCs retain branch boundaries and pass literal query text", async (t) => {
-  const q = "50%_\\東京";
+test("one read-only RPC preserves scope and literal search text", async (t) => {
+  const q = "50%_\\\\東京";
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => matched(input));
-  await catalog.searchCatalog(q, "all", "local");
-  assert.equal(calls.length, 7);
-  const entities = calls.filter((url) => url.pathname.endsWith("/search_local_entities"));
-  assert.deepEqual(entities.map((url) => [url.searchParams.get("p_type"), url.searchParams.get("p_field")]).sort(), [
-    ["album", "artist_name"], ["album", "title"], ["track", "artist_name"], ["track", "title"],
-  ]);
+  for (const scope of ["all","track","album","artist"] as const) {
+    await catalog.searchCatalog(q, scope, "local");
+  }
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.map(url=>url.searchParams.get("p_scope")),["all","track","album","artist"]);
   for (const url of calls) {
     assert.equal(url.searchParams.get("p_query"), q);
-    assert.equal(url.searchParams.get("p_limit"), "18");
-    assert.ok(url.pathname.startsWith("/rest/v1/rpc/search_local_"));
+    assert.equal(url.pathname, "/rest/v1/rpc/search_local_catalog");
   }
 });
 
-test("a failed artist branch preserves title matches without persisting degraded candidates", async (t) => {
+test("a failed consolidated read avoids a seven-request fallback burst", async (t) => {
   cacheEnabled = true;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/search_local_entities") && url.searchParams.get("p_field") === "artist_name") {
-      calls.push(url);
-      return new Response("unavailable", { status: 503 });
-    }
-    return matched(input);
+    calls.push(new URL(String(input)));
+    return new Response("unavailable", { status: 503 });
   });
   const partial = await catalog.searchCatalog("partial-branch-case", "track", "local");
-  assert.equal(partial.results[0]?.entity_id, row.id);
   assert.equal(partial.readiness.local, "degraded");
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 1);
   await catalog.searchCatalog("partial-branch-case", "track", "local");
-  assert.equal(calls.length, 4, "cooldown must not turn a partial failure into a new burst");
+  assert.equal(calls.length, 1);
   await new Promise((resolve) => setTimeout(resolve, 1_020));
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => matched(input));
   const recovered = await catalog.searchCatalog("partial-branch-case", "track", "local");
   assert.equal(recovered.readiness.local, "fresh");
   assert.equal(recovered.results[0]?.entity_id, row.id);
-  assert.equal(calls.length, 8, "recovery retries only the bounded local fill");
+  assert.equal(calls.length, 2);
 });
 
-test("a missing ranked RPC fails once per branch without a legacy query fallback", async (t) => {
+test("a missing consolidated RPC fails once without a legacy query fallback", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     calls.push(new URL(String(input)));
     return Response.json({ code: "PGRST202", message: "Function is not deployed" }, { status: 404 });
   });
   const response = await searchRoute.GET(new Request("https://kocteau.test/api/search?q=missing-rpc-case&source=local"));
   assert.equal(response.status, 502);
-  assert.equal(calls.length, 7);
-  assert.ok(calls.every((url) => url.pathname.startsWith("/rest/v1/rpc/search_local_")));
+  assert.equal(calls.length, 1);
+  assert.ok(calls.every((url) => url.pathname === "/rest/v1/rpc/search_local_catalog"));
 });
 
 test("the actual public client makes one attempt on 503 instead of SDK retries", async (t) => {
@@ -183,9 +180,9 @@ test("a failed empty local lookup returns 502 with degraded readiness and recove
   const failed = await searchRoute.GET(new Request(url));
   assert.equal(failed.status, 502);
   assert.equal(failed.headers.get("X-Kocteau-Search-Status"), "degraded");
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 1);
   await searchRoute.GET(new Request(url));
-  assert.equal(calls.length, 7, "backoff must prevent another burst");
+  assert.equal(calls.length, 1, "backoff must prevent another burst");
   await new Promise((resolve) => setTimeout(resolve, 1_020));
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => matched(input));
   const recovered = await searchRoute.GET(new Request(url));
@@ -235,8 +232,8 @@ test("stalled database reads abort within the shared fill deadline without extra
     }));
   const start = performance.now();
   const result = await catalog.searchCatalog("stalled-case", "all", "local");
-  assert.equal(started, 7);
-  assert.equal(aborted, 7);
+  assert.equal(started, 1);
+  assert.equal(aborted, 1);
   assert.equal(result.readiness.local, "degraded");
   assert.ok(performance.now() - start < 4_000);
 });
@@ -261,7 +258,7 @@ test("cancelling one local caller returns promptly while another reuses its fill
   let reads = 0;
   t.mock.method(globalThis, "fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     new Promise<Response>((resolve, reject) => {
-      if (++reads === 7) started();
+      if (++reads === 1) started();
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
       void blocked.then(() => resolve(matched(input)));
     }));
@@ -279,7 +276,7 @@ test("cancelling one local caller returns promptly while another reuses its fill
   const completed = await survivor;
   assert.equal(completed.status, 200);
   assert.equal((await completed.json())[0].entity_id, row.id);
-  assert.equal(reads, 7, "cancelling one waiter must not restart the shared fill");
+  assert.equal(reads, 1, "cancelling one waiter must not restart the shared fill");
 });
 
 test("canonical-link callers cancel independently while a shared fill completes", async (t) => {
@@ -335,8 +332,8 @@ test("isolated Worker requests share only completed failure hints, not pending I
   const query = "worker-failure-hint-fixture";
   const first = await runWithWorkerRequest(() => catalog.searchCatalog(query, "all", "local"));
   assert.equal(first.readiness.local, "degraded");
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 1);
   const second = await runWithWorkerRequest(() => catalog.searchCatalog(query, "all", "local"));
   assert.equal(second.readiness.local, "degraded");
-  assert.equal(calls.length, 7, "a separate request honors the bounded failure cooldown");
+  assert.equal(calls.length, 1, "a separate request honors the bounded failure cooldown");
 });

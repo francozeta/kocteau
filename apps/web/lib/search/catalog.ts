@@ -4,16 +4,8 @@ import { createPublicLookup, normalizeCatalogQuery, waitForSharedLookup, type Lo
 import { withSearchDeadline } from "./deadline";
 import { attachEntityIds } from "./entity-links";
 import type { SearchScope, SearchSource } from "@/lib/search-types";
+import { deezerSearchProvider } from "./deezer-provider";
 import {
-  getDeezerArtistTopTracks,
-  getDeezerErrorDetails,
-  searchDeezerAlbums,
-  searchDeezerArtists,
-  searchDeezerTracks,
-  type DeezerTrackResult,
-} from "@/lib/deezer";
-import {
-  isStrongArtistSearchMatch,
   rankKocteauTrackSearchResults,
   rankCatalogSearchResults,
   type KocteauTrackSearchCandidate,
@@ -65,15 +57,6 @@ type EntityLinkRow = {
   provider_id: string;
 };
 
-class LocalLookupFailure extends Error {
-  constructor(readonly candidates: KocteauTrackSearchCandidate[]) {
-    super("Public catalog lookup failed");
-  }
-}
-
-const localSearchLimit = 18;
-const deezerSearchLimit = 18;
-const artistMatchLimit = 12;
 
 function dedupeByProviderId<T extends { provider_id: string }>(rows: T[]) {
   const byProviderId = new Map<string, T>();
@@ -151,74 +134,6 @@ function mapStarterTrackCandidate(
   };
 }
 
-function mapDeezerTrackCandidate({
-  track,
-  source,
-  sourceIndex,
-}: {
-  track: DeezerTrackResult;
-  source: "artist-match" | "deezer";
-  sourceIndex: number;
-}): KocteauTrackSearchCandidate {
-  return {
-    provider: "deezer",
-    provider_id: track.provider_id,
-    type: "track",
-    title: track.title,
-    artist_name: track.artist_name,
-    artist_provider_id: track.artist_id,
-    artist_picture_url: track.artist_picture_url,
-    album_provider_id: track.album_id,
-    album_title: track.album_title,
-    album_deezer_url: track.album_deezer_url,
-    album_record_type: track.album_record_type,
-    release_date: track.release_date ?? null,
-    cover_url: track.cover_url,
-    deezer_url: track.deezer_url,
-    source,
-    source_index: sourceIndex,
-    rank: track.rank ?? null,
-  };
-}
-
-function mapDeezerAlbumCandidate(
-  album: Awaited<ReturnType<typeof searchDeezerAlbums>>[number],
-  sourceIndex: number,
-): KocteauTrackSearchCandidate {
-  return {
-    provider: "deezer",
-    provider_id: album.id,
-    type: "album",
-    title: album.title,
-    artist_name: album.artist_name,
-    artist_provider_id: album.artist_id,
-    cover_url: album.cover_url,
-    deezer_url: album.deezer_url,
-    release_date: album.release_date,
-    album_record_type: album.record_type,
-    source: "deezer",
-    source_index: sourceIndex,
-  };
-}
-
-function mapDeezerArtistCandidate(
-  artist: Awaited<ReturnType<typeof searchDeezerArtists>>[number],
-  sourceIndex: number,
-): KocteauTrackSearchCandidate {
-  return {
-    provider: "deezer",
-    provider_id: artist.id,
-    type: "artist",
-    title: artist.name.trim(),
-    artist_name: null,
-    cover_url: artist.picture_url,
-    deezer_url: artist.deezer_url,
-    source: "deezer",
-    source_index: sourceIndex,
-    rank: artist.fan_count,
-  };
-}
-
 function mapSearchResponse(result: ReturnType<typeof rankKocteauTrackSearchResults>[number]) {
   return {
     provider: result.provider,
@@ -249,84 +164,6 @@ function mapSearchResponse(result: ReturnType<typeof rankKocteauTrackSearchResul
   };
 }
 
-async function getLocalEntityCandidates(query: string, type: "track" | "album", signal: AbortSignal) {
-  const supabase = supabasePublic();
-
-  const [titleResult, artistResult] = await Promise.all([
-    supabase
-      .rpc("search_local_entities", {
-        p_query: query, p_type: type, p_field: "title", p_limit: localSearchLimit,
-      }, { get: true })
-      .abortSignal(signal),
-    supabase
-      .rpc("search_local_entities", {
-        p_query: query, p_type: type, p_field: "artist_name", p_limit: localSearchLimit,
-      }, { get: true })
-      .abortSignal(signal),
-  ]);
-
-  if (titleResult.error) {
-    console.warn("[search.local_entities] title lookup failed", titleResult.error.message);
-  }
-
-  if (artistResult.error) {
-    console.warn("[search.local_entities] artist lookup failed", artistResult.error.message);
-  }
-
-  const candidates = dedupeByProviderId([
-    ...((titleResult.data ?? []) as LocalEntityRow[]),
-    ...((artistResult.data ?? []) as LocalEntityRow[]),
-  ]).map(mapLocalEntityCandidate);
-  if (titleResult.error || artistResult.error) throw new LocalLookupFailure(candidates);
-  return candidates;
-}
-
-async function getLocalArtistCandidates(query: string, signal: AbortSignal) {
-  const supabase = supabasePublic();
-  const { data, error } = await supabase
-    .rpc("search_local_artists", { p_query: query, p_limit: localSearchLimit }, { get: true })
-    .abortSignal(signal);
-
-  if (error) {
-    console.warn("[search.local_artists] lookup failed", error.message);
-    throw new LocalLookupFailure([]);
-  }
-
-  return ((data ?? []) as LocalArtistRow[]).map(mapLocalArtistCandidate);
-}
-
-async function getStarterTrackCandidates(query: string, signal: AbortSignal) {
-  const supabase = supabasePublic();
-
-  const [titleResult, artistResult] = await Promise.all([
-    supabase
-      .rpc("search_local_starter_tracks", {
-        p_query: query, p_field: "title", p_limit: localSearchLimit,
-      }, { get: true })
-      .abortSignal(signal),
-    supabase
-      .rpc("search_local_starter_tracks", {
-        p_query: query, p_field: "artist_name", p_limit: localSearchLimit,
-      }, { get: true })
-      .abortSignal(signal),
-  ]);
-
-  if (titleResult.error) {
-    console.warn("[search.starter_tracks] title lookup failed", titleResult.error.message);
-  }
-
-  if (artistResult.error) {
-    console.warn("[search.starter_tracks] artist lookup failed", artistResult.error.message);
-  }
-
-  const candidates = dedupeByProviderId([
-    ...((titleResult.data ?? []) as StarterTrackRow[]),
-    ...((artistResult.data ?? []) as StarterTrackRow[]),
-  ]).map(mapStarterTrackCandidate);
-  if (titleResult.error || artistResult.error) throw new LocalLookupFailure(candidates);
-  return candidates;
-}
-
 async function getEntityIdsByProviderId(providerIds: string[], signal: AbortSignal) {
   const uniqueProviderIds = Array.from(new Set(providerIds));
 
@@ -338,7 +175,7 @@ async function getEntityIdsByProviderId(providerIds: string[], signal: AbortSign
   const { data, error } = await supabase
     .from("entities")
     .select("id, provider_id")
-    .eq("provider", "deezer")
+    .eq("provider", deezerSearchProvider.id)
     .eq("type", "track")
     .in("provider_id", uniqueProviderIds)
     .abortSignal(signal);
@@ -376,128 +213,42 @@ export async function attachSearchEntityIds<T extends { provider_id: string; ent
   return { candidates: linked, status };
 }
 
-async function getDeezerCandidates(query: string, signal: AbortSignal) {
-  const candidates: KocteauTrackSearchCandidate[] = [];
-  const errors: unknown[] = [];
-  const [tracksResult, artistsResult] = await Promise.allSettled([
-    searchDeezerTracks(query, deezerSearchLimit, { signal }),
-    searchDeezerArtists(query, 3, { signal }),
-  ]);
-
-  if (tracksResult.status === "fulfilled") {
-    candidates.push(
-      ...tracksResult.value.map((track, index) =>
-        mapDeezerTrackCandidate({
-          track,
-          source: "deezer",
-          sourceIndex: index,
-        }),
-      ),
-    );
-  } else {
-    errors.push(tracksResult.reason);
-  }
-
-  if (artistsResult.status === "fulfilled") {
-    const artist = artistsResult.value.find((result) =>
-      isStrongArtistSearchMatch(query, result.name),
-    );
-
-    if (artist && !signal.aborted) {
-      try {
-        const tracks = await getDeezerArtistTopTracks(
-          {
-            id: artist.id,
-            fan_count: artist.fan_count,
-          },
-          artistMatchLimit,
-          { signal, throwOnError: true },
-        );
-
-        candidates.push(
-          ...tracks.map((track, index) =>
-            mapDeezerTrackCandidate({
-              track,
-              source: "artist-match",
-              sourceIndex: index,
-            }),
-          ),
-        );
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-  } else {
-    errors.push(artistsResult.reason);
-  }
-
-  return {
-    candidates,
-    errors,
-  };
-}
-
+type LocalPools = {
+  track_title: LocalEntityRow[];
+  track_artist: LocalEntityRow[];
+  album_title: LocalEntityRow[];
+  album_artist: LocalEntityRow[];
+  artists: LocalArtistRow[];
+  starter_title: StarterTrackRow[];
+  starter_artist: StarterTrackRow[];
+};
 
 async function loadLocalCandidates(query: string, type: SearchScope, signal: AbortSignal) {
-  const results = await Promise.allSettled([
-    type === "all" || type === "track" ? getLocalEntityCandidates(query, "track", signal) : [],
-    type === "all" || type === "album" ? getLocalEntityCandidates(query, "album", signal) : [],
-    type === "all" || type === "artist" ? getLocalArtistCandidates(query, signal) : [],
-    type === "all" || type === "track" ? getStarterTrackCandidates(query, signal) : [],
-  ]);
-
-  const candidates = results.flatMap((result) =>
-    result.status === "fulfilled"
-      ? result.value
-      : result.reason instanceof LocalLookupFailure ? result.reason.candidates : [],
-  );
-  // Return partial data to this request without caching a transient DB failure.
-  if (results.some((result) => result.status === "rejected")) {
-    throw new LocalLookupFailure(candidates);
-  }
-  return candidates;
+  if (query.length < 2) return [];
+  const { data, error } = await supabasePublic()
+    .rpc("search_local_catalog", { p_query: query, p_scope: type }, { get: true })
+    .abortSignal(signal);
+  if (error) throw error;
+  const pools = data as unknown as LocalPools;
+  if (!pools || ![
+    pools.track_title, pools.track_artist, pools.album_title, pools.album_artist,
+    pools.artists, pools.starter_title, pools.starter_artist,
+  ].every(Array.isArray)) throw new Error("Invalid public catalog response");
+  return [
+    ...dedupeByProviderId([...pools.track_title, ...pools.track_artist]).map(mapLocalEntityCandidate),
+    ...dedupeByProviderId([...pools.album_title, ...pools.album_artist]).map(mapLocalEntityCandidate),
+    ...pools.artists.map(mapLocalArtistCandidate),
+    ...dedupeByProviderId([...pools.starter_title, ...pools.starter_artist]).map(mapStarterTrackCandidate),
+  ];
 }
 
 // Only anonymous, public catalog data enters this cache. Arguments form part of
 // the key. Review mutations invalidate entities; the TTL bounds artist/starter staleness.
 const getLocalCandidates = createPublicLookup(
   (signal, query: string, type: SearchScope) => loadLocalCandidates(query, type, signal),
-  ["public-catalog-search-v3"],
+  ["public-catalog-search-v4"],
   { tags: ["entities", "artists", "starter-tracks"] },
 );
-
-async function getRemoteCandidates(query: string, type: SearchScope, signal: AbortSignal) {
-  if (type === "track") return getDeezerCandidates(query, signal);
-
-  const results = await Promise.allSettled([
-    type === "all"
-      ? searchDeezerTracks(query, deezerSearchLimit, { signal }).then((tracks) =>
-          tracks.map((track, index) =>
-            mapDeezerTrackCandidate({ track, source: "deezer", sourceIndex: index }),
-          ),
-        )
-      : Promise.resolve([]),
-    type === "all" || type === "album"
-      ? searchDeezerAlbums(query, deezerSearchLimit, { signal }).then((albums) =>
-          albums.map(mapDeezerAlbumCandidate),
-        )
-      : Promise.resolve([]),
-    type === "all" || type === "artist"
-      ? searchDeezerArtists(query, deezerSearchLimit, { signal }).then((artists) =>
-          artists.map(mapDeezerArtistCandidate),
-        )
-      : Promise.resolve([]),
-  ]);
-
-  return {
-    candidates: results.flatMap((result) =>
-      result.status === "fulfilled" ? result.value : [],
-    ),
-    errors: results.flatMap((result) =>
-      result.status === "rejected" ? [result.reason] : [],
-    ),
-  };
-}
 
 export async function searchCatalog(
   query: string,
@@ -524,11 +275,11 @@ export async function searchCatalog(
               () => getLocalCandidates(normalizeCatalogQuery(query), type), signal,
             );
             return { candidates: lookup.value, status: lookup.status };
-          } catch (error) {
+          } catch {
             signal?.throwIfAborted();
             console.warn("[search.local] lookup unavailable");
             return {
-              candidates: error instanceof LocalLookupFailure ? error.candidates : [],
+              candidates: [],
               status: "degraded" as LookupStatus,
             };
           }
@@ -536,7 +287,7 @@ export async function searchCatalog(
     source === "local"
       ? { candidates: [], errors: [] }
       : measure("catalog", () => withSearchDeadline(
-          (remoteSignal) => getRemoteCandidates(query, type, remoteSignal),
+          (remoteSignal) => deezerSearchProvider.search(query, type, remoteSignal),
           { signal },
         ).catch((error: unknown) => {
           signal?.throwIfAborted();
@@ -574,7 +325,7 @@ export async function searchCatalog(
       queryLength: query.length,
       type,
       errorCount: remote.errors.length,
-      ...getDeezerErrorDetails(remote.errors[0]),
+      ...deezerSearchProvider.describeError(remote.errors[0]),
     });
   }
 
