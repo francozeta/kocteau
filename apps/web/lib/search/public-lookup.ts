@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { withSearchDeadline } from "./deadline";
+import { createRuntimeResource } from "../runtime/request-scope";
 
 export type LookupStatus = "fresh" | "stale" | "degraded" | "skipped";
 type Snapshot<T> = { value: T; refreshedAt: number };
@@ -16,10 +17,13 @@ export function createPublicLookup<Args extends unknown[], Value>(
   keyParts: string[],
   { tags, timeoutMs = 3_000 }: { tags: string[]; timeoutMs?: number },
 ) {
-  const inFlight = new Map<string, Promise<Snapshot<Value>>>();
-  const failures = new Map<string, { error: unknown; until: number }>();
+  const getState = createRuntimeResource(() => ({
+    inFlight: new Map<string, Promise<Snapshot<Value>>>(),
+    failures: new Map<string, { error: unknown; until: number }>(),
+  }));
   const refreshMs = 60_000;
   const cached = unstable_cache(async (...args: Args) => {
+    const { inFlight, failures } = getState();
     const key = JSON.stringify(args);
     const existing = inFlight.get(key);
     if (existing) return existing;
@@ -46,7 +50,7 @@ export function createPublicLookup<Args extends unknown[], Value>(
 
   return async (...args: Args): Promise<Snapshot<Value> & { status: LookupStatus }> => {
     const snapshot = await cached(...args);
-    const failure = failures.get(JSON.stringify(args));
+    const failure = getState().failures.get(JSON.stringify(args));
     return {
       ...snapshot,
       status: failure

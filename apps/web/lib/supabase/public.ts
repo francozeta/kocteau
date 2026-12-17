@@ -6,12 +6,11 @@ import { reportPublicRead } from "@/lib/perf";
 import type { Database } from "./database.types";
 import { getSupabasePublishableKey, getSupabaseUrl } from "./env";
 
-let publicClient: PostgrestClient<Database> | undefined;
+import { createRuntimeResource } from "../runtime/request-scope";
 
-export function supabasePublic() {
-  if (!publicClient) {
+export const supabasePublic = createRuntimeResource(() => {
     const key = getSupabasePublishableKey();
-    publicClient = new PostgrestClient<Database>(
+    return new PostgrestClient<Database>(
       getSupabaseUrl().replace(/\/+$/, "") + "/rest/v1",
       {
         headers: { apikey: key, Authorization: "Bearer " + key },
@@ -19,6 +18,4 @@ export function supabasePublic() {
         fetch: createPublicReadFetch({ onRead: reportPublicRead }),
       },
     );
-  }
-  return publicClient;
-}
+});
