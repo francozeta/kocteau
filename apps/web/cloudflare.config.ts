@@ -1,20 +1,48 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
-export default defineConfig({
+// Build variables and runtime bindings are separate. Only allowlisted public values
+// are copied into the Worker; privileged secrets remain outside the build.
+const publicRuntimeKeys = [
+  "NEXT_PUBLIC_SITE_URL",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY",
+  "NEXT_PUBLIC_SENTRY_DSN",
+  "NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE",
+  "NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED",
+  "STUDIO_PROPOSALS_ENABLED",
+] as const;
+const publicRuntimeEnv = Object.fromEntries(publicRuntimeKeys.flatMap(key =>
+  process.env[key] === undefined ? [] : [[key, process.env[key]]],
+));
+
+export default defineConfig(({ isPreview }) => ({
   worker: defineWorker({
     name: "kocteau",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-16",
+    compatibilityFlags: ["nodejs_compat"],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
       runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
     },
     env: {
+      ...publicRuntimeEnv,
+      ...(isPreview ? {
+        NEXT_PUBLIC_SENTRY_DSN: "",
+        NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0",
+        NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: "0",
+        STUDIO_PROPOSALS_ENABLED: "0",
+      } : {}),
       ASSETS: bindings.assets(),
+      // Keep staging cache isolated. Production namespace is provisioned separately.
+      VINEXT_KV_CACHE: isPreview
+        ? bindings.kv({ id: "5cddd770e0464f4b9acb65a082b97697" })
+        : bindings.kv(),
       // Distinct Kocteau namespaces; no account-wide policy or database calls.
       KOCTEAU_DOCUMENT_LIMIT: bindings.rateLimit({ namespace: "62121601", simple: { limit: 180, period: 60 } }),
       KOCTEAU_EXPENSIVE_LIMIT: bindings.rateLimit({ namespace: "62121602", simple: { limit: 120, period: 60 } }),
     },
   }),
-});
+}));
