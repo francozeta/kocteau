@@ -1,3 +1,4 @@
+import type { ReviewAdmission } from "./review-index";
 import { isPublicReviewIndexable } from "../reviews/public-content";
 import { buildEntityCanonicalPath, buildReviewCanonicalPath, getShortRouteId, isFullUuid } from "../seo-routes";
 
@@ -59,13 +60,19 @@ export function isPublicationPreview(hostname: string) {
 }
 
 /** Live preview only; fresh anonymous reads and no shared cache. */
-export async function serveReviewDocument(request: Request, read: (id: string, signal: AbortSignal) => Promise<PublicReviewRow[]>) {
+export async function serveReviewDocument(request: Request, read: (id: string, signal: AbortSignal) => Promise<PublicReviewRow[]>, admit: (id: string) => ReviewAdmission) {
   const url = new URL(request.url);
   const headers = new Headers({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff" });
   const reply = (status: number, body: string | null = null) => new Response(request.method === "HEAD" ? null : body, { status, headers });
   const route = parseReviewDocumentPath(url.pathname);
   if (!isPublicationPreview(url.hostname) || !route || url.search || !["GET", "HEAD"].includes(request.method)) return reply(404);
   if (request.signal.aborted) return reply(499);
+  const admission = admit(route.id);
+  if (admission !== "known") {
+    headers.set("X-Kocteau-Publication", admission);
+    if (admission === "unavailable") { headers.set("Retry-After", "60"); return reply(503); }
+    return reply(404);
+  }
   try {
     const rows = await read(route.id, request.signal);
     if (request.signal.aborted) return reply(499);

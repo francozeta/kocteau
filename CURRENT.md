@@ -1,5 +1,9 @@
 # Current Project State
 
+## Publication index — 2026-12-17
+
+Markdown-only preview now admits identities from a bounded build-time anonymous review short-ID snapshot, complete according to exact count and capped at 500. No request-triggered index fills or KV writes. Unknown IDs return an uncached snapshot miss without origin; known IDs still require fresh visibility/content checks. Missing, invalid or expired snapshot closes only the Markdown pilot with retryable 503. Snapshot lifetime 24h; new reviews require a refreshed publication, not a crawler-triggered fetch. This is an admission index, not a static content publication or a guarantee of canonical HTML origin avoidance.
+
 ## Publication pilot — 2026-12-17
 
 Preview-only public review projection, Markdown with canonical links and fresh anonymous reads; no real listener content is persisted in assets or shared caches. Synthetic HTML/Markdown fixture tests asset-first delivery. Existing app HTML/auth unchanged. No new resources, database writes, production publication or DNS changes. Validate preview HTTP and asset invocation metrics; real static publication needs a complete authoritative index and revocation protocol first.

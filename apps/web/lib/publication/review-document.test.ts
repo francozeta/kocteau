@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { projectPublicReview, renderReviewMarkdown, serveReviewDocument, type PublicReviewRow } from "./review-document.ts";
+import { projectPublicReview, renderReviewMarkdown, serveReviewDocument as serveDocument, type PublicReviewRow } from "./review-document.ts";
+const serveReviewDocument = (request: Request, read: Parameters<typeof serveDocument>[1]) => serveDocument(request, read, () => "known");
 const row: PublicReviewRow = {
   "id": "abcdef12-3456-4000-8000-000000000001",
   "title": "An example listening note",

@@ -1,6 +1,10 @@
 import { supabasePublic } from "@/lib/supabase/public";
 import { serveReviewDocument, type PublicReviewRow } from "@/lib/publication/review-document";
 
+import { createReviewAdmission } from "@/lib/publication/review-index";
+import { reviewIndexSnapshot } from "@/lib/publication/review-index.generated";
+
+const admit = createReviewAdmission(reviewIndexSnapshot);
 export const dynamic = "force-dynamic";
 async function readReview(id: string, signal: AbortSignal) {
   const { data, error } = await supabasePublic().from("reviews")
@@ -9,5 +13,5 @@ async function readReview(id: string, signal: AbortSignal) {
   if (error) throw error;
   return data ?? [];
 }
-export function GET(request: Request) { return serveReviewDocument(request, readReview); }
-export function HEAD(request: Request) { return serveReviewDocument(request, readReview); }
+export function GET(request: Request) { return serveReviewDocument(request, readReview, admit); }
+export function HEAD(request: Request) { return serveReviewDocument(request, readReview, admit); }
