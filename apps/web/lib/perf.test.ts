@@ -6,8 +6,8 @@ import type { PublicReadObservation } from "./supabase/public-fetch.ts";
 
 // The real Node SDK is CommonJS on this resolution path. Use its complete
 // exports and give the tested module the very same SDK instance.
-const require = createRequire(import.meta.url);
-const Sentry: typeof import("@sentry/nextjs") = require("@sentry/nextjs");
+const requireFromTest = createRequire(import.meta.url);
+const Sentry: typeof import("@sentry/nextjs") = requireFromTest("@sentry/nextjs");
 const sdkKey = "kocteau.perf-test.sdk";
 const sdkFixtures = { sentry: Sentry };
 
