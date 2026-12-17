@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
-import * as Sentry from "@sentry/nextjs";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
+import { fixtureModuleSource } from "./testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import type { PublicReadObservation } from "./supabase/public-fetch.ts";
+
+// The real Node SDK is CommonJS on this resolution path. Use its complete
+// exports and give the tested module the very same SDK instance.
+const require = createRequire(import.meta.url);
+const Sentry: typeof import("@sentry/nextjs") = require("@sentry/nextjs");
+const sdkKey = "kocteau.perf-test.sdk";
+const sdkFixtures = { sentry: Sentry };
 
 let perf: typeof import("./perf");
 let now = 100_000;
@@ -60,19 +67,22 @@ before(async () => {
   });
   process.env.KOCTEAU_PERF_VERBOSE = "1";
   process.env.KOCTEAU_PERF_LOGS = "1";
+  Object.defineProperty(globalThis, Symbol.for(sdkKey), { value: sdkFixtures, configurable: true });
   const hooks = registerHooks({
     resolve(specifier, context, next) {
+      if (specifier === "@sentry/nextjs") return { url: "perf-test:sentry", shortCircuit: true };
       return specifier === "server-only"
         ? { url: "perf-test:empty", shortCircuit: true }
         : next(specifier, context);
     },
     load(url, context, next) {
+      if (url === "perf-test:sentry") return {
+        format: "module",
+        source: fixtureModuleSource(sdkKey, sdkFixtures, "sentry"),
+        shortCircuit: true,
+      };
       return url === "perf-test:empty"
-        ? {
-            format: "commonjs",
-            source: "module.exports = {};",
-            shortCircuit: true,
-          }
+        ? { format: "module", source: "export {};", shortCircuit: true }
         : next(url, context);
     },
   });
@@ -84,6 +94,7 @@ before(async () => {
 });
 after(async () => {
   await Sentry.close(1_000);
+  Reflect.deleteProperty(globalThis, Symbol.for(sdkKey));
   if (originalVerbose === undefined) delete process.env.KOCTEAU_PERF_VERBOSE;
   else process.env.KOCTEAU_PERF_VERBOSE = originalVerbose;
   if (originalLogs === undefined) delete process.env.KOCTEAU_PERF_LOGS;
