@@ -12,5 +12,5 @@ export async function GET() {
 
   const unreadCount = await getUnreadNotificationsCount(supabase, auth.user.id);
 
-  return NextResponse.json({ unreadCount });
+  return NextResponse.json({ unreadCount }, { headers: { "Cache-Control": "private, no-store" } });
 }

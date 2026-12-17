@@ -29,5 +29,5 @@ export async function GET(req: Request) {
     limit,
   );
 
-  return NextResponse.json({ notifications });
+  return NextResponse.json({ notifications }, { headers: { "Cache-Control": "private, no-store" } });
 }

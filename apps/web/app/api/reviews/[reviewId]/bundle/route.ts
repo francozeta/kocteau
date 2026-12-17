@@ -31,5 +31,5 @@ export async function GET(
       viewer_has_liked: bundle.liked,
       viewer_has_bookmarked: bundle.bookmarked,
     },
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

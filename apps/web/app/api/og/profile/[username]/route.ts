@@ -9,10 +9,17 @@ export async function GET(
   { params }: { params: Promise<{ username: string }> },
 ) {
   const { username } = await params;
-  const profile = await getPublicProfileByUsername(username);
-
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  let profile;
+  try {
+    profile = await getPublicProfileByUsername(username);
+  } catch {
+    return new Response("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   if (!profile) {
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   return createProfileOgImage({

@@ -6,7 +6,7 @@ test("limits costly public reads, not auth callbacks, writes or static assets", 
   for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/search/track/music/123", "/album/deezer/12", "/artist/deezer/12", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
     assert.equal(classifyPublicRead("GET", path), "expensive", path);
   }
-  for (const path of ["/", "/home", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/u/franco", "/sitemap.xml", "/search", "/docs/architecture"]) {
+  for (const path of ["/", "/home", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/u/franco", "/sitemap.xml", "/search", "/docs/architecture", "/api/feed", "/api/starter/rail", "/api/profiles/active", "/api/tracks/recent", "/api/reviews/abc/bundle", "/api/reviews/abc/comments"]) {
     assert.equal(classifyPublicRead("HEAD", path), "documents", path);
   }
   for (const path of ["/auth/callback", "/login", "/_next/static/chunks/a.js", "/logo.svg", "/api/notifications", "/api/searching", "/studio/health"]) {

@@ -27,5 +27,5 @@ export async function POST(req: Request) {
     parsed.data.reviewIds,
   );
 
-  return NextResponse.json(serializeReviewCollectionViewerState(viewerState));
+  return NextResponse.json(serializeReviewCollectionViewerState(viewerState), { headers: { "Cache-Control": "private, no-store" } });
 }

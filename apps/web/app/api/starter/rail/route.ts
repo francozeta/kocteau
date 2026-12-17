@@ -51,7 +51,7 @@ export async function GET(req: Request) {
       contextKey,
     });
 
-    return NextResponse.json({ tracks });
+    return NextResponse.json({ tracks }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   const tracks = await getStarterTracksForSurface({
@@ -61,5 +61,5 @@ export async function GET(req: Request) {
     contextKey,
   });
 
-  return NextResponse.json({ tracks });
+  return NextResponse.json({ tracks }, { headers: { "Cache-Control": "private, no-store" } });
 }

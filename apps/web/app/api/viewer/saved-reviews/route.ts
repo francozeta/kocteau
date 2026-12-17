@@ -16,5 +16,5 @@ export async function GET() {
 
   return NextResponse.json({
     reviews: bundle.reviews,
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

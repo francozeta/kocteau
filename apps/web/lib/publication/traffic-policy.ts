@@ -7,6 +7,7 @@ export function classifyPublicRead(method: string, pathname: string): PublicRead
   if (/^\/(?:api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
     return "expensive";
   }
+  if (/^\/api\/(?:feed|starter\/rail|profiles\/active|tracks\/recent|reviews\/[^/]+\/(?:bundle|comments))(?:\/|$)/.test(path)) return "documents";
   if (path === "/" || /^\/(?:home|feed|search|tracks|albums|artists|reviews|review|track|u|docs|help)(?:\/|$)/.test(path) || /^\/(?:sitemap\.xml|robots\.txt|llms\.txt)$/.test(path)) {
     return "documents";
   }

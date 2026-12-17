@@ -38,5 +38,5 @@ export async function GET(req: Request) {
       }))
       .filter((profile) => !profile.viewer_is_following)
       .slice(0, limit),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -538,7 +538,11 @@ export async function searchCatalog(
       : measure("catalog", () => withSearchDeadline(
           (remoteSignal) => getRemoteCandidates(query, type, remoteSignal),
           { signal },
-        )),
+        ).catch((error: unknown) => {
+          signal?.throwIfAborted();
+          if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+          return { candidates: [], errors: [error] };
+        })),
   ]);
   signal?.throwIfAborted();
   const unlinkedCandidates = [...local.candidates, ...remote.candidates];
