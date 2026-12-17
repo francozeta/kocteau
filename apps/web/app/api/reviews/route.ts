@@ -1,4 +1,4 @@
-import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/reviews/canonical-identity";
+import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/publication/canonical-identity";
 import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";

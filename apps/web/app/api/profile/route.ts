@@ -1,4 +1,4 @@
-import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/reviews/canonical-identity";
+import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/publication/canonical-identity";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";

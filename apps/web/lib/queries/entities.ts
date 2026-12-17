@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
-import { canonicalRouteTag } from "@/lib/queries/canonical-cache";
+import { createCanonicalReader } from "@/lib/queries/canonical-cache";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -15,7 +15,7 @@ import {
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getViewerReviewCollectionState } from "@/lib/queries/viewer";
 import { measureServerTask } from "@/lib/perf";
-import { isFullUuid, isShortUuidPrefix } from "@/lib/seo-routes";
+import { isFullUuid } from "@/lib/seo-routes";
 import type {
   ReviewCardAuthor,
   ReviewCardData,
@@ -90,8 +90,6 @@ function getHydratedAuthorId(author: EntityReview["author"]) {
   return author?.id ?? null;
 }
 
-const entityPageLoaders = new Map<string, () => Promise<EntityPage | null>>();
-const entityRouteLoaders = new Map<string, () => Promise<EntityPage | null>>();
 const entityPageByProviderLoaders = new Map<string, () => Promise<EntityPage | null>>();
 const entityByProviderLoaders = new Map<string, () => Promise<ExistingEntity | null>>();
 const entityReviewLoaders = new Map<string, () => Promise<EntityReviewsPage>>();
@@ -124,125 +122,30 @@ function logEntitiesQueryError(
   });
 }
 
+export const getEntityPageByRouteId = createCanonicalReader<EntityPage>(
+  "entity",
+  (key) => measureServerTask("getEntityPageByRouteId", async () => {
+    const query = supabasePublic().from("entities").select(entityPageSelect).limit(2);
+    const { data, error } = await (key.length === 8
+      ? query.like("short_id", `${key}%`) : query.eq("short_id", key)).returns<EntityPage[]>();
+    if (error) throw error;
+    return data ?? [];
+  }, { routeId: key }),
+);
+
 export async function getEntityPageById(
   rawId: string,
   { throwOnError = false }: { throwOnError?: boolean } = {},
 ) {
-  const entityId = rawId.toLowerCase();
-  const loader = getOrCreateLoader(
-    entityPageLoaders,
-    ["entity-page", entityId],
-    () =>
-      unstable_cache(
-        async () =>
-          measureServerTask(
-            "getEntityPageById",
-            async () => {
-              const supabase = supabasePublic();
-
-              const { data, error } = await supabase
-                .from("entities")
-                .select(entityPageSelect)
-                .eq("id", entityId)
-                .maybeSingle<EntityPage>();
-
-              if (error) {
-                throw error;
-              }
-
-              return data;
-            },
-            { entityId },
-          ),
-        ["entity-page", entityId],
-        {
-          revalidate: entityLookupRevalidateSeconds,
-          tags: ["entities", `entity:${entityId}`],
-        },
-      ),
-  );
-
+  if (!isFullUuid(rawId)) return null;
   try {
-    return await loader();
+    return await getEntityPageByRouteId(rawId);
   } catch (error) {
-    logEntitiesQueryError(
-      "getEntityPageById",
-      error as { code?: string; message?: string; details?: string; hint?: string },
-      { entityId },
-    );
+    logEntitiesQueryError("getEntityPageById", error as { code?: string; message?: string }, { entityId: rawId.toLowerCase() });
     if (throwOnError) throw error;
     return null;
   }
 }
-
-export const getEntityPageByRouteId = cache(
-  async function getEntityPageByRouteId(routeId: string) {
-    if (isFullUuid(routeId)) {
-      return getEntityPageById(routeId.toLowerCase(), { throwOnError: true });
-    }
-
-    if (!isShortUuidPrefix(routeId)) {
-      return null;
-    }
-
-    const normalizedRouteId = routeId.toLowerCase();
-
-    const loader = getOrCreateLoader(
-      entityRouteLoaders,
-      ["entity-route-v1", normalizedRouteId],
-      () =>
-        unstable_cache(
-          () =>
-            measureServerTask(
-              "getEntityPageByRouteId",
-              async () => {
-                const supabase = supabasePublic();
-                let query = supabase
-                  .from("entities")
-                  .select(entityPageSelect)
-                  .limit(2);
-
-                query =
-                  normalizedRouteId.length === 8
-                    ? query.like("short_id", `${normalizedRouteId}%`)
-                    : query.eq("short_id", normalizedRouteId);
-
-                const { data, error } = await query.returns<EntityPage[]>();
-
-                if (error) {
-                  logEntitiesQueryError("getEntityPageByRouteId", error, {
-                    routeId: normalizedRouteId,
-                  });
-                  throw error;
-                }
-
-                if ((data?.length ?? 0) !== 1) {
-                  if ((data?.length ?? 0) > 1) {
-                    console.warn(
-                      "[entities.getEntityPageByRouteId] ambiguous route id",
-                      {
-                        routeId: normalizedRouteId,
-                      },
-                    );
-                  }
-
-                  return null;
-                }
-
-                return data?.[0] ?? null;
-              },
-              { routeId: normalizedRouteId },
-            ),
-          ["entity-route-v1", normalizedRouteId],
-          {
-            revalidate: 60,
-            tags: [canonicalRouteTag("entity", normalizedRouteId)],
-          },
-        ),
-    );
-    return loader();
-  },
-);
 
 export const getEntityPageByProvider = cache(async function getEntityPageByProvider(
   provider: string,

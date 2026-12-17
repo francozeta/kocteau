@@ -1,7 +1,5 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
-import { cache } from "react";
 import type {
   ReviewCardAuthor,
   ReviewCardData,
@@ -10,14 +8,13 @@ import type {
 import {
   runReviewListQuery,
 } from "@/lib/queries/review-likes";
-import { getOrCreateLoader } from "@/lib/queries/cache-loader";
-import { canonicalRouteTag } from "@/lib/queries/canonical-cache";
+import { createCanonicalReader } from "@/lib/queries/canonical-cache";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getViewerReviewCollectionState } from "@/lib/queries/viewer";
 import { measureServerTask } from "@/lib/perf";
 import { isFullUuid } from "@/lib/seo-routes";
-import { matchesReviewIdentity, reviewLookupKey, REVIEW_PUBLIC_METADATA_TAG } from "@/lib/reviews/canonical-identity";
+import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/publication/canonical-identity";
 import { supabasePublic } from "@/lib/supabase/public";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -44,9 +41,6 @@ export type ReviewPageEntity = ReviewCardEntity & {
 export type ViewerReview = {
   id: string;
 };
-
-const publicReviewRouteLoaders = new Map<string, () => Promise<ReviewPageReview | null>>();
-
 
 function normalizeReviewPageReview(review: ReviewPageReview): ReviewPageReview {
   return {
@@ -75,66 +69,20 @@ function logQueryFallbackError(
   });
 }
 
-// Cache only the public projection. The generated unique short_id column
-// is the same identity for a full UUID and its canonical 12-character URL.
-const getReviewByLookupKey = cache(async function getReviewByLookupKey(key: string) {
-  const loader = getOrCreateLoader(
-    publicReviewRouteLoaders,
-    ["review-route-v2", key],
-    () =>
-      unstable_cache(
-        () =>
-          measureServerTask(
-            "getPublicReviewByRouteId",
-            async () => {
-              const supabase = supabasePublic();
-              const reviews = await runReviewListQuery<ReviewPageReview>(
-                async (mode) => {
-                  const query = supabase
-                    .from("reviews")
-                    .select(
-                      buildReviewHydrationSelect(mode, {
-                        includeAuthor: true,
-                        includeEntity: true,
-                        includePinned: true,
-                      }),
-                    )
-                    .limit(2);
-                  return (key.length === 8
-                    ? query.like("short_id", `${key}%`)
-                    : query.eq("short_id", key)).returns<ReviewPageReview[]>();
-                },
-                { throwOnError: true },
-              );
-              if (reviews.length !== 1) {
-                if (reviews.length > 1) console.warn(
-                  "[reviews.getPublicReviewByRouteId] ambiguous route id",
-                  { routeId: key },
-                );
-                return null;
-              }
-              return matchesReviewIdentity(key, reviews[0].id)
-                ? normalizeReviewPageReview(reviews[0])
-                : null;
-            },
-            { routeId: key },
-          ),
-        ["review-route-v2", key],
-        {
-          revalidate: 60,
-          tags: [REVIEW_PUBLIC_METADATA_TAG, canonicalRouteTag("review", key)],
-        },
-      ),
-  );
-  return loader();
-});
-
-export async function getPublicReviewByRouteId(routeId: string) {
-  const key = reviewLookupKey(routeId);
-  if (!key) return null;
-  const review = await getReviewByLookupKey(key);
-  return review && matchesReviewIdentity(routeId, review.id) ? review : null;
-}
+export const getPublicReviewByRouteId = createCanonicalReader<ReviewPageReview>(
+  "review",
+  (key) => measureServerTask("getPublicReviewByRouteId", async () => {
+    const reviews = await runReviewListQuery<ReviewPageReview>(async (mode) => {
+      const query = supabasePublic().from("reviews")
+        .select(buildReviewHydrationSelect(mode, { includeAuthor: true, includeEntity: true, includePinned: true }))
+        .limit(2);
+      return (key.length === 8 ? query.like("short_id", `${key}%`) : query.eq("short_id", key))
+        .returns<ReviewPageReview[]>();
+    }, { throwOnError: true });
+    return reviews.map(normalizeReviewPageReview);
+  }, { routeId: key }),
+  [REVIEW_PUBLIC_METADATA_TAG],
+);
 
 export async function getPublicReviewById(
   rawId: string,
