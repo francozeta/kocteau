@@ -25,7 +25,7 @@ export default defineConfig(({ isPreview }) => ({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/logo.svg", "!/logo-k.png", "!/background-auth.webp", "!/marks/*", "!/testimonials/*", "!/cdn/assets/*", "!/og/kocteau.webp"],
     },
     env: {
       ...publicRuntimeEnv,
