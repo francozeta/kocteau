@@ -23,6 +23,9 @@ test("session-bearing, private, failed and unsafe responses cannot become shared
     new Request("https://kocteau.com/api/viewer/saved-reviews"),
     new Request("https://kocteau.com/api/feed"),
     new Request("https://kocteau.com/?code=fixture"),
+    new Request("https://kocteau.com/home?code=fixture"),
+    new Request("https://kocteau.com/reviews", { headers: { rsc: "1" } }),
+    new Request("https://kocteau.com/reviews", { headers: { "next-router-state-tree": "fixture" } }),
     new Request("https://kocteau.com/api/reviews", { method: "POST" }),
   ]) {
     const result = applyEdgeResponsePolicy(req, new Response("fixture", { headers: { "Cache-Control": "public, max-age=300" } }));

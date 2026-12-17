@@ -1,0 +1,36 @@
+import { classifyPublicRead, malformedProviderPath } from "./traffic-policy";
+
+type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
+export type EdgeReadLimiters = {
+  KOCTEAU_DOCUMENT_LIMIT: Limiter;
+  KOCTEAU_EXPENSIVE_LIMIT: Limiter;
+};
+
+/** Return a cheap denial before calling the application or any provider. */
+export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimiters): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  const kind = classifyPublicRead(request.method, path);
+  if (!kind) return null;
+  if (malformedProviderPath(path)) {
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    });
+  }
+
+  // Cloudflare inserts this header on direct ingress; never read X-Forwarded-For.
+  // Local preview without the header skips the edge-only limit.
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip) return null;
+  const limiter = kind === "expensive" ? env.KOCTEAU_EXPENSIVE_LIMIT : env.KOCTEAU_DOCUMENT_LIMIT;
+  try {
+    const result = await limiter.limit({ key: "kocteau:" + kind + ":" + ip });
+    if (result.success) return null;
+    return new Response(request.method === "HEAD" ? null : "Too many requests. Try again shortly.", {
+      status: 429,
+      headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+    });
+  } catch {
+    return new Response(null, { status: 503, headers: { "Retry-After": "10", "Cache-Control": "no-store" } });
+  }
+}

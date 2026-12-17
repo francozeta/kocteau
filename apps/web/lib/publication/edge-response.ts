@@ -5,9 +5,11 @@ export function applyEdgeResponsePolicy(request: Request, response: Response): R
   const personalized = request.headers.has("cookie") ||
     request.headers.has("authorization") ||
     response.headers.has("set-cookie") ||
+    request.headers.has("rsc") ||
+    request.headers.has("next-router-state-tree") ||
     /^\/(?:auth|login|signup|onboarding|settings|library|saved|notifications|activity|studio)(?:\/|$)/.test(url.pathname) ||
     /^\/api\/(?:viewer|notifications|profile|starter\/rail|profiles\/active|feed)(?:\/|$)/.test(url.pathname) ||
-    (url.pathname === "/" && url.searchParams.has("code"));
+    url.searchParams.has("code");
   const unsafeMethod = request.method !== "GET" && request.method !== "HEAD";
   if (!preview && !personalized && !unsafeMethod && response.status < 400) return response;
 
