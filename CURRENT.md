@@ -1,5 +1,9 @@
 # Current Project State
 
+## Production consolidation — 2026-12-17
+
+Cloudflare production is the publication-index version built from `023c9a8`. The engineering and edge-security contracts are consolidated with that source, preserving all publication and Search changes. Production workers.dev is disabled, protected preview URLs remain enabled, and existing WAF and catalog rate limits remain active. See [ENGINEERING.md](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) for desired state, provisional budgets and evidence. The live edge settings do not require a new application build. Source config validation and independent authenticated preview smoke remain outstanding; the publication pilot remains preview-only. Do not promote experimental changes solely to consolidate documentation.
+
 ## Publication index — 2026-12-17
 
 Markdown-only preview now admits identities from a bounded build-time anonymous review short-ID snapshot, complete according to exact count and capped at 500. No request-triggered index fills or KV writes. Unknown IDs return an uncached snapshot miss without origin; known IDs still require fresh visibility/content checks. Missing, invalid or expired snapshot closes only the Markdown pilot with retryable 503. Snapshot lifetime 24h; new reviews require a refreshed publication, not a crawler-triggered fetch. This is an admission index, not a static content publication or a guarantee of canonical HTML origin avoidance.

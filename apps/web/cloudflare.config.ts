@@ -19,6 +19,8 @@ const publicRuntimeEnv = Object.fromEntries(publicRuntimeKeys.flatMap(key =>
 export default defineConfig(({ isPreview }) => ({
   worker: defineWorker({
     name: "kocteau",
+    workersDev: false,
+    previewUrls: true,
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-16",
     compatibilityFlags: ["nodejs_compat"],

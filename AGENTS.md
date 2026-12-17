@@ -17,6 +17,7 @@ Use this order when gathering context:
 3. `DESIGN.md` defines visual, interaction, and motion decisions.
 4. `CURRENT.md` records the current phase, active work, decisions, blockers, and next priority.
 5. `README.md` and `docs/README.md` route setup and specialized documentation.
+6. [ENGINEERING.md](./ENGINEERING.md) defines cross-project security, resource and release principles; [edge security](./docs/maintainers/edge-security.md) owns Kocteau's Cloudflare-specific policy.
 
 Before repository work, read `AGENTS.md` and `CURRENT.md` completely. Read `PRODUCT.md`, `DESIGN.md`, and specialized documents when the task touches their domain. Inspect the current branch, worktree status, and recent commits before changing files. Reconcile written status with repository evidence rather than trusting stale prose blindly.
 
