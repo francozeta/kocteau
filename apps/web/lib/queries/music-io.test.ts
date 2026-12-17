@@ -47,7 +47,7 @@ const stubs = {
     unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
     const key = JSON.stringify(keys);
     const retain = (retainTasteCache && keys[0] === "entity-taste-tags") ||
-      (retainArtistCache && keys[0] === "artist-route-v1");
+      (retainArtistCache && keys[0] === "artist-route-v3");
     if (retain && tasteCache.has(key)) return tasteCache.get(key);
     const result = await run();
     if (retain) tasteCache.set(key, result);
@@ -220,11 +220,15 @@ test("a resolved public entity avoids another entity query", async () => {
 });
 
 test("id-only callers still load the public entity and preserve missing results", async () => {
-  queryRows = (table) => table === "entities" ? entity : [];
+  queryRows = (table, url) => {
+    if (table !== "entities") return [];
+    assert.equal(url.searchParams.get("short_id"), "eq.000000000000");
+    return [entity];
+  };
   const bundle = await entities.getTrackPublicBundle(entity.id);
   assert.deepEqual(bundle?.entity, entity);
   assert.deepEqual(calls.sort(), ["entities", "entity_preference_tags", "get_entity_review_summary", "reviews"]);
-  queryRows = (table) => table === "entities" ? null : [];
+  queryRows = (table) => table === "entities" ? [entity] : [];
   assert.equal(await entities.getTrackPublicBundle("00000000-0000-4000-8000-000000000002"), null);
 });
 
@@ -377,6 +381,8 @@ test("artist short-id reads reuse a normalized persistent cache key", async () =
   queryRows = () => [artist];
   assert.equal((await artists.getArtistPageByRouteId("abcdef123456"))?.id, artist.id);
   assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.id, artist.id);
+  assert.equal((await artists.getArtistPageById(artist.id))?.id, artist.id);
+  assert.equal(await artists.getArtistPageById(artist.id.slice(0,-1)+"2"), null);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].searchParams.get("short_id"), "eq.abcdef123456");
 });
