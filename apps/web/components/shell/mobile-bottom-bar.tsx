@@ -2,7 +2,7 @@
 
 import type { ComponentType, CSSProperties, SVGProps } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import {

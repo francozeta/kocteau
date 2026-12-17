@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   KocteauChevronLeftMediumIcon,

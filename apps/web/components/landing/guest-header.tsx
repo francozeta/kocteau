@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 import BrandLogo from "@/components/brand/brand-logo";
 import ProgressiveMobileHeaderBlur from "@/components/shell/progressive-mobile-header-blur";
 import LandingSessionAction from "@/components/landing/landing-session-action";

@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 import { Badge } from "@/components/ui/badge";
 import EntityCoverImage from "@/components/music/entity-cover-image";
 import { KocteauReviewsIcon } from "@/components/icons/kocteau-icons";

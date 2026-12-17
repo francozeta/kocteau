@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 
 import ReviewCard, {
   getReviewCardCopyTone,

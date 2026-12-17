@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 import { Fragment, type ReactNode } from "react";
 import { RiOpenaiFill } from "react-icons/ri";
 import {
