@@ -126,3 +126,8 @@ test("counterexample regression: non-cooperative provider cannot keep caller wai
   await assert.rejects(withSearchDeadline(() => new Promise<never>(() => {}), { timeoutMs: 10 }), { name: "TimeoutError" });
   assert.ok(performance.now() - started < 1500, "scheduler tolerance, not a latency SLA");
 });
+
+test("counterexample regression: identical slug and compact prefix cannot hide duplicate publication rows", () => {
+  const path = "/tracks/same-title-abcdef123456";
+  assert.throws(() => createPublicRouteIndex([path, path], { version: "fixture", expiresAt: 100 }), /Duplicate public path/);
+});

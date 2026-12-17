@@ -19,6 +19,9 @@ export function createPublicRouteIndex(paths, publication) {
   /** @type {Set<string>} */
   const exact = new Set();
   for (const path of paths) {
+    // The publisher must deduplicate repeated references by full identity first.
+    // A path-only index cannot distinguish two full UUIDs with identical slugs.
+    if (exact.has(path)) throw new Error("Duplicate public path");
     const match = compact.exec(path);
     if (!match && !profile.test(path)) throw new Error("Noncanonical public path");
     if (match) {
