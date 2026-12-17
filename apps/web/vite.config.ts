@@ -1,13 +1,36 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import vinext from "vinext";
 import { kvDataAdapter } from "@vinext/cloudflare/cache/kv-data-adapter";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { createHash } from "node:crypto";
 import { patchCssModules } from "vite-css-modules";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
+
+function reportClientChunks(): Plugin {
+  return {
+    name: "kocteau-client-bundle-report",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      if (this.environment.name !== "client") return;
+      const chunks = Object.values(bundle).flatMap(chunk => {
+        if (chunk.type !== "chunk") return [];
+        const groups = new Map<string, number>();
+        for (const [id, mod] of Object.entries(chunk.modules)) {
+          const name = id.split("/node_modules/").at(-1) ?? id;
+          const pkg = id.includes("/node_modules/") ? name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/") : "app";
+          groups.set(pkg, (groups.get(pkg) ?? 0) + mod.renderedLength);
+        }
+        return [{ file: chunk.fileName, gzip: gzipSync(chunk.code).length, modules: [...groups].sort((a,b)=>b[1]-a[1]).slice(0,5) }];
+      }).sort((a,b)=>b.gzip-a.gzip);
+      console.log("[KOCTEAU_CLIENT_CHUNKS] " + JSON.stringify(chunks.slice(0,25)));
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
+    reportClientChunks(),
     patchCssModules({ exportMode: "default" }),
     // vinext auto-injects @mdx-js/rollup with plugins from next.config
     vinext({ cache: { data: kvDataAdapter() } }),

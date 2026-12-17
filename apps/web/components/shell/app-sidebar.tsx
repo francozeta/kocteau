@@ -69,6 +69,7 @@ function SidebarHeaderAction({
   emphasis = false,
   href,
   onClick,
+  onIntent,
   children,
 }: {
   label: string;
@@ -76,6 +77,7 @@ function SidebarHeaderAction({
   emphasis?: boolean;
   href?: string;
   onClick?: () => void;
+  onIntent?: () => void;
   children: ReactNode;
 }) {
   const { isMobile, state } = useSidebar();
@@ -100,6 +102,8 @@ function SidebarHeaderAction({
       type="button"
       aria-label={`${label} (${shortcut})`}
       onClick={onClick}
+      onMouseEnter={onIntent}
+      onFocus={onIntent}
       className={actionClassName}
     >
       {children}
@@ -316,6 +320,7 @@ export default function AppSidebar({
                   shortcut="N"
                   emphasis
                   onClick={openNewReview}
+                  onIntent={() => { void import("@/components/reviews/new-review-dialog").catch(() => {}); }}
                 >
                   <ReviewGlyphIcon className="size-4" />
                 </SidebarHeaderAction>

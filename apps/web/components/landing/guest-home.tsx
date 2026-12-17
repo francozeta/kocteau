@@ -12,7 +12,7 @@ import GuestFooter from "@/components/landing/guest-footer";
 import GuestReviewList from "@/components/landing/guest-review-list";
 import heroReveal from "@/components/landing/guest-home-hero.module.css";
 import GuestTestimonials from "@/components/landing/guest-testimonials";
-import { SpotlightLogo } from "@/components/landing/spotlight-logo";
+import DeferredSpotlightLogo from "@/components/landing/deferred-spotlight-logo";
 import { ArrowRight, Search, Star } from "@/components/ui/icons";
 import type { StarterTrack } from "@/lib/starter";
 import type { FeedBundleReview } from "@/queries/feed";
@@ -292,7 +292,7 @@ function GuestClosingCta() {
       </div>
 
       <div className="order-1 mx-auto w-full max-w-[21rem] sm:max-w-[26rem] lg:order-2 lg:max-w-[29rem] lg:justify-self-end">
-        <SpotlightLogo />
+        <DeferredSpotlightLogo />
       </div>
     </section>
   );

@@ -27,8 +27,11 @@ import { readPendingReviewDraft, type StoredPendingReviewDraft } from "@/lib/pen
 import { cn } from "@/lib/utils";
 import ReviewGlyphIcon from "@/components/icons/review-glyph-icon";
 
+const loadNewReviewForm = () => import("@/components/reviews/new-review-form");
+function warmNewReviewForm() { void loadNewReviewForm().catch(() => {}); }
+
 const NewReviewForm = dynamic<NewReviewFormProps>(
-  () => import("@/components/reviews/new-review-form"),
+  loadNewReviewForm,
   {
     ssr: false,
     loading: () => (
@@ -228,6 +231,8 @@ export default function NewReviewDialog({
     triggerVariant === "search" ? (
       <button
         type="button"
+        onMouseEnter={warmNewReviewForm}
+        onFocus={warmNewReviewForm}
         className={cn(
           "kocteau-control-surface flex h-10 w-full items-center gap-2.5 rounded-[var(--kocteau-radius-control)] px-3.5 text-left text-muted-foreground/88 hover:text-foreground",
           triggerClassName,
@@ -246,6 +251,8 @@ export default function NewReviewDialog({
     ) : (
       <Button
         size="sm"
+        onMouseEnter={warmNewReviewForm}
+        onFocus={warmNewReviewForm}
         className={cn(
           "shrink-0 gap-2 bg-foreground text-background hover:bg-foreground/90",
           triggerClassName,

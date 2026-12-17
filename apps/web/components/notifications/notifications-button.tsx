@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BellSimpleIcon } from "@/components/ui/icons";
 import { useNotifications } from "@/hooks/use-notifications";
 import type { NotificationItem } from "@/lib/notifications";
-import NotificationList from "@/components/notifications/notification-list";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Popover,
@@ -20,6 +20,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { toastActionError } from "@/lib/feedback";
+
+const loadNotificationList = () => import("@/components/notifications/notification-list");
+const NotificationList = lazy(loadNotificationList);
+function warmNotificationList() { void loadNotificationList().catch(() => {}); }
 
 type NotificationsButtonProps = {
   userId: string;
@@ -99,6 +103,8 @@ export default function NotificationsButton({
           type="button"
           variant="ghost"
           size="icon"
+          onMouseEnter={warmNotificationList}
+          onFocus={warmNotificationList}
           className={cn(
             "relative h-9 w-9 rounded-[0.68rem] border border-border/46 bg-card/18 text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:bg-muted/40 hover:text-foreground md:border-border/40 md:bg-background/65",
             triggerClassName,
@@ -170,12 +176,14 @@ export default function NotificationsButton({
                 </AlertDescription>
               </Alert>
             ) : notifications.length > 0 ? (
-              <NotificationList
-                notifications={notifications}
-                compact
-                isMarkingAsRead={isMarkingAsRead}
-                onMarkAsRead={handleMarkAsRead}
-              />
+              <Suspense fallback={<div className="flex min-h-40 items-center justify-center"><Spinner className="size-5" /></div>}>
+                <NotificationList
+                  notifications={notifications}
+                  compact
+                  isMarkingAsRead={isMarkingAsRead}
+                  onMarkAsRead={handleMarkAsRead}
+                />
+              </Suspense>
             ) : (
               <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-4 py-9 text-center">
                 <span className="flex size-8 items-center justify-center rounded-full bg-sidebar-accent text-sidebar-foreground/62">
