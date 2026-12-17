@@ -22,7 +22,7 @@ export async function trackServerAnalyticsEvents(
   supabase: SupabaseServerClient,
   { userId, events }: TrackServerAnalyticsEventsOptions,
 ) {
-  if (events.length === 0) {
+  if (process.env.NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED !== "1" || events.length === 0) {
     return;
   }
 
@@ -37,14 +37,13 @@ export async function trackServerAnalyticsEvents(
     try {
       const [supabaseResult, vercelResults] = await Promise.all([
         supabase.from("analytics_events").insert(rows),
-        Promise.allSettled(
-          events.map((event) =>
-            track(
-              event.eventType,
-              buildVercelAnalyticsProperties(event),
-            ),
-          ),
-        ),
+        process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production"
+          ? Promise.allSettled(
+              events.map((event) =>
+                track(event.eventType, buildVercelAnalyticsProperties(event)),
+              ),
+            )
+          : Promise.resolve([]),
       ]);
 
       if (supabaseResult.error) {

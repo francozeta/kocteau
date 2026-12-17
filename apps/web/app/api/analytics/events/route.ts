@@ -6,6 +6,10 @@ import { analyticsEventBatchSchema, analyticsEventSchema } from "@/lib/validatio
 import { validationErrorResponse } from "@/lib/validation/server";
 
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED !== "1") {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getUser();
 

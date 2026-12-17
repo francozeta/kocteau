@@ -73,6 +73,9 @@ function ensureLifecycleFlush() {
 }
 
 export function trackAnalyticsEvent(event: TrackAnalyticsEventOptions) {
+  // Preview and local sessions must not contaminate production product metrics.
+  if (process.env.NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED !== "1") return;
+
   const eventKey = getAnalyticsEventKey(event);
 
   if (pendingEventKeys.has(eventKey)) {
