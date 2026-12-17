@@ -1,5 +1,9 @@
 # Current Project State
 
+## Telemetry simplification candidate — 2026-12-17
+
+Candidate `refactor/retire-vercel-telemetry`: remove the inactive Vercel browser and server telemetry adapters, their two direct dependencies, and their lockfile entries. Keep first-party Supabase events opt-in, Sentry and Cloudflare traffic measurement unchanged. Retain the catalog cron and Vercel deployment configuration until scheduling and rollback parity are verified. Source checks only; frozen install, full tests, lint, build and protected preview remain required. No production deployment or database changes.
+
 ## Production consolidation — 2026-12-17
 
 Cloudflare production is the publication-index version built from `023c9a8`. The engineering and edge-security contracts are consolidated with that source, preserving all publication and Search changes. Production workers.dev is disabled, protected preview URLs remain enabled, and existing WAF and catalog rate limits remain active. See [ENGINEERING.md](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) for desired state, provisional budgets and evidence. The live edge settings do not require a new application build. Cloudflare production builds now follow `main` and retain the explicit `.cloudflare/manual-build` path trigger; routine documentation commits do not request deployment. The prior core and engineering branches remain available as history. Source config validation and independent authenticated preview smoke remain outstanding; the publication pilot remains preview-only. Do not promote experimental changes solely to consolidate documentation.

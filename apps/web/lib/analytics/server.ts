@@ -1,10 +1,8 @@
 import "server-only";
 
-import { track } from "@vercel/analytics/server";
 import { after } from "next/server";
 import type { Json } from "@/lib/supabase/database.types";
 import type { supabaseServer } from "@/lib/supabase/server";
-import { buildVercelAnalyticsProperties } from "@/lib/analytics/vercel";
 import type { AnalyticsEventInput } from "@/lib/validation/schemas";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof supabaseServer>>;
@@ -35,33 +33,13 @@ export async function trackServerAnalyticsEvents(
 
   after(async () => {
     try {
-      const [supabaseResult, vercelResults] = await Promise.all([
-        supabase.from("analytics_events").insert(rows),
-        process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production"
-          ? Promise.allSettled(
-              events.map((event) =>
-                track(event.eventType, buildVercelAnalyticsProperties(event)),
-              ),
-            )
-          : Promise.resolve([]),
-      ]);
+      const supabaseResult = await supabase.from("analytics_events").insert(rows);
 
       if (supabaseResult.error) {
         console.warn("[analytics.trackServerAnalyticsEvents] skipped", {
           eventCount: events.length,
           code: supabaseResult.error.code ?? null,
           message: supabaseResult.error.message ?? null,
-        });
-      }
-
-      const rejectedCount = vercelResults.filter(
-        (result) => result.status === "rejected",
-      ).length;
-
-      if (rejectedCount > 0) {
-        console.warn("[analytics.trackVercelServerEvents] skipped", {
-          eventCount: events.length,
-          rejectedCount,
         });
       }
     } catch (error) {
