@@ -107,7 +107,7 @@ try {
       ' return Response.json(row); } catch { return Response.json({error:"source unavailable"}, {status:503}); }}',
       ...(!baselineRef
         ? [
-            'export async function POST(req) {const p=new URL(req.url).searchParams; if(p.get("kind")==="global-entities") revalidateTag("entities",{expire:0}); else expireCanonicalRouteReads(p.get("kind"),p.get("id")); return Response.json({ok:true});}',
+            'export async function POST(req) {const p=new URL(req.url).searchParams; if(p.get("kind")==="global-entities") revalidateTag("entities",{expire:0}); else if(p.get("kind")==="global-reviews") revalidateTag("reviews",{expire:0}); else if(p.get("kind")==="review-metadata") revalidateTag("review-public-metadata",{expire:0}); else expireCanonicalRouteReads(p.get("kind"),p.get("id")); return Response.json({ok:true});}',
           ]
         : []),
     ].join("\n"),
@@ -196,19 +196,25 @@ try {
   if (!baselineRef) {
     const legacy = review.short_id.slice(0, 8);
     await check("legacy fill", "review", legacy, 1);
-    await check("UUID fill", "review", review.id, 1);
+    await check("UUID shares canonical cache", "review", review.id, 0);
+    const differentUuid = review.id.slice(0, -1) + "9";
+    assert.equal(await check("full UUID suffix must match", "review-id", differentUuid, 0), null);
+    await request("global-reviews", "unused", "POST");
+    await check("list invalidation retains canonical review", "review", review.short_id, 0);
+    await request("review-metadata", "unused", "POST");
+    await check("metadata invalidation refreshes canonical review", "review", review.short_id, 1);
     review.body = "Edited source content";
     await request("review", review.id, "POST");
     for (const id of [review.short_id, legacy, review.id])
       assert.equal(
-        (await check("edit invalidates " + id.length, "review", id, 1)).body,
+        (await check("edit invalidates " + id.length, "review", id, id.length === 36 ? 0 : 1)).body,
         review.body,
       );
     upstream.reviews.splice(upstream.reviews.indexOf(review), 1);
     await request("review", review.id, "POST");
     for (const id of [review.short_id, legacy, review.id])
       assert.equal(
-        await check("delete invalidates " + id.length, "review", id, 1),
+        await check("delete invalidates " + id.length, "review", id, id.length === 36 ? 0 : 1),
         null,
       );
     await check("absence repeat", "review", review.short_id, 0);

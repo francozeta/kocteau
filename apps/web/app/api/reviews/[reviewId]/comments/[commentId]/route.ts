@@ -1,3 +1,4 @@
+import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";
 import { NextResponse } from "next/server";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -115,6 +116,8 @@ export async function DELETE(
   if (!reconcileError) {
     commentsCount = reconcileResult?.comments_count ?? 0;
   }
+
+  expireCanonicalRouteReads("review", reviewId);
 
   return NextResponse.json({
     ok: true,

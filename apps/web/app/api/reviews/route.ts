@@ -1,3 +1,4 @@
+import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/reviews/canonical-identity";
 import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
@@ -222,6 +223,8 @@ export async function POST(req: Request) {
 
   revalidateTag("feed", "max");
   revalidateTag("reviews", "max");
+  // Author or catalog metadata is embedded in the public review projection.
+  revalidateTag(REVIEW_PUBLIC_METADATA_TAG, "max");
   revalidateTag("profiles", "max");
   revalidateTag("entities", "max");
   revalidateTag(`profile:${auth.user.id}:reviews`, "max");

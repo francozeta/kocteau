@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getReviewPageBundle } from "@/lib/queries/reviews";
-import { supabaseServer } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/auth/server";
 import { reviewIdParamsSchema } from "@/lib/validation/schemas";
 import { validationErrorResponse } from "@/lib/validation/server";
 
@@ -15,11 +15,16 @@ export async function GET(
   }
 
   const { reviewId } = paramsResult.data;
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const bundle = await getReviewPageBundle(reviewId, user?.id);
+  const userId = await getCurrentUserId();
+  let bundle;
+  try {
+    bundle = await getReviewPageBundle(reviewId, userId);
+  } catch {
+    return NextResponse.json(
+      { error: "Review temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "3" } },
+    );
+  }
 
   if (!bundle) {
     return NextResponse.json({ error: "Review not found." }, { status: 404 });
