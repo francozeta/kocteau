@@ -3,7 +3,7 @@
 ## Active candidates — 2026-12-16
 
 - Protected Cloudflare preview `perf/invariants` at `5815291` is deployed and Access reached; prior claims that Worker access was unavailable are historical. `perf/first-paint` at `a611910` was deployed and measured (343 tests; [FIRST_PAINT.md](./FIRST_PAINT.md)); Home initial JS 442.40 → 271.93 kB gzip, remaining variability and guest review transient failure documented.
-- Simplification candidate `7188099`: removed crawler preflight, narrowed route warming, conditional telemetry, asset-first static resources. Manual Cloudflare build `d8207874-1778-436a-9bdc-ada2695ab583` requested; not yet verified. Verified-bot WAF rule staged on pending zone. See latest [FIX.md](./FIX.md) section for scope, remaining gates and decision. No DNS change, production deployment or Supabase writes.
+- Simplification candidate `7188099`: removed crawler preflight, narrowed route warming, conditional telemetry, asset-first static resources. Initial build caught a social-image regression. Corrected in `fcc4330`; replacement build `0fc1287e-b8c5-45a5-92ca-667097f38fbb` passed 344 tests and entered production-mode compilation. Deployment/browser acceptance not yet verified. Verified-bot WAF rule staged on pending zone. See latest [FIX.md](./FIX.md) section for scope, remaining gates and decision. No DNS change, production deployment or Supabase writes.
 
 Earlier source candidate notes (historical):
 

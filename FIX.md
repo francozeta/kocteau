@@ -229,3 +229,7 @@ The following supersedes earlier candidate status, not the incident evidence abo
 | Dependency separation | First-paint work deferred landing auth, footer animation, notification list and editor. Full guest shell/auth separation, Studio isolation and CSS-only motion conversion not done; preserve UX until measured. |
 
 No new paid service, schema mutation, extra KV namespace, DNS change or GitHub Actions requested for this iteration. Build checks are docs, unit suite, ESLint, TypeScript, then production-mode preview deploy. Recheck public route status/canonical SEO, review availability, authenticated flows, real hover, LCP and initial JS. Do not promote until verified. References: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ ; https://developers.cloudflare.com/waf/troubleshooting/faq/ .
+
+### Validation follow-up
+
+Build `d8207874` caught one regression (342/343 tests): metadata image suffix was mistaken for a legacy entity ID. Commit `fcc4330` validates the parent document identity instead, with an additional regression test covering social images. Replacement build `0fc1287e-b8c5-45a5-92ca-667097f38fbb` passed 344/344 tests, zero skipped; docs check passed (34 pages, 187 links), lint/type gate completed and production-mode compilation started. Actual new preview deployment and browser acceptance remain unverified at this checkpoint. WAF rule re-read: enabled, zone pending. Prior preview remains the fallback until successful deployment.
