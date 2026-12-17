@@ -13,7 +13,7 @@ const publicRuntimeKeys = [
   "STUDIO_PROPOSALS_ENABLED",
 ] as const;
 const publicRuntimeEnv = Object.fromEntries(publicRuntimeKeys.flatMap(key =>
-  process.env[key] === undefined ? [] : [[key, process.env[key]]],
+  process.env[key] === undefined ? [] : [[key, bindings.text(process.env[key]!)]],
 ));
 
 export default defineConfig(({ isPreview }) => ({
@@ -30,10 +30,10 @@ export default defineConfig(({ isPreview }) => ({
     env: {
       ...publicRuntimeEnv,
       ...(isPreview ? {
-        NEXT_PUBLIC_SENTRY_DSN: "",
-        NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0",
-        NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: "0",
-        STUDIO_PROPOSALS_ENABLED: "0",
+        NEXT_PUBLIC_SENTRY_DSN: bindings.text(""),
+        NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: bindings.text("0"),
+        NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: bindings.text("0"),
+        STUDIO_PROPOSALS_ENABLED: bindings.text("0"),
       } : {}),
       ASSETS: bindings.assets(),
       // Keep staging cache isolated. Production namespace is provisioned separately.
