@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import CatalogEntityPage from "@/components/music/catalog-entity-page";
 import { getDeezerArtistPageData } from "@/lib/catalog/page-data";
+import { getDeezerArtist, isDeezerProviderId } from "@/lib/deezer";
+import { resolveProviderMetadata } from "@/lib/catalog/provider-metadata";
 import { createPageMetadata } from "@/lib/metadata";
 import { getArtistPageByProvider } from "@/lib/queries/artists";
 import { buildEntityCanonicalPath } from "@/lib/seo-routes";
@@ -14,16 +16,18 @@ export async function generateMetadata({
   params: Promise<ProviderArtistParams>;
 }): Promise<Metadata> {
   const { providerId } = await params;
-  const data = await getDeezerArtistPageData(providerId);
-
+  const result = await resolveProviderMetadata(providerId, isDeezerProviderId,
+    (id) => getArtistPageByProvider("deezer", id), getDeezerArtist);
+  const artist = result.kind === "missing" ? null : result.value;
   return createPageMetadata({
-    title: data?.artist.name ?? "Artist",
-    description: data
-      ? `Tracks and releases from ${data.artist.name}.`
-      : "Artist context on Kocteau.",
-    path: `/artist/deezer/${providerId}`,
-    image: data?.artist.picture_url,
-    noIndex: !data,
+    title: artist?.name ?? "Artist",
+    description: artist ? `Tracks and releases from ${artist.name}.` : "Artist context on Kocteau.",
+    path: result.kind === "local" ? buildEntityCanonicalPath({
+      id: result.value.id, type: "artist", title: result.value.name,
+    }) : `/artist/deezer/${providerId}`,
+    image: result.kind === "local" ? result.value.image_url
+      : result.kind === "remote" ? result.value.picture_url : undefined,
+    noIndex: result.kind !== "local",
   });
 }
 

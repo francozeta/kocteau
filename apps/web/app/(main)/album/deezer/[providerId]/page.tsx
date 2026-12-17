@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import CatalogEntityPage from "@/components/music/catalog-entity-page";
 import { getDeezerAlbumPageData } from "@/lib/catalog/page-data";
+import { getDeezerAlbum, isDeezerProviderId } from "@/lib/deezer";
+import { resolveProviderMetadata } from "@/lib/catalog/provider-metadata";
 import { createPageMetadata } from "@/lib/metadata";
 import { getEntityPageByProvider } from "@/lib/queries/entities";
 import { buildEntityCanonicalPath } from "@/lib/seo-routes";
@@ -14,16 +16,17 @@ export async function generateMetadata({
   params: Promise<ProviderAlbumParams>;
 }): Promise<Metadata> {
   const { providerId } = await params;
-  const data = await getDeezerAlbumPageData(providerId);
-
+  const result = await resolveProviderMetadata(providerId, isDeezerProviderId,
+    (id) => getEntityPageByProvider("deezer", "album", id), getDeezerAlbum);
+  const album = result.kind === "missing" ? null : result.value;
   return createPageMetadata({
-    title: data?.album.title ?? "Album",
-    description: data
-      ? `Listen through ${data.album.title}${data.album.artist_name ? ` by ${data.album.artist_name}` : ""}.`
+    title: album?.title ?? "Album",
+    description: album
+      ? `Listen through ${album.title}${album.artist_name ? ` by ${album.artist_name}` : ""}.`
       : "Album context on Kocteau.",
-    path: `/album/deezer/${providerId}`,
-    image: data?.album.cover_url,
-    noIndex: !data,
+    path: result.kind === "local" ? buildEntityCanonicalPath(result.value) : `/album/deezer/${providerId}`,
+    image: album?.cover_url,
+    noIndex: result.kind !== "local",
   });
 }
 

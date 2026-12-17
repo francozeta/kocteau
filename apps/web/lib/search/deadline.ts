@@ -17,10 +17,22 @@ export async function withSearchDeadline<T>(
     timeoutMs,
   );
 
+  // Let cooperative allSettled branches preserve completed results after abort.
+  // A non-cooperative dependency must not hold the request indefinitely.
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  let rejectLimit!: (reason: unknown) => void;
+  const hardLimit = new Promise<never>((_, reject) => { rejectLimit = reject; });
+  const onLimit = () => {
+    graceTimer = setTimeout(() => rejectLimit(controller.signal.reason), 100);
+  };
+  controller.signal.addEventListener("abort", onLimit, { once: true });
+
   try {
-    return await run(controller.signal);
+    return await Promise.race([run(controller.signal), hardLimit]);
   } finally {
     clearTimeout(timer);
+    if (graceTimer !== undefined) clearTimeout(graceTimer);
+    controller.signal.removeEventListener("abort", onLimit);
     signal?.removeEventListener("abort", onAbort);
   }
 }

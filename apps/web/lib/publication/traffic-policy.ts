@@ -27,6 +27,7 @@ export function malformedProviderPath(pathname: string): boolean {
 
 /** Bounded isolate-local hint cache. Never cache failures or private data. */
 export function createRouteExistenceHints(capacity = 512) {
+  if (!Number.isSafeInteger(capacity) || capacity < 0) throw new RangeError("Invalid hint capacity");
   const entries = new Map<string, { exists: boolean; expiresAt: number }>();
   return {
     get(key: string, now = Date.now()): boolean | undefined {
