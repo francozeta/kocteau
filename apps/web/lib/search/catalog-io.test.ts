@@ -34,7 +34,11 @@ const stubs = {
         return saved.value;
       },
   },
-  perf: { measureServerTask: (_name: string, run: () => unknown) => run() },
+  perf: {
+    measureServerTask: (_name: string, run: () => unknown) => run(),
+    // Search I/O tests exercise the real transport; telemetry is covered in perf.test.ts.
+    reportPublicRead: () => {},
+  },
 };
 let catalog: typeof import("./catalog");
 let searchRoute: typeof import("../../app/api/search/route");

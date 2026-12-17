@@ -42,7 +42,9 @@ const client = createClient("https://music.test", "sb_publishable_test", {
 });
 const stubs = {
   empty: {},
-  cache: { unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
+  cache: {
+    revalidateTag: () => { assert.fail("Read-only music queries must not invalidate cache tags"); },
+    unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
     const key = JSON.stringify(keys);
     const retain = (retainTasteCache && keys[0] === "entity-taste-tags") ||
       (retainArtistCache && keys[0] === "artist-route-v1");
