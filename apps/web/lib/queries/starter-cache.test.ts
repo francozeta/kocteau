@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after, before, beforeEach, test } from "node:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
+import { rotateStarterTracks } from "../starter/rotation.ts";
 
 type CacheEntry = { value: unknown; isStale: boolean };
 const entries = new Map<string, CacheEntry>();
@@ -139,12 +140,23 @@ test("a successful empty catalog is cacheable", async () => {
   assert.equal(requests.length, 1);
 });
 
-test("public cache keys separate contexts and retain the bounded query", async () => {
-  rows = [pick];
-  await starter.getPublicStarterTracks(options);
-  await starter.getPublicStarterTracks({ ...options, contextKey: "home" });
-  await starter.getPublicStarterTracks(options);
-  assert.equal(requests.length, 2);
+test("100 rotation contexts share a bounded pool while retaining the original order", async () => {
+  const fixture = Array.from({ length: 24 }, (_, i) => ({
+    ...pick, id: "starter-" + i, provider_id: String(i + 1),
+  }));
+  rows = fixture;
+  for (let i = 0; i < 100; i++) {
+    const contextKey = "context-" + i;
+    const seed = "seed-" + i;
+    const result = await starter.getPublicStarterTracks({ ...options, seed, contextKey });
+    const expected = rotateStarterTracks(fixture, seed + ":" + contextKey).slice(0, options.limit);
+    assert.deepEqual(result.map(x => x.id), expected.map(x => x.id));
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(entries.size, 1);
   assert.equal(requests[0].searchParams.get("limit"), "72");
   assert.equal(requests[0].searchParams.get("is_active"), "eq.true");
+  await starter.getPublicStarterTracks({ ...options, limit: 7 });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].searchParams.get("limit"), "84");
 });
