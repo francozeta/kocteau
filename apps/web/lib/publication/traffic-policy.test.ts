@@ -46,3 +46,10 @@ test("social image routes validate their parent identity instead of treating the
   for (const path of ["/tracks/music-abcdef123456/opengraph-image", "/tracks/music-abcdef123456/twitter-image", "/reviews/abcdef12/slug/opengraph-image", "/tracks/music-abcdef123456/opengraph-image/abc"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), null, path);
   for (const path of ["/tracks/bogus/opengraph-image", "/reviews/bogus/twitter-image"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)), 404, path);
 });
+
+test("image transforms and legacy identities are bounded before expensive rendering", () => {
+  assert.equal(classifyPublicRead("GET", "/_next/image"),"expensive");
+  assert.equal(classifyPublicRead("GET", "/_next/static/chunks/a.js"),null);
+  for (const path of ["/review/bad","/track/bad","/tracks/old/bad/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),404);
+  for (const path of ["/review/abcdef12","/track/abcdef123456","/tracks/old/abcdef123456/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),null);
+});

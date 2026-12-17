@@ -6,7 +6,7 @@ export type PublicReadClass = "documents" | "expensive";
 export function classifyPublicRead(method: string, pathname: string): PublicReadClass | null {
   if (method !== "GET" && method !== "HEAD") return null;
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (/^\/(?:api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
+  if (/^\/(?:_next\/image(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
     return "expensive";
   }
   if (/^\/api\/(?:feed|starter\/rail|profiles\/active|tracks\/recent|reviews\/[^/]+\/(?:bundle|comments))(?:\/|$)/.test(path)) return "documents";
@@ -35,10 +35,12 @@ export function malformedPublicDocumentPath(pathname: string): boolean {
   const compact = /^\/(tracks|albums|artists|reviews)\/([^/]+)\/?$/.exec(pathname);
   const legacyReview = /^\/reviews\/([^/]+)\/[^/]+\/?$/.exec(pathname);
   const legacyEntity = /^\/(?:tracks|albums|artists)\/[^/]+\/([^/]+)\/?$/.exec(pathname);
+  const singular = /^\/(?:review|track)\/([^/]+)\/?$/.exec(pathname);
+  const oldTrack = /^\/tracks\/[^/]+\/([^/]+)\/[^/]+\/?$/.exec(pathname);
   const profile = /^\/u\/([^/]+)\/?$/.exec(pathname);
   try {
     if (compact) return !parseSeoRouteSegment(decodeURIComponent(compact[2]!));
-    if (legacyReview || legacyEntity) return !isSeoRouteId(decodeURIComponent((legacyReview ?? legacyEntity)![1]!));
+    if (legacyReview || legacyEntity || singular || oldTrack) return !isSeoRouteId(decodeURIComponent((legacyReview ?? legacyEntity ?? singular ?? oldTrack)![1]!));
     if (profile) return !/^[a-z0-9_]{3,20}$/.test(decodeURIComponent(profile[1]!));
     return false;
   } catch {

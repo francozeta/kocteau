@@ -1,72 +1,39 @@
 const LOADER_TTL_MS = 15 * 60_000;
 const MAX_LOADERS_PER_STORE = 250;
-const loaderAccessTimes = new WeakMap<Map<string, unknown>, Map<string, number>>();
+const accessTimesByStore = new WeakMap<object, Map<string, number>>();
 
-function getAccessTimeStore(store: Map<string, unknown>) {
-  const existing = loaderAccessTimes.get(store);
-
-  if (existing) {
-    return existing;
-  }
-
-  const next = new Map<string, number>();
-  loaderAccessTimes.set(store, next);
-  return next;
-}
-
-function cleanupExpiredLoaders(
-  store: Map<string, unknown>,
-  accessTimes: Map<string, number>,
-  now: number,
-) {
-  for (const [key, lastAccessAt] of accessTimes) {
-    if (now - lastAccessAt <= LOADER_TTL_MS) {
-      continue;
-    }
-
-    accessTimes.delete(key);
-    store.delete(key);
-  }
-}
-
-function evictOldestLoaders(
-  store: Map<string, unknown>,
-  accessTimes: Map<string, number>,
-) {
-  while (store.size >= MAX_LOADERS_PER_STORE) {
-    const oldest = [...accessTimes.entries()].sort((left, right) => left[1] - right[1])[0];
-
-    if (!oldest) {
-      break;
-    }
-
-    const [oldestKey] = oldest;
-    accessTimes.delete(oldestKey);
-    store.delete(oldestKey);
-  }
-}
-
+/** Map insertion order gives LRU eviction without a full scan or sort on hits. */
 export function getOrCreateLoader<T>(
   store: Map<string, () => Promise<T>>,
   keyParts: readonly unknown[],
   create: () => () => Promise<T>,
 ) {
-  const cacheKey = JSON.stringify(keyParts);
-  const accessTimes = getAccessTimeStore(store as Map<string, unknown>);
+  const key = JSON.stringify(keyParts);
+  let times = accessTimesByStore.get(store);
+  if (!times) {
+    times = new Map();
+    accessTimesByStore.set(store, times);
+  }
   const now = Date.now();
-
-  cleanupExpiredLoaders(store as Map<string, unknown>, accessTimes, now);
-  const existing = store.get(cacheKey);
-
+  for (const [oldest, touched] of times) {
+    if (now - touched <= LOADER_TTL_MS) break;
+    times.delete(oldest);
+    store.delete(oldest);
+  }
+  const existing = store.get(key);
   if (existing) {
-    accessTimes.set(cacheKey, now);
+    times.delete(key);
+    times.set(key, now);
     return existing;
   }
-
-  evictOldestLoaders(store as Map<string, unknown>, accessTimes);
-
   const loader = create();
-  store.set(cacheKey, loader);
-  accessTimes.set(cacheKey, now);
+  while (store.size >= MAX_LOADERS_PER_STORE) {
+    const oldest = times.keys().next().value ?? store.keys().next().value;
+    if (oldest === undefined) break;
+    times.delete(oldest);
+    store.delete(oldest);
+  }
+  store.set(key, loader);
+  times.set(key, now);
   return loader;
 }
