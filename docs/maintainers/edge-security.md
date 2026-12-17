@@ -57,6 +57,14 @@ Review comparable windows if CPU p99 exceeds 500 ms, wall p99 exceeds 4 s, new e
 - Independent HTTP smoke (root, robots, sitemap, alternate host, anonymous preview) could not be completed because outbound DNS/HTTP was unavailable from the verification environment. Authenticated preview, installed CLI type/config validation, and post-change traffic measurements are outstanding.
 - Source configuration is in the candidate branch; no merge, build or redeployment occurred. Reconcile with active development before next release. Recheck public domain and both subdomain flags after deploy. For emergency rollback of hostname settings only, restore prior flags without altering Access or DNS.
 
+## Bounded follow-up verification — 2026-12-17
+
+- At 13:56 Lima, production workers.dev remained disabled, previews enabled, the public custom domain enabled, and the preview-only Access application and both custom firewall rules remained present.
+- Observed edge traffic from 13:40 to 13:56: six requests, five HTTP 200 (root, Search, public profile, album resolver and a static asset) and one 308 redirect. Worker version metrics in the same window: 14 invocations, zero execution errors, 5.666 CPU seconds, CPU p50 482.3 ms; too few samples and different request denominators to claim improvement or regression.
+- The rate-limit expression omitted legacy interactive Search resolver paths and trailing-slash/nested forms of the protected APIs. Updated the existing zone rule in place (version 2), adding those prefixes and retaining the 30 requests / 10 seconds per IP and edge location threshold. Cloudflare dry-run and write succeeded. No extra rules, builds, dependencies or services; canonical public documents and verified crawler exemptions are unchanged.
+- Direct independent HTTP checks were attempted again but DNS/network access was unavailable; do not treat administrative checks or organic edge responses as a complete smoke suite. Verify anonymous preview challenge, authorized preview, robots/sitemap, canonical metadata and rate-limit behavior from an authorized development environment before promotion.
+- At review, perf/core-integrity was 51 commits ahead of main; the documentation candidate was seven commits ahead of its core base before this follow-up. Do not promote the entire branch solely to ship this policy. Review the active product candidate and integrate the focused changes deliberately.
+
 ## References
 
 - [Programmatic configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
