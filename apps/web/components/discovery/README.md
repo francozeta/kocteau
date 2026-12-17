@@ -19,9 +19,13 @@
 - Candidate HTTP and Query keys use the same provider/type/ID, lane and variation inputs. Album artist fallback is part of both keys; client labels and local entity IDs do not fragment the shared public pool. The API still accepts optional legacy display metadata without using it for retrieval.
 - Header ownership: seed URLs share one Search route-transition key. `discovery-navigation.tsx` and `discovery-search.tsx` relinquish all shell portals when their route starts exiting, preventing overlapping identities, inputs and actions on desktop/mobile.
 - Server catalog lookups and provider orchestration: `lib/search/catalog.ts`.
-  `/api/search` accepts `source=local|remote|all` (default `all` retains the
-  combined response). The hook requests local and remote phases in parallel;
-  available matches stay visible and selectable while the other phase loads.
+  Deezer transport orchestration and candidate mapping live in
+  `lib/search/deezer-provider.ts`. Deezer remains the sole active external
+  source and existing IDs and URLs are unchanged. The Search hook requests
+  the existing combined `/api/search?source=all` response once per debounced
+  query. The local/remote API phases remain available for compatibility and
+  controlled comparisons. Combined results wait for both bounded branches;
+  measure time to first selectable result before rollout.
 - Local catalog retrieval uses separate anonymous ranked SQL functions for each
   title/artist branch. Exact and prefix matches precede substring matches before
   each existing eighteen-row cap; final grouping/ranking remains TypeScript.
@@ -30,14 +34,14 @@
   missing functions fail visibly rather than issuing a legacy-query fallback.
   [Local evidence and rollout gates](../../../../.plan/search-ranked-retrieval.md)
   distinguish coverage from sorting cost.
-- Phase responses retain ranking metadata and all candidates; the client applies
-  the same grouping, quotas, identity merging, and Kocteau boost as the combined API.
-  Client query data also retains the per-source readiness headers. Stale/degraded
+- The combined API owns grouping, quotas, identity merging, and Kocteau boost.
+  Client query data retains the per-source readiness headers. Stale/degraded
   200 responses keep their usable matches without being marked fresh for 60 seconds;
-  they do not restart on remount/reconnect. Explicit recovery refetches only failed
-  or degraded phases when present. The hook exposes partial degradation separately
-  from an empty-search error; the approved results presentation is unchanged.
-  Changing the input hides matches from the previous debounced query immediately.
+  they do not restart on remount/reconnect. Explicit recovery refetches the combined
+  request; this may revisit a healthy branch, so compare degraded recovery cost
+  against the phased baseline. The hook exposes degradation separately from an
+  empty-search error. Changing the input hides matches from the previous debounced
+  query immediately.
 - Anonymous local catalog lookups are cached for 60 seconds,
   tagged with `entities`, `artists`, and `starter-tracks`. Review mutations
   invalidate `entities`; artist and starter updates currently refresh through
@@ -55,7 +59,7 @@
   `lib/search/entity-links.ts` reuses canonical identities already present in a
   response before looking up only unresolved provider IDs. Failed lookups retain
   those known identities and available candidates.
-  The live region announces partial results as soon as they become available.
+  The live region announces available results after the combined response arrives.
 - Provider transport: `lib/deezer/request.ts`; external budget:
   `lib/search/deadline.ts`. One three-second budget covers requests, retries,
   backoff, and artist enrichment. Completed providers remain usable when another

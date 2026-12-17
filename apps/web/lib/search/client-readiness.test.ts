@@ -133,3 +133,21 @@ test("existing fetchJson callers still receive only their payload", async (t) =>
   t.mock.method(globalThis, "fetch", async () => Response.json([result]));
   assert.deepEqual(await fetchJson("/fixture"), [result]);
 });
+
+test("combined search requests one ranked payload through the default catalog route", async (t) => {
+  const client = new QueryClient();
+  t.after(() => client.clear());
+  const calls: URL[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    calls.push(new URL(String(input), "https://kocteau.test"));
+    return Response.json([result], { headers: headers("fresh") });
+  });
+  const options = kocteauTrackSearchQueryOptions("cocteau", "all");
+  const first = await client.fetchQuery(options);
+  const second = await client.fetchQuery(options);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.pathname, "/api/search");
+  assert.equal(calls[0]?.searchParams.get("source"), "all");
+  assert.equal(first.results[0]?.provider_id, result.provider_id);
+  assert.deepEqual(second, first);
+});

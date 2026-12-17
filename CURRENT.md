@@ -1,5 +1,9 @@
 # Current Project State
 
+## Search consolidation candidate — 2026-12-17
+
+This isolated candidate branches from `b4f9eb57`. Search requests the existing combined API once per debounced query and uses its ranked response. Deezer's remote search mapping and retrieval are isolated behind a server adapter; existing provider IDs, routes, review identities, and database schema remain unchanged. The phased API and legacy Deezer endpoint remain available. Before rollout, run focused catalog/client tests, build and browser checks; compare time to first selectable result, partial failure recovery, and CPU against the two-phase baseline. No new provider, Cloudflare deployment, DNS change, or database migration is included.
+
 ## Recovery candidate — 2026-12-16
 
 Active: stabilize Cloudflare and validate the current product locally before architecture changes. [FIX.md](./FIX.md) owns incident evidence and gates. Compatibility build c6961c70 passed with fixtures, but published no Worker. Config capture 0b185d1a succeeded and commit 313e6c7 persists the pinned adapter configuration and lockfile. Local frozen install, runtime parity, scoped environment binding setup and a protected Cloudflare preview remain unverified. Vercel layout beacons are gated to Vercel production in this candidate. Supabase Free only; no paid staging project, production DB, DNS or SOMA changes. Next: provider independence and bounded Discovery, followed by agent-friendly public projection. The November notes below are historical baseline.
