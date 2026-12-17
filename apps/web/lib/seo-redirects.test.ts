@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "./testing/module-source.ts";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
 
@@ -94,8 +95,8 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("redirect-test:")) return nextLoad(url, context);
       return {
-        format: "commonjs",
-        source: `module.exports = globalThis[Symbol.for("kocteau.seo-redirects.test")][${JSON.stringify(url.slice("redirect-test:".length))}];`,
+        format: "module",
+        source: fixtureModuleSource("kocteau.seo-redirects.test", stubs, url.slice("redirect-test:".length)),
         shortCircuit: true,
       };
     },

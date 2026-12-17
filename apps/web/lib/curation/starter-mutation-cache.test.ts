@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 
 const invalidations: unknown[][] = [];
@@ -30,8 +31,8 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("starter-mutation:")) return nextLoad(url, context);
       return {
-        format: "commonjs",
-        source: 'module.exports = globalThis[Symbol.for("kocteau.starter-mutation-cache.test")][' + JSON.stringify(url.slice("starter-mutation:".length)) + "];",
+        format: "module",
+        source: fixtureModuleSource("kocteau.starter-mutation-cache.test", stubs, url.slice("starter-mutation:".length)),
         shortCircuit: true,
       };
     },

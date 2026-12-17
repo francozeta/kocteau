@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { isDiscoveryLabAvailable } from "./lab-access";
 
@@ -48,8 +49,8 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("lab-access-test:")) return nextLoad(url, context);
       return {
-        format: "commonjs",
-        source: `module.exports = globalThis[Symbol.for("kocteau.discovery-lab-access.test")][${JSON.stringify(url.slice("lab-access-test:".length))}];`,
+        format: "module",
+        source: fixtureModuleSource("kocteau.discovery-lab-access.test", stubs, url.slice("lab-access-test:".length)),
         shortCircuit: true,
       };
     },

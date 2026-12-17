@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { runWithWorkerRequest } from "../runtime/request-scope.ts";
@@ -53,8 +54,8 @@ before(async () => {
     load(url, context, next) {
       if (!url.startsWith("catalog-test:")) return next(url, context);
       return {
-        format: "commonjs",
-        source: 'module.exports = globalThis[Symbol.for("kocteau.catalog-io.test")][' + JSON.stringify(url.slice(13)) + '];',
+        format: "module",
+        source: fixtureModuleSource("kocteau.catalog-io.test", stubs, url.slice("catalog-test:".length)),
         shortCircuit: true,
       };
     },

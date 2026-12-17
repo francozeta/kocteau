@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import type { EntityPage, EntityTasteTag } from "./entities";
@@ -96,10 +97,9 @@ before(async () => {
     },
     load(url, context, nextLoad) {
       if (!url.startsWith("music-test:")) return nextLoad(url, context);
-      const name = url.slice("music-test:".length);
       return {
-        format: "commonjs",
-        source: `module.exports = globalThis[Symbol.for("kocteau.music-io.test")][${JSON.stringify(name)}];`,
+        format: "module",
+        source: fixtureModuleSource("kocteau.music-io.test", stubs, url.slice("music-test:".length)),
         shortCircuit: true,
       };
     },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 
 type Row = {
@@ -63,10 +64,9 @@ before(async () => {
     },
     load(url, context, nextLoad) {
       if (!url.startsWith("viewer-test:")) return nextLoad(url, context);
-      const name = url.slice("viewer-test:".length);
       return {
-        format: "commonjs",
-        source: 'module.exports = globalThis[Symbol.for("kocteau.viewer-context.test")][' + JSON.stringify(name) + "];",
+        format: "module",
+        source: fixtureModuleSource("kocteau.viewer-context.test", stubs, url.slice("viewer-test:".length)),
         shortCircuit: true,
       };
     },

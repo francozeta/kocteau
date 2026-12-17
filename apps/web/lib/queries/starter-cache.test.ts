@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after, before, beforeEach, test } from "node:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
@@ -59,10 +60,9 @@ before(async () => {
     },
     load(url, context, nextLoad) {
       if (!url.startsWith("starter-test:")) return nextLoad(url, context);
-      const name = url.slice("starter-test:".length);
       return {
-        format: "commonjs",
-        source: 'module.exports = globalThis[Symbol.for("kocteau.starter-cache.test")][' + JSON.stringify(name) + "];",
+        format: "module",
+        source: fixtureModuleSource("kocteau.starter-cache.test", stubs, url.slice("starter-test:".length)),
         shortCircuit: true,
       };
     },

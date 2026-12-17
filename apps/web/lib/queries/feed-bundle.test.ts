@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
 
@@ -143,12 +144,9 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("bundle-test:")) return nextLoad(url, context);
       return {
-        format: "commonjs",
+        format: "module",
+        source: fixtureModuleSource("kocteau.feed-bundle.test", stubs, url.slice("bundle-test:".length)),
         shortCircuit: true,
-        source:
-          'module.exports = globalThis[Symbol.for("kocteau.feed-bundle.test")][' +
-          JSON.stringify(url.slice("bundle-test:".length)) +
-          "];",
       };
     },
   });

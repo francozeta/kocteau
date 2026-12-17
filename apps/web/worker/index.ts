@@ -5,7 +5,7 @@ import { applyEdgeResponsePolicy } from "../lib/publication/edge-response";
 
 type RuntimeEnv = NonNullable<Parameters<typeof handler.fetch>[1]> & EdgeReadLimiters;
 
-export default {
+const worker = {
   async fetch(request: Request, env: RuntimeEnv, ctx: Parameters<typeof handler.fetch>[2]) {
     return runWithWorkerRequest(async () => {
       const denied = await enforceEdgeReadPolicy(request, env);
@@ -14,3 +14,5 @@ export default {
     });
   },
 };
+
+export default worker;
