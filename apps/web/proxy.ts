@@ -6,6 +6,9 @@ import {
   parseSeoRouteSegment,
 } from "@/lib/seo-routes";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
+import { createRouteExistenceHints, malformedProviderPath } from "@/lib/publication/traffic-policy";
+
+const publicRouteHints = createRouteExistenceHints();
 
 function isMetadataRequest(pathname: string) {
   return (
@@ -29,11 +32,12 @@ function isKnownCrawler(request: NextRequest) {
   );
 }
 
-function getResolverRejectionResponse() {
+function getResolverRejectionResponse(crawlerOnly = false) {
   return new NextResponse(null, {
     status: 404,
     headers: {
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      "Cache-Control": crawlerOnly ? "private, no-store" : "public, max-age=60",
+      ...(crawlerOnly ? { Vary: "User-Agent" } : {}),
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
   });
@@ -43,7 +47,7 @@ function getPublicRouteNotFoundResponse() {
   return new NextResponse(null, {
     status: 404,
     headers: {
-      "Cache-Control": "public, max-age=60, s-maxage=300",
+      "Cache-Control": "public, max-age=15, s-maxage=15",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
   });
@@ -136,6 +140,9 @@ function getPublicRouteLookup(pathname: string): PublicRouteLookup | null | fals
 }
 
 async function publicRouteExists(lookup: PublicRouteLookup) {
+  const cacheKey = JSON.stringify([lookup.table, lookup.column, lookup.value, Boolean(lookup.prefix), lookup.entityType ?? null]);
+  const hint = publicRouteHints.get(cacheKey);
+  if (hint !== undefined) return hint;
   const url = new URL(`/rest/v1/${lookup.table}`, getSupabaseUrl());
   const filter = lookup.prefix ? `like.${lookup.value}*` : `eq.${lookup.value}`;
   const publishableKey = getSupabasePublishableKey();
@@ -154,7 +161,8 @@ async function publicRouteExists(lookup: PublicRouteLookup) {
         apikey: publishableKey,
         Authorization: `Bearer ${publishableKey}`,
       },
-      next: { revalidate: 300 },
+      // Avoid persistent ISR/data-cache writes for attacker-controlled identities.
+      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -162,7 +170,10 @@ async function publicRouteExists(lookup: PublicRouteLookup) {
     }
 
     const rows = (await response.json()) as Array<{ id: string }>;
-    return rows.length === 1;
+    if (!Array.isArray(rows)) return true;
+    const exists = rows.length === 1;
+    publicRouteHints.set(cacheKey, exists);
+    return exists;
   } catch {
     return true;
   }
@@ -210,14 +221,15 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (isDeezerResolverPath(pathname)) {
-    const providerId = pathname.split("/").filter(Boolean).at(-1) ?? "";
-
-    if (!/^[1-9]\d{0,19}$/.test(providerId) || isKnownCrawler(request)) {
-      return getResolverRejectionResponse();
-    }
+  if (malformedProviderPath(pathname)) {
+    return getResolverRejectionResponse();
   }
 
+  if (isDeezerResolverPath(pathname) && isKnownCrawler(request)) {
+    return getResolverRejectionResponse(true);
+  }
+
+  const hasSbCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
   const publicRouteLookup = getPublicRouteLookup(pathname);
   if (publicRouteLookup === false) {
     return getPublicRouteNotFoundResponse();
@@ -225,6 +237,7 @@ export async function proxy(request: NextRequest) {
 
   if (
     publicRouteLookup &&
+    !hasSbCookie &&
     (request.method === "HEAD" || isKnownCrawler(request)) &&
     !(await publicRouteExists(publicRouteLookup))
   ) {
@@ -244,7 +257,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 308);
   }
 
-  const hasSbCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
   if (!hasSbCookie) {
     if (pathname === "/") {
       return rewritePublicHome(request, response);
