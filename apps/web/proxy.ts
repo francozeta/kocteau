@@ -61,6 +61,9 @@ export async function proxy(request: NextRequest) {
     headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" },
   });
 
+  // Public document reads never resolve a viewer session.
+  if (pathname.startsWith("/publication/reviews/") || pathname.startsWith("/publication-demo/")) return response;
+
   const hasSbCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
   // Canonical pages already own identity/visibility resolution. Do not make
   // a second PostgREST existence request simply because a visitor is a crawler.

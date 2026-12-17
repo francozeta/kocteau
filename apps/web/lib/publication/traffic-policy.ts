@@ -1,4 +1,5 @@
 import { isSeoRouteId, parseSeoRouteSegment } from "../seo-routes";
+import { isPublicationPreview, parseReviewDocumentPath } from "./review-document";
 
 /** Public read protection only. Never infer authorization from user agent/IP. */
 export type PublicReadClass = "documents" | "expensive";
@@ -6,6 +7,7 @@ export type PublicReadClass = "documents" | "expensive";
 export function classifyPublicRead(method: string, pathname: string): PublicReadClass | null {
   if (method !== "GET" && method !== "HEAD") return null;
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (/^\/publication\/reviews(?:\/|$)/.test(path)) return "expensive";
   if (/^\/(?:_next\/image(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
     return "expensive";
   }
@@ -51,7 +53,10 @@ export function malformedPublicDocumentPath(pathname: string): boolean {
 /** UA is a cost hint only, never identity, authentication, or a rate-limit exemption. */
 export function deniedPublicRead(request: Request): 404 | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (/^\/publication\/reviews(?:\/|$)/.test(path) && (!isPublicationPreview(url.hostname) || !parseReviewDocumentPath(path) || url.search)) return 404;
+  if (/^\/publication-demo(?:\/|$)/.test(path) && !isPublicationPreview(url.hostname)) return 404;
   if (malformedProviderPath(path) || malformedPublicDocumentPath(path)) return 404;
   const agent = request.headers.get("user-agent") ?? "";
   const crawler = /bot|crawler|spider|slurp|ahrefs|semrush|chatgpt-user/i.test(agent);

@@ -1,5 +1,9 @@
 # Current Project State
 
+## Publication pilot — 2026-12-17
+
+Preview-only public review projection, Markdown/JSON with canonical links and fresh anonymous reads; no real listener content is persisted in assets or shared caches. Synthetic HTML/Markdown/JSON fixture tests asset-first delivery. Existing app HTML/auth unchanged. No new resources, database writes, production publication or DNS changes. Validate preview HTTP and asset invocation metrics; real static publication needs a complete authoritative index and revocation protocol first.
+
 ## Search comparison candidate — 2026-12-17
 
 Based on Core Integrity `04dc04a`: retain the consolidated local RPC and Deezer adapter; request one ranked catalog payload per settled query rather than two client phases. No new provider, schema, canonical identity, UI or DNS changes. Existing phased endpoints remain for comparison. Verify full tests, typecheck, build and Cloudflare preview; measure first selectable result, final results, recovery and CPU against the prior phased deployment before production. The combined response may wait longer on slow external searches.
