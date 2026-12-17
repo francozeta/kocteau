@@ -63,7 +63,10 @@
   external phase plus canonical links occupies at most about six seconds of
   dependency work, excluding runtime scheduling and response serialization.
   The legacy `/api/deezer/search` route uses the same provider deadline and
-  canonical-link resolver.
+  canonical-link resolver. Review creation and Studio Scout still use that route;
+  their query observers do not automatically retry errors or refetch on focus or
+  reconnect. Both expose explicit retry controls. Fresh cache reuse and result
+  ordering remain unchanged.
 - Client cancellation reaches external requests and retry waits. Shared public
   cache fills stay independent of a caller's signal. A cancelled caller receives
   an empty 499 response without waiting for the shared fill or logging a server failure.

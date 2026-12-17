@@ -1,5 +1,9 @@
 # Current Project State
 
+## Legacy search retry candidate — 2026-12-17
+
+The review editor and Studio Scout still consume `/api/deezer/search`; keep the compatibility route and provider response contract. Remove the redundant browser retry layer and automatic focus/reconnect refetches; retain explicit retry, the existing provider deadline and retry budget, and fresh cache reuse. Added a QueryClient regression fixture for one failed request and manual recovery. Full suite, lint, build and protected preview remain unverified; no production deployment or database changes.
+
 ## Telemetry simplification candidate — 2026-12-17
 
 Candidate `refactor/retire-vercel-telemetry`: remove the inactive Vercel browser and server telemetry adapters, their two direct dependencies, and their lockfile entries. Keep first-party Supabase events opt-in, Sentry and Cloudflare traffic measurement unchanged. Retain the catalog cron and Vercel deployment configuration until scheduling and rollback parity are verified. Source checks only; frozen install, full tests, lint, build and protected preview remain required. No production deployment or database changes.
