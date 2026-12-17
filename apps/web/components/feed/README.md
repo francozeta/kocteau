@@ -114,8 +114,9 @@ installation. No cloud account or cloud data is used by these fixture commands.
 Surface starter RPCs rank narrow rows and hydrate public track content after
 bounded lane selection. Preserve scores, source quotas, daily rotation,
 reviewed-track/provider exclusions and caller-specific preferences when tuning
-the query. The separate public starter loader and homepage ISR retain their
-own behavior.
+the query. The public starter loader caches the ordered catalog pool by lookup size, then
+rotates and slices it per request using the existing seed and context. Contexts
+must not multiply origin cache keys. Homepage ISR retains its existing behavior.
 
 Run `pnpm perf:starter:verify` from the root with the local Docker stack for a
 rollback-only comparison. The [starter query record](../../../../.plan/starter-query-work.md)

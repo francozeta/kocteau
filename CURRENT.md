@@ -1,8 +1,12 @@
 # Current Project State
 
-## Recovery candidate — 2026-12-16
+## Active candidates — 2026-12-16
 
-Active: stabilize Cloudflare and validate the current product locally before architecture changes. [FIX.md](./FIX.md) owns incident evidence and gates. Compatibility build c6961c70 passed with fixtures, but published no Worker. Config capture 0b185d1a succeeded and commit 313e6c7 persists the pinned adapter configuration and lockfile. Local frozen install, runtime parity, scoped environment binding setup and a protected Cloudflare preview remain unverified. Vercel layout beacons are gated to Vercel production in this candidate. Supabase Free only; no paid staging project, production DB, DNS or SOMA changes. Next: provider independence and bounded Discovery, followed by agent-friendly public projection. The November notes below are historical baseline.
+- Recovery: `perf/publication-recovery` at `b4f9eb5`. Frozen install, docs, local production build and preview were exercised. Preview product analytics disabled; native traffic controls implemented but Cloudflare bindings and real edge performance still unverified. [FIX.md](./FIX.md) owns recovery evidence.
+- Experimental: `perf/invariants`. [INVARIANTS.md](./INVARIANTS.md) and [REVIEW.md](./REVIEW.md) own audit findings, changes and validation gates. No merge or cloud rollout.
+- Next: complete local regression checks and protected Cloudflare preview before changing DNS. Supabase Free remains the constraint; no production database modifications.
+
+The November notes below are historical baseline.
 
 Last checked: 2026-11-17. Compact-route SEO is integrated; public Home build
 reliability is the current stage. Contracts: [AGENTS](./AGENTS.md),

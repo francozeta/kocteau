@@ -111,7 +111,7 @@ To group reviews correctly, `entities` should remain unique by:
 
 ## 5. For You feed
 
-`/` is the primary personalized For You feed for authenticated users. Signed-out visits to `/` redirect to the public, indexable marketing landing at `/home`; signed-in listeners can still open `/home`. `/feed` is a compatibility redirect, not a second app route.
+`/` is the primary personalized For You feed for authenticated users. Signed-out visits to `/` internally rewrite to the public, indexable marketing landing at `/home`, with `/` as canonical; signed-in listeners can still open `/home`. `/feed` is a compatibility redirect, not a second app route.
 
 For You combines:
 

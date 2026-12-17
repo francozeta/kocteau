@@ -60,6 +60,7 @@ The web app intentionally keeps a small environment surface:
 | `APPLE_MUSIC_DEVELOPER_TOKEN` | Server only, optional | Maintainer-only Apple Music import. |
 | `NEXT_PUBLIC_SENTRY_DSN` | Public, optional | Telemetry destination. Unset keeps the existing project; an explicit empty value disables telemetry. Use a local collector for isolated verification. |
 | `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Public, optional | Shared browser/server trace sampling, 0–1; default 0.01 in production and disabled outside production. Invalid values retain 0.01. |
+| `NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED` | Public, optional | Explicit opt-in (`1`) to product event collection; local and preview leave it disabled to avoid writing production metrics. |
 | `SENTRY_AUTH_TOKEN` | Build only, optional | Source-map upload during deployment. |
 | `AI_GATEWAY_API_KEY` | Server only, optional | Studio source-context generation outside Vercel OIDC. |
 | `VERCEL_OIDC_TOKEN` | Server only, temporary | Local Gateway authentication from the Vercel CLI; it expires and must not be committed. |
