@@ -1,5 +1,9 @@
 # Current Project State
 
+## Edge-first operating contract candidate — 2026-12-17
+
+[Engineering principles](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) define reusable delivery/resource gates and Kocteau-specific configuration. Source candidate sets production workers.dev off while preserving preview URLs. Existing zone firewall and private-preview Access policy were observed active; closing the production alternate hostname, CLI validation, authenticated preview smoke and post-change drift checks remain pending. No deploy, DNS, database or paid service change; integrate with the current core candidate after review.
+
 ## Search comparison candidate — 2026-12-17
 
 Based on Core Integrity `04dc04a`: retain the consolidated local RPC and Deezer adapter; request one ranked catalog payload per settled query rather than two client phases. No new provider, schema, canonical identity, UI or DNS changes. Existing phased endpoints remain for comparison. Verify full tests, typecheck, build and Cloudflare preview; measure first selectable result, final results, recovery and CPU against the prior phased deployment before production. The combined response may wait longer on slow external searches.
