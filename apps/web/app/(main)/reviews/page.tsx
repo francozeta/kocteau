@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
 import { FeedReviewCard } from "@/components/reviews/review-route-cards-server";
 import JsonLd from "@/components/shared/json-ld";
@@ -14,7 +17,7 @@ export const metadata = createPageMetadata({
   path: "/reviews",
 });
 
-async function PublicReviewsList() {
+async function PublicReviewsList({ cursor }: { cursor: string | null }) {
   // Public reviews and viewer identity are independent. Start the shared public
   // read immediately instead of serializing it behind session resolution.
   const [publicBundle, userId] = await Promise.all([
@@ -23,6 +26,7 @@ async function PublicReviewsList() {
       includeActiveUsers: false,
       publicOnly: true,
       limit: 14,
+      cursor,
     }),
     getCurrentUserId(),
   ]);
@@ -96,12 +100,21 @@ async function PublicReviewsList() {
             />
           );
         })}
+        <nav aria-label="Review pages" className="flex items-center justify-between gap-4 pt-4 text-sm">
+          {cursor ? <Link href="/reviews" prefetch={false} className="text-muted-foreground hover:text-foreground">Latest reviews</Link> : <span />}
+          {publicBundle.nextCursor ? (
+            <Link href={`/reviews?after=${encodeURIComponent(publicBundle.nextCursor)}`} prefetch={false} className="font-medium hover:underline">Older reviews</Link>
+          ) : null}
+        </nav>
       </div>
     </>
   );
 }
 
-export default function ReviewsPage() {
+export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{after?: string | string[]}> }) {
+  const { after } = await searchParams;
+  const cursor = typeof after === "string" ? canonicalFeedCursor(after) : null;
+  if (after !== undefined && !cursor) notFound();
   return (
     <section className="w-full max-w-3xl space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0">
       <header className="space-y-2">
@@ -120,7 +133,7 @@ export default function ReviewsPage() {
           </div>
         }
       >
-        <PublicReviewsList />
+        <PublicReviewsList cursor={cursor} />
       </Suspense>
     </section>
   );

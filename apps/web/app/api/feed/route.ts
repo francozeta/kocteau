@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { isFeedView } from "@/lib/feed-view";
+import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
 import { getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
 import { getViewerFollowingProfileIds } from "@/lib/queries/profile-follows";
 import { measureServerTask } from "@/lib/perf";
@@ -8,7 +9,11 @@ import { measureServerTask } from "@/lib/perf";
 async function getFeedResponse(req: Request) {
   const url = new URL(req.url);
   const viewParam = url.searchParams.get("view") ?? undefined;
-  const cursor = url.searchParams.get("cursor");
+  const rawCursor = url.searchParams.get("cursor");
+  const cursor = canonicalFeedCursor(rawCursor);
+  if (rawCursor !== null && !cursor) {
+    return NextResponse.json({ error: "Invalid feed cursor." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
   const userId = await getCurrentUserId();
   const activeView = isFeedView(viewParam)
     ? viewParam

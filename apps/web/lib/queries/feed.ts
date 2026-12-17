@@ -8,6 +8,7 @@ import type {
 } from "@/components/reviews/review-card";
 import type { FeedView, RecommendationReason } from "@/lib/feed-view";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
+import { decodeFeedCursor, encodeFeedCursor, canonicalFeedCursor, type FeedCursorPayload } from "@/lib/queries/feed-pagination";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { getViewerFollowingIds } from "@/lib/queries/profile-follows";
 import {
@@ -50,13 +51,6 @@ export type FeedPageBundle = FeedPageData & {
   bookmarkedReviewIds: Set<string>;
 };
 
-type FeedCursorPayload = {
-  id: string;
-  created_at: string;
-  rating?: number;
-  score?: number;
-};
-
 type FeedPageOptions = {
   view?: FeedView;
   viewerId?: string | null;
@@ -75,46 +69,6 @@ function normalizeFeedReview(review: FeedReview): FeedReview {
     entities: normalizeRelation(review.entities),
     author: normalizeRelation(review.author),
   };
-}
-
-function encodeFeedCursor(review: FeedReview, view: FeedView) {
-  const payload: FeedCursorPayload = {
-    id: review.id,
-    created_at: review.created_at,
-    ...(view === "top-rated" ? { rating: review.rating } : {}),
-    ...(view === "for-you" && typeof review.recommendation_score === "number"
-      ? { score: review.recommendation_score }
-      : {}),
-  };
-
-  return Buffer.from(JSON.stringify(payload)).toString("base64url");
-}
-
-function decodeFeedCursor(
-  cursor: string | null | undefined,
-): FeedCursorPayload | null {
-  if (!cursor) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(cursor, "base64url").toString("utf8"),
-    ) as Partial<FeedCursorPayload>;
-
-    if (!parsed.id || !parsed.created_at) {
-      return null;
-    }
-
-    return {
-      id: parsed.id,
-      created_at: parsed.created_at,
-      rating: typeof parsed.rating === "number" ? parsed.rating : undefined,
-      score: typeof parsed.score === "number" ? parsed.score : undefined,
-    };
-  } catch {
-    return null;
-  }
 }
 
 function applyFeedCursor<TQuery extends { or: (filters: string) => TQuery }>(
@@ -385,6 +339,13 @@ export async function getFeedPage({
     );
   }
 
+  // Cursor pages are cheap bounded reads, not durable cache entries for every
+  // caller-supplied timestamp. Keep shared persistent caching for the first page.
+  if (cursor !== null) {
+    const normalized = canonicalFeedCursor(cursor);
+    if (!normalized) throw new Error("Invalid feed cursor");
+    return queryFeedPage({ view, cursor: normalized, limit, includeActiveUsers, publicOnly });
+  }
   const cacheTtlSeconds = Math.max(60, Math.min(revalidateSeconds, 60 * 60));
 
   return getOrCreateLoader(

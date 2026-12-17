@@ -1,7 +1,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
-import { isDeezerProviderId } from "@/lib/deezer";
+import { getDeezerTrack, isDeezerProviderId } from "@/lib/deezer";
 import { buildEntityCanonicalPath } from "@/lib/seo-routes";
 import { supabaseServer } from "@/lib/supabase/server";
 import { entityLibraryMutationSchema } from "@/lib/validation/schemas";
@@ -55,32 +55,32 @@ async function resolveEntityId(
     deezer_url: string | null;
   },
 ) {
-  if (entity.id) {
-    return entity.id;
+  const lookup = () => supabase.from("entities").select("id")
+    .eq("provider", entity.provider).eq("type", entity.type)
+    .eq("provider_id", entity.provider_id).maybeSingle();
+  const existing = await lookup();
+  if (existing.error) throw new Error("Catalog temporarily unavailable.");
+  if (existing.data) {
+    if (entity.id && entity.id !== existing.data.id) throw new Error("Track identity does not match.");
+    return existing.data.id;
   }
+  if (entity.id) throw new Error("Track identity does not match.");
 
-  const { data, error } = await supabase
-    .from("entities")
-    .upsert(
-      {
-        provider: entity.provider,
-        provider_id: entity.provider_id,
-        type: entity.type,
-        title: entity.title,
-        artist_name: entity.artist_name,
-        cover_url: entity.cover_url,
-        deezer_url: entity.deezer_url,
-      },
-      { onConflict: "provider,type,provider_id" },
-    )
-    .select("id, provider, provider_id, type, title, artist_name")
-    .single();
-
-  if (error || !data?.id) {
-    throw new Error(error?.message ?? "We could not save this track right now.");
-  }
-
-  return data.id;
+  // Only resolve unknown catalog entries. Do not overwrite existing metadata
+  // with a client payload; the canonical provider supplies new metadata.
+  const track = await getDeezerTrack(entity.provider_id, { throwOnError: true });
+  if (!track) throw new Error("Track temporarily unavailable.");
+  const inserted = await supabase.from("entities").upsert({
+    provider: track.provider, provider_id: track.provider_id, type: track.type,
+    title: track.title, artist_name: track.artist_name, cover_url: track.cover_url,
+    deezer_url: track.deezer_url,
+  }, { onConflict: "provider,type,provider_id", ignoreDuplicates: true }).select("id").maybeSingle();
+  if (inserted.error) throw new Error("We could not save this track right now.");
+  if (inserted.data) return inserted.data.id;
+  // A concurrent insert won the uniqueness race.
+  const winner = await lookup();
+  if (winner.error || !winner.data) throw new Error("We could not save this track right now.");
+  return winner.data.id;
 }
 
 export async function POST(req: Request) {

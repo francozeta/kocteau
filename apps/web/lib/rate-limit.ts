@@ -139,21 +139,19 @@ export async function checkRateLimit(
   } catch (error) {
     if (!unavailableRateLimitWarned) {
       unavailableRateLimitWarned = true;
-      console.error("[rate-limit] check failed; continuing without rate limit", {
+      console.error("[rate-limit] check failed; write temporarily unavailable", {
         name: config.name,
         message: error instanceof Error ? error.message : String(error),
       });
     }
 
-    // Fail open if the migration is not applied yet. Route handlers still
-    // authenticate and validate authorization before mutations run.
     return {
-      ok: true,
+      ok: false,
       enabled: false,
       limit: config.limit,
-      remaining: config.limit,
-      resetMs: config.windowMs,
-      retryAfterSeconds: 0,
+      remaining: 0,
+      resetMs: 5_000,
+      retryAfterSeconds: 5,
     };
   }
 }
@@ -183,5 +181,11 @@ export async function enforceRateLimit(
 ) {
   const result = await checkRateLimit(config, identifier);
 
+  if (!result.enabled) {
+    return NextResponse.json(
+      { error: "This action is temporarily unavailable. Please try again.", code: "RATE_LIMIT_UNAVAILABLE" },
+      { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } },
+    );
+  }
   return result.ok ? null : rateLimitResponse(result);
 }

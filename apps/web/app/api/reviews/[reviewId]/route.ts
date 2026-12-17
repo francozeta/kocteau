@@ -290,54 +290,15 @@ export async function DELETE(
 
   const review = reviewLookup.review as ReviewDeleteRecord;
 
-  const { error: notificationsError } = await supabase
-    .from("notifications")
-    .delete()
-    .eq("review_id", reviewId);
-
-  if (notificationsError) {
-    return errorResponse(
-      notificationsError.message,
-      notificationsError.code ?? "DELETE_NOTIFICATIONS_FAILED",
-      500,
-    );
-  }
-
-  const [commentsResult, likesResult, bookmarksResult] = await Promise.all([
-    supabase.from("review_comments").delete().eq("review_id", reviewId),
-    supabase.from("review_likes").delete().eq("review_id", reviewId),
-    supabase.from("review_bookmarks").delete().eq("review_id", reviewId),
-  ]);
-
-  if (commentsResult.error) {
-    return errorResponse(
-      commentsResult.error.message,
-      commentsResult.error.code ?? "DELETE_COMMENTS_FAILED",
-      500,
-    );
-  }
-
-  if (likesResult.error) {
-    return errorResponse(
-      likesResult.error.message,
-      likesResult.error.code ?? "DELETE_LIKES_FAILED",
-      500,
-    );
-  }
-
-  if (bookmarksResult.error) {
-    return errorResponse(
-      bookmarksResult.error.message,
-      bookmarksResult.error.code ?? "DELETE_BOOKMARKS_FAILED",
-      500,
-    );
-  }
-
-  const { error: deleteReviewError } = await supabase
+  // The database owns referential cleanup (ON DELETE CASCADE). One
+  // statement is atomic even if a dependent deletion or trigger fails.
+  const { data: deleted, error: deleteReviewError } = await supabase
     .from("reviews")
     .delete()
     .eq("id", reviewId)
-    .eq("author_id", auth.user.id);
+    .eq("author_id", auth.user.id)
+    .select("id")
+    .maybeSingle();
 
   if (deleteReviewError) {
     logReviewMutationError("delete", deleteReviewError, {
@@ -350,6 +311,10 @@ export async function DELETE(
       "DELETE_REVIEW_FAILED",
       500,
     );
+  }
+
+  if (!deleted) {
+    return errorResponse("Review not found.", "NOT_FOUND", 404);
   }
 
   const authorUsername = revalidateReviewSurfaces(review, reviewId);
