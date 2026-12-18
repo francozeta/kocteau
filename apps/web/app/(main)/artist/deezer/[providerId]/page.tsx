@@ -37,6 +37,8 @@ export default async function DeezerArtistPage({
   params: Promise<ProviderArtistParams>;
 }) {
   const { providerId } = await params;
+  if (!isDeezerProviderId(providerId)) notFound();
+
   const localArtist = await getArtistPageByProvider("deezer", providerId);
 
   if (localArtist) {

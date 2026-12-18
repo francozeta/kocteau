@@ -27,3 +27,14 @@ export function createRuntimeResource<T>(create: () => T): () => T {
     return nodeResource ??= create();
   };
 }
+
+/** Resource scoped strictly to one Worker invocation; no process-wide fallback. */
+export function createRequestResource<T>(create: () => T): () => T | undefined {
+  const key = Symbol("request-resource");
+  return () => {
+    const scope = storage.getStore();
+    if (!scope) return undefined;
+    if (!scope.has(key)) scope.set(key, create());
+    return scope.get(key) as T;
+  };
+}

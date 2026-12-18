@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DeezerRequestError, fetchDeezerJson } from "./request.ts";
+import { runWithWorkerRequest } from "../runtime/request-scope.ts";
 
 const options = { errorMessage: "Provider unavailable", revalidate: 60 };
 
@@ -101,5 +102,73 @@ describe("Deezer request lifecycle", () => {
     t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true }));
     await fetchDeezerJson("https://api.deezer.com/search", { ...options, signal: controller.signal });
     assert.equal(remove.mock.callCount(), 1);
+  });
+});
+
+describe("Worker-local Deezer read reuse", () => {
+  const url = "https://api.deezer.com/album/123";
+
+  it("reuses concurrent and sequential identical metadata reads in one invocation", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 123 }));
+    await runWithWorkerRequest(async () => {
+      const [left, right] = await Promise.all([
+        fetchDeezerJson(url, options), fetchDeezerJson(url, options),
+      ]);
+      assert.deepEqual(left, { id: 123 });
+      assert.deepEqual(right, left);
+      assert.deepEqual(await fetchDeezerJson(url, options), left);
+      assert.equal(fetch.mock.callCount(), 1);
+    });
+  });
+
+  it("does not share results or pending operations across invocations or outside a scope", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 123 }));
+    await Promise.all([
+      runWithWorkerRequest(() => fetchDeezerJson(url, options)),
+      runWithWorkerRequest(() => fetchDeezerJson(url, options)),
+    ]);
+    await fetchDeezerJson(url, options);
+    await fetchDeezerJson(url, options);
+    assert.equal(fetch.mock.callCount(), 4);
+  });
+
+  it("does not retain HTTP failures or application error payloads", async (t) => {
+    let attempts = 0;
+    const fetch = t.mock.method(globalThis, "fetch", async () => {
+      attempts++;
+      if (attempts === 1) return new Response(null, { status: 503 });
+      if (attempts === 2) return Response.json({ error: { code: 4 } });
+      return Response.json({ id: 123 });
+    });
+    await runWithWorkerRequest(async () => {
+      await assert.rejects(fetchDeezerJson(url, options));
+      assert.deepEqual(await fetchDeezerJson(url, options), { error: { code: 4 } });
+      assert.deepEqual(await fetchDeezerJson(url, options), { id: 123 });
+      assert.deepEqual(await fetchDeezerJson(url, options), { id: 123 });
+      assert.equal(fetch.mock.callCount(), 3);
+    });
+  });
+
+  it("keeps independent cancellation and different request policies separate", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 123 }));
+    await runWithWorkerRequest(async () => {
+      await Promise.all([
+        fetchDeezerJson(url, options),
+        fetchDeezerJson(url, { ...options, revalidate: 300 }),
+        fetchDeezerJson(url, { ...options, signal: new AbortController().signal }),
+        fetchDeezerJson(url, { ...options, signal: new AbortController().signal }),
+      ]);
+      assert.equal(fetch.mock.callCount(), 4);
+    });
+  });
+
+  it("bounds the number of retained keys per invocation", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 123 }));
+    await runWithWorkerRequest(async () => {
+      for (let id = 1; id <= 33; id++) await fetchDeezerJson(url + "/" + id, options);
+      await fetchDeezerJson(url + "/1", options);
+      await fetchDeezerJson(url + "/33", options);
+      assert.equal(fetch.mock.callCount(), 34);
+    });
   });
 });
