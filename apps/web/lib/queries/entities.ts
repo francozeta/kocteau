@@ -14,6 +14,7 @@ import {
 } from "@/lib/reviews/entity-pagination";
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getViewerReviewCollectionState } from "@/lib/queries/viewer";
+import { countCatalogRead } from "@/lib/runtime/catalog-measurement";
 import { measureServerTask } from "@/lib/perf";
 import { isFullUuid } from "@/lib/seo-routes";
 import type {
@@ -68,7 +69,6 @@ export type EntityReview = {
 
 export type TrackPagePublicBundle = {
   entity: EntityPage;
-  tags: EntityTasteTag[];
   reviews: EntityReview[];
   reviewSummary: EntityReviewSummary;
   nextReviewCursor: string | null;
@@ -252,6 +252,7 @@ export async function findEntityByProvider(
 }
 
 export async function getEntityReviewsPage(entityId: string, after: string | null = null) {
+  countCatalogRead("trackDataCacheRead");
   const cursor = decodeEntityReviewCursor(after);
   if (after && !cursor) throw new Error("Invalid review cursor");
 
@@ -262,6 +263,7 @@ export async function getEntityReviewsPage(entityId: string, after: string | nul
       unstable_cache(
         async () => {
           const supabase = supabasePublic();
+          countCatalogRead("trackDataCacheFill");
           let query = supabase
             .from("reviews")
             .select(buildReviewHydrationSelect("all", { includeAuthor: true, includePinned: true }))
@@ -293,11 +295,13 @@ export async function getEntityReviewsPage(entityId: string, after: string | nul
 }
 
 export const getEntityReviewSummary = cache(async function getEntityReviewSummary(entityId: string): Promise<EntityReviewSummary> {
+  countCatalogRead("trackDataCacheRead");
   return getOrCreateLoader(
     entityReviewSummaryLoaders,
     ["entity-review-summary", entityId],
     () => unstable_cache(
       async () => {
+        countCatalogRead("trackDataCacheFill");
         const { data, error } = await supabasePublic().rpc("get_entity_review_summary", {
           p_entity_id: entityId,
         }).single();
@@ -313,7 +317,28 @@ export const getEntityReviewSummary = cache(async function getEntityReviewSummar
   )();
 });
 
+export const getTrackDiscussion = cache(async function getTrackDiscussion(entityId: string, after: string | null) {
+  const pagePromise = getEntityReviewsPage(entityId, after);
+  if (after) {
+    const [page, reviewSummary] = await Promise.all([pagePromise, getEntityReviewSummary(entityId)]);
+    return { ...page, reviewSummary };
+  }
+
+  const page = await pagePromise;
+  if (page.nextCursor) return { ...page, reviewSummary: await getEntityReviewSummary(entityId) };
+
+  const ratings = page.reviews.flatMap(({ rating }) => rating == null ? [] : [rating]);
+  return {
+    ...page,
+    reviewSummary: {
+      reviewCount: page.reviews.length,
+      averageRating: ratings.length ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length : null,
+    },
+  };
+});
+
 export async function getEntityTasteTags(entityId: string) {
+  countCatalogRead("trackDataCacheRead");
   const loader = getOrCreateLoader(
     entityTasteTagLoaders,
     ["entity-taste-tags", entityId],
@@ -323,6 +348,7 @@ export async function getEntityTasteTags(entityId: string) {
           measureServerTask(
             "getEntityTasteTags",
             async () => {
+              countCatalogRead("trackDataCacheFill");
               const supabase = supabasePublic();
 
               type EntityPreferenceTagRow = {
@@ -398,14 +424,12 @@ export const getTrackPublicBundle = cache(async function getTrackPublicBundle(
   reviewsAfter: string | null = null,
 ) {
   const entityId = typeof entityOrId === "string" ? entityOrId : entityOrId.id;
-  const [entity, page, tags, reviewSummary] = await measureServerTask(
+  const [entity, discussion] = await measureServerTask(
     "getTrackPublicBundle",
     async () =>
       Promise.all([
         typeof entityOrId === "string" ? getEntityPageById(entityId) : entityOrId,
-        getEntityReviewsPage(entityId, reviewsAfter),
-        getEntityTasteTags(entityId),
-        getEntityReviewSummary(entityId),
+        getTrackDiscussion(entityId, reviewsAfter),
       ]),
     { entityId },
   );
@@ -416,10 +440,9 @@ export const getTrackPublicBundle = cache(async function getTrackPublicBundle(
 
   return {
     entity,
-    tags,
-    reviews: page.reviews,
-    nextReviewCursor: page.nextCursor,
-    reviewSummary,
+    reviews: discussion.reviews,
+    nextReviewCursor: discussion.nextCursor,
+    reviewSummary: discussion.reviewSummary,
   } satisfies TrackPagePublicBundle;
 });
 

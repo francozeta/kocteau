@@ -6,6 +6,7 @@ import { runWithWorkerRequest } from "../runtime/request-scope.ts";
 
 test("cold and repeated recommendation lanes count actual mocked transport calls", async (t) => {
   const counts: string[] = [];
+  let partial = false;
   const track = (id: number, artist = 10) => ({
     id, title: `Track ${id}`, artist: { id: artist, name: "Artist", nb_fan: 1000 },
   });
@@ -13,6 +14,7 @@ test("cold and repeated recommendation lanes count actual mocked transport calls
     const url = new URL(String(input));
     counts.push(url.pathname);
     const path = url.pathname;
+    if (partial && ["/artist/20/top", "/album/100/tracks"].includes(path)) return new Response(null, { status: 403 });
     const body = path === "/track/1" ? track(1)
       : path.endsWith("/related") ? { data: Array.from({ length: 8 }, (_, i) => ({ id: 20 + i, name: "Neighbor", nb_fan: 1000 })) }
       : path.endsWith("/albums") ? { data: Array.from({ length: 5 }, (_, i) => ({ id: 100 + i, title: "Album", record_type: "album" })) }
@@ -32,15 +34,23 @@ test("cold and repeated recommendation lanes count actual mocked transport calls
     assert.equal(counts.length, 17, "request-local reuse, not a CDN hit");
   });
   counts.length = 0;
-  // Candidate: SSR has no remote lane (covered by music-io.test.ts).
+  // The explicit expansion runs one joint batch with the known artist.
   await runWithWorkerRequest(async () => {
-    await lane("related");
-    assert.equal(counts.length, 9);
-    assert.ok(!counts.some((path) => path.endsWith("/albums") || path.endsWith("/tracks")));
+    await Promise.all([lane("related"), lane("deep-cut")]);
+    assert.equal(counts.length, 16);
   });
+
   counts.length = 0;
-  await runWithWorkerRequest(async () => {
-    await lane("deep-cut");
-    assert.equal(counts.length, 7);
-  });
+  partial = true;
+  let failures = 0;
+  const [related, deep] = await Promise.all((["related", "deep-cut"] as const).map(mode =>
+    getCandidateSourceTracks({
+      mode, query: "Artist", limit: 54, contextArtist: known,
+      options: { signal: AbortSignal.timeout(1_000), onError: () => failures++ },
+    }),
+  ));
+  assert.equal(failures, 2);
+  assert.ok(related.tracks.length > 0 && deep.tracks.length > 0);
+  assert.ok(!related.tracks.some(candidate => candidate.provider_id === "220"));
+  assert.ok(!deep.tracks.some(candidate => candidate.provider_id === "300"));
 });

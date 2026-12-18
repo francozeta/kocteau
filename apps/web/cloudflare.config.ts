@@ -21,6 +21,7 @@ export default defineConfig(({ isPreview }) => ({
     name: "kocteau",
     workersDev: false,
     previewUrls: true,
+    ...(isPreview ? { observability: { enabled: true, headSamplingRate: 1 } } : {}),
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-16",
     compatibilityFlags: ["nodejs_compat"],

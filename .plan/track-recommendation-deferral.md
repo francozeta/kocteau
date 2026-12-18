@@ -1,82 +1,60 @@
 # Track recommendation deferral — stages 0–1
 
-Source: [RESEARCH.md](./RESEARCH.md), baseline production `ba90846`, research
-branch `ea349fa`. Coordinated with [#261](https://github.com/francozeta/kocteau/issues/261).
-Does not overlap #228 invalidation, #326 Search retry, #324 mobile navigation,
-or alter schema, authentication, review metadata, sitemap, WAF, or DNS.
+[Research and production observations](./RESEARCH.md). Baseline `ba90846`,
+split-lane candidate `2f5d378`. Scope is the canonical track page in draft
+[#327](https://github.com/francozeta/kocteau/pull/327), under
+[#261](https://github.com/francozeta/kocteau/issues/261).
 
-## Stage 0 — baseline and instrumentation
+## Request behavior
 
-Reuse the production windows in RESEARCH.md (182 provider requests / 225 Worker
-invocations, CPU p95 330 ms and wall p95 3.55 s in the later window). Those
-are aggregate observations, **not** per-track attribution. The protected preview
-only enables `catalog_preview` structured counters: route template, verified
-session presence for track primary data (unknown otherwise), public PostgREST
-fetch attempts and elapsed sum, provider logical reads, invocation-local reuse,
-fetch attempts and elapsed sum, status, headers-ready and primary-ready elapsed.
-Cloudflare attaches Worker version to its log/analytics records. No raw URL,
-provider/entity ID, user ID, IP or search term is logged by this instrumentation.
-Cache hits inside Next/CDN are not distinguishable from these fetch attempts;
-use fixture origin counts and Cloudflare edge subrequests for actual misses.
-Sums of concurrent durations are not wall or CPU time. Streaming work after
-headers and private PostgREST/auth calls are outside this snapshot.
+The canonical page streams local suggestions. “Explore more tracks” opens the
+full Music map on the same track via a non-prefetched link. The expanded page
+uses the canonical URL for metadata and is noindex. The edge applies the
+existing expensive-read limit and rejects speculative requests and recognized
+crawlers before expansion. The standard track page remains accessible.
 
-## Stage 1 — candidate
+Expansion uses the same joint ranking, weights, group order and artist
+diversity as the baseline. It shares the artist rendered by the page when
+confirmed and otherwise reads the provider track once. Top tracks and albums
+that finish within the deadline still participate when a sibling fails. An
+explicit retry keeps the review and Music map context. Only visible remote
+winners need a batch canonical-link lookup. Local winners already have URLs.
 
-The canonical page retains local signals and canonical links; it does not
-start provider recommendation reads. The existing Music map presentation renders
-local results immediately; the observer activates related reads within 160px,
-and the existing ghost control style exposes deep cuts on interaction. Public
-responses use an anonymous server-resolved entity, validated lane and UUID,
-known artist when available, one 4.5-second provider deadline, existing
-bounded transport and rate-limit classification. No new services or ranking
-weights; separated lanes may change group membership/order relative to a
-single joint ranking and require musical coverage review before release.
-Successful lanes are eligible for five-minute shared HTTP caching; actual
-CDN hit rates are not asserted. The account-scoped browser cache uses a
-versioned key and five-minute freshness; no automatic retries on error.
-Cookie/authorization-bearing responses and errors are no-store. Existing
-canonical review and metadata reads and viewer state remain unchanged.
+Metadata and the track share the first public discussion page. Its count and
+non-null average suffice when there is no lookahead row. Later pages and
+larger discussions retain the full summary RPC. Taste tags run in the optional
+recommendation boundary. Account state continues to use private queries.
 
-## Controlled counts (not production savings)
+## Measurement
 
-`lib/deezer/track-deferral.test.ts` exercises the real provider adapter and
-candidate source with deterministic mocked fetch (one known artist, eight
-related artists, five albums; no failure/retry). The baseline runs the
-original context and both lanes; local-only stage is covered by
-`lib/queries/music-io.test.ts`. Counts exclude unrelated page reads.
+The production figures in RESEARCH are zone aggregates. Compare exact revisions
+with `apps/web/tests/load/verify-track-recommendations.mjs` and its local
+PostgREST/Auth/Deezer fixture. The fixture counts actual upstream attempts and
+reports visible heading and music-map latency, compressed JavaScript bytes and
+Linux process CPU ticks. Cold starts use a fresh build data cache. Warm runs
+reuse public data across fresh browser contexts. The provider fixture has eight
+related artists and five albums.
 
-| Cohort | Before | Candidate | Difference |
+| Cold provider requests | Original | Split lanes | Revised |
 |---|---:|---:|---:|
-| Initial recommendation reads, before threshold | 17 | 0 | -100% |
-| Cumulative on reaching related section | 17 | 9 | -47.1% |
-| Cumulative after explicit deeper request | 17 | 16 | -5.9% |
-| Album-track requests before explicit deep lane | 5 | 0 | -100% |
+| Leave without opening the map or reaching the observer | 17 | 0 | 0 |
+| Reach the section without activating expansion | 17 | 10 | 0 |
+| Open everything, confirmed artist | 17 | 16 | 16 |
+| Open everything, no confirmed artist | 17 | 18 | 17 |
 
-Per 100 identical fixture visits: 1,700 → 0 before threshold; 1,700 → 900
-if every visit reaches related suggestions; 1,700 → 1,600 if every visit also
-expands deep. A repeated call within one baseline invocation adds zero fetches
-because #325 already coalesces successful reads. This is not a cross-request
-warm-cache result. Source failure returns retryable 503, retains local content
-and permits explicit retry; authenticated cookies cannot make API responses public.
+The first two original counts are server-side even when the browser never
+scrolls. The split version resolves the same provider track twice when the
+artist is missing. A warm repeat must be measured at the actual upstream.
 
-Checks: frozen install; docs check (34 pages, 192 links before documentation
-update); TypeScript and targeted ESLint; 375 unit tests passed (including
-measurement and transport tests), plus isolated API test passed. Browser attempt
-did not reach the local app because the dev server could not be shared across
-execution sessions. Production-mode vinext compilation started but full result
-was not verified; the environment blocked possible external telemetry. No
-deployed preview, no production traffic exercise, no real CPU or visible-content
-p95, no authenticated browser, desktop/mobile or SEO parity claim. Do not
-treat fixture counts as proof of faster navigation.
+Worker preview logs capture counts at body completion, including streaming.
+They include public and private PostgREST, Auth, selected data-cache accesses
+and fills, Deezer calls and invocation reuse, partial results, and elapsed
+times for headers, primary content and recommendations. Deezer transport
+attempts can hit the framework fetch cache. Use the upstream fixture for
+verified origin counts, and Workers Observability for invocation CPU and wall
+time. The browser verifier measures visibility independently of server-ready
+markers. Preview log payloads omit identifiers and credentials.
 
-## Release gate
-
-Hold this candidate in review. On one protected preview compare baseline and
-candidate canonical track with guest/account test sessions, cold and warm
-data, direct and Link navigation, no-scroll below threshold, intersection,
-deep trigger, provider unavailable and recovery; record actual origin counts,
-CPU/wall and time to visible content / suggestions, group coverage, canonical,
-noindex/JSON-LD and private action state. Verify layout stability and keyboard
-navigation on desktop and mobile. Revert if privacy, SEO, coverage or perceived
-latency regresses; do not advance stage 2 until this gate passes.
+Integration and stage 2 remain pending independent approval. Use the protected
+preview to verify the real provider, guest and approved account, and compare
+edge CPU/caching separately from the fixture.

@@ -94,6 +94,7 @@ export function preserveCanonicalQuery(
     const value = query[key];
     if (typeof value === "string") params.set(key, value);
   }
+  if (path.startsWith("/tracks/") && query.musicMap === "full") params.set("musicMap", "full");
   return params.size ? `${path}?${params}` : path;
 }
 

@@ -216,7 +216,7 @@ const entity: EntityPage = {
 test("a resolved public entity avoids another entity query", async () => {
   const bundle = await entities.getTrackPublicBundle(entity);
   assert.equal(bundle?.entity, entity);
-  assert.deepEqual(calls.sort(), ["entity_preference_tags", "get_entity_review_summary", "reviews"]);
+  assert.deepEqual(calls.sort(), ["reviews"]);
 });
 
 test("id-only callers still load the public entity and preserve missing results", async () => {
@@ -227,7 +227,7 @@ test("id-only callers still load the public entity and preserve missing results"
   };
   const bundle = await entities.getTrackPublicBundle(entity.id);
   assert.deepEqual(bundle?.entity, entity);
-  assert.deepEqual(calls.sort(), ["entities", "entity_preference_tags", "get_entity_review_summary", "reviews"]);
+  assert.deepEqual(calls.sort(), ["entities", "reviews"]);
   queryRows = (table) => table === "entities" ? [entity] : [];
   assert.equal(await entities.getTrackPublicBundle("00000000-0000-4000-8000-000000000002"), null);
 });
@@ -409,20 +409,26 @@ test("canonical track local recommendations do not touch the provider", async ()
   assert.deepEqual(calls, []);
 });
 
-test("deferred lanes reuse the confirmed artist and only execute their own source", async () => {
-  const input = { ...options, includeLocalSignals: false,
-    contextArtist: { id: "10", name: "Artist", fan_count: null }, strictProvider: true };
-  await recommendations.getTrackRecommendations({ ...input, includeDeepCuts: false });
-  assert.deepEqual(calls, ["related"]);
+test("a single joint selection reuses the confirmed artist or looks up the track once", async () => {
+  const input = { ...options, tags: [], contextArtist: { id: "10", name: "Artist", fan_count: null } };
+  await recommendations.getTrackRecommendations(input);
+  assert.deepEqual(calls, ["related", "deep-cut"]);
   calls.length = 0;
-  await recommendations.getTrackRecommendations({ ...input, includeRelatedCandidates: false });
-  assert.deepEqual(calls, ["deep-cut"]);
+  await recommendations.getTrackRecommendations({ ...input, contextArtist: null });
+  assert.deepEqual(calls, ["catalog", "related", "deep-cut"]);
 });
 
-test("a strict deferred lane exposes failure for an explicit retry", async () => {
-  loadSource = async () => { throw new Error("provider unavailable"); };
-  await assert.rejects(recommendations.getTrackRecommendations({
-    ...options, tags: [], includeLocalSignals: false, includeDeepCuts: false,
-    strictProvider: true,
-  }), /provider unavailable/);
+test("complete first-page summaries count reviews without counting null ratings in the average", async () => {
+  queryRows = () => [{ rating: 2.5 }, { rating: 4 }, { rating: null }];
+  const summary = (await entities.getTrackDiscussion(entity.id, null)).reviewSummary;
+  assert.deepEqual(summary, { reviewCount: 3, averageRating: 3.25 });
+  assert.deepEqual(calls, ["reviews"]);
+});
+
+test("a lookahead row retains the full-discussion summary RPC", async () => {
+  queryRows = () => Array.from({ length: 13 }, () => ({ rating: 4 }));
+  summaryResult = { review_count: 17, average_rating: 4.25 };
+  assert.deepEqual((await entities.getTrackDiscussion(entity.id, null)).reviewSummary,
+    { reviewCount: 17, averageRating: 4.25 });
+  assert.deepEqual(calls, ["reviews", "get_entity_review_summary"]);
 });

@@ -68,7 +68,8 @@ type TrackRecommendationOptions = {
   resolveCatalogContext?: boolean;
   contextArtist?: DeezerCandidateContextArtist | null;
   signal?: AbortSignal;
-  strictProvider?: boolean;
+  onProviderError?: () => void;
+  visiblePerGroup?: number;
 };
 
 const defaultRecommendationLimit = 18;
@@ -358,21 +359,21 @@ async function getDeezerCandidateRecommendations({
   limit,
   contextArtist,
   signal,
-  strictProvider,
+  onProviderError,
 }: {
   currentProviderId: string;
   query: string;
   limit: number;
   contextArtist: DeezerCandidateContextArtist | null;
   signal?: AbortSignal;
-  strictProvider?: boolean;
+  onProviderError?: () => void;
 }) {
   const sourceTracks = await getCandidateSourceTracks({
     mode: "related",
     query,
     limit: Math.max(limit * 3, 12),
     contextArtist,
-    options: { signal, throwOnError: strictProvider },
+    options: { signal, onError: onProviderError },
   });
   const seenProviderIds = new Set([currentProviderId]);
 
@@ -396,21 +397,21 @@ async function getDeezerDeepCutRecommendations({
   limit,
   contextArtist,
   signal,
-  strictProvider,
+  onProviderError,
 }: {
   currentProviderId: string;
   query: string;
   limit: number;
   contextArtist: DeezerCandidateContextArtist | null;
   signal?: AbortSignal;
-  strictProvider?: boolean;
+  onProviderError?: () => void;
 }) {
   const sourceTracks = await getCandidateSourceTracks({
     mode: "deep-cut",
     query,
     limit: Math.max(limit * 3, 18),
     contextArtist,
-    options: { signal, throwOnError: strictProvider },
+    options: { signal, onError: onProviderError },
   });
   const seenProviderIds = new Set([currentProviderId]);
 
@@ -429,11 +430,11 @@ async function getDeezerDeepCutRecommendations({
     .slice(0, Math.max(limit * 2, 12));
 }
 
-async function resolveRecommendationLinks(groups: TrackRecommendationGroup[], strict = false) {
+async function resolveRecommendationLinks(groups: TrackRecommendationGroup[]) {
   const providerIds = Array.from(
     new Set(
       groups.flatMap((group) =>
-        group.recommendations.map((track) => track.provider_id).filter(Boolean),
+        group.recommendations.filter((track) => track.source !== "local-signal").map((track) => track.provider_id),
       ),
     ),
   );
@@ -452,7 +453,6 @@ async function resolveRecommendationLinks(groups: TrackRecommendationGroup[], st
     .returns<EntityLinkRow[]>();
 
   if (error) {
-    if (strict) throw error;
     console.error("[track-recommendations.resolveRecommendationLinks] failed", {
       code: error.code ?? null,
       message: error.message ?? null,
@@ -467,6 +467,7 @@ async function resolveRecommendationLinks(groups: TrackRecommendationGroup[], st
   return groups.map((group) => ({
     ...group,
     recommendations: group.recommendations.map((track) => {
+      if (track.source === "local-signal") return track;
       const entity = localEntityByProviderId.get(track.provider_id);
 
       if (!entity) {
@@ -495,7 +496,8 @@ export async function getTrackRecommendations({
   resolveCatalogContext = true,
   contextArtist: knownArtist,
   signal,
-  strictProvider = false,
+  onProviderError,
+  visiblePerGroup,
 }: TrackRecommendationOptions) {
   return measureServerTask(
     "getTrackRecommendations",
@@ -518,8 +520,8 @@ export async function getTrackRecommendations({
       const catalogCandidatesPromise = (async (): Promise<readonly [TrackRecommendationCandidate[], TrackRecommendationCandidate[]]> => {
         if (!includeRelatedCandidates && !includeDeepCuts) return [[], []] as const;
         const catalogTrack = !knownArtist && resolveCatalogContext
-          ? await getDeezerTrack(currentProviderId, { signal, throwOnError: strictProvider }).catch((error) => {
-              if (strictProvider) throw error;
+          ? await getDeezerTrack(currentProviderId, { signal, throwOnError: Boolean(onProviderError) }).catch(() => {
+              onProviderError?.();
               return null;
             })
           : null;
@@ -536,9 +538,9 @@ export async function getTrackRecommendations({
                 limit: requestedLimit,
                 contextArtist,
                 signal,
-                strictProvider,
+                onProviderError,
               }).catch((error) => {
-                if (strictProvider) throw error;
+                onProviderError?.();
                 console.warn(
                   "[track-recommendations.deezer] skipped related candidates",
                   {
@@ -557,9 +559,9 @@ export async function getTrackRecommendations({
                 limit: requestedLimit,
                 contextArtist,
                 signal,
-                strictProvider,
+                onProviderError,
               }).catch((error) => {
-                if (strictProvider) throw error;
+                onProviderError?.();
                 console.warn("[track-recommendations.deezer] skipped deep-cut candidates", {
                   currentProviderId,
                   ...getDeezerErrorDetails(error),
@@ -583,7 +585,11 @@ export async function getTrackRecommendations({
         perGroupLimit: Math.max(2, Math.min(4, Math.ceil(requestedLimit / 4))),
       });
 
-      return resolveLocalLinks ? resolveRecommendationLinks(groups, strictProvider) : groups;
+      // Keep the production selection order, including its cross-group diversity budget.
+      const visibleGroups = visiblePerGroup === undefined ? groups : groups.map((group) => ({
+        ...group, recommendations: group.recommendations.slice(0, visiblePerGroup),
+      }));
+      return resolveLocalLinks ? resolveRecommendationLinks(visibleGroups) : visibleGroups;
     },
     {
       currentEntityId,

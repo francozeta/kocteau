@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { measureSessionFetch } from "@/lib/runtime/catalog-measurement";
 import type { Database } from "./database.types";
 import { getSupabasePublishableKey, getSupabaseUrl } from "./env";
 
@@ -11,6 +12,7 @@ export const supabaseServer = cache(async function supabaseServer() {
     getSupabaseUrl(),
     getSupabasePublishableKey(),
     {
+      global: { fetch: measureSessionFetch },
       cookies: {
         getAll() {
           return cookieStore.getAll();

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyPublicRead, malformedProviderPath, deniedPublicRead } from "./traffic-policy.ts";
+import { classifyPublicRead, malformedProviderPath, deniedPublicRead, isExpandedTrack } from "./traffic-policy.ts";
 
 test("limits costly public reads, not auth callbacks, writes or static assets", () => {
-  for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/api/discovery/map/track-recommendations", "/search/track/music/123", "/album/deezer/12", "/artist/deezer/12", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
+  for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/search/track/music/123", "/album/deezer/12", "/artist/deezer/12", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
     assert.equal(classifyPublicRead("GET", path), "expensive", path);
   }
   for (const path of ["/", "/home", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/u/franco", "/sitemap.xml", "/search", "/docs/architecture", "/api/feed", "/api/starter/rail", "/api/profiles/active", "/api/tracks/recent", "/api/reviews/abc/bundle", "/api/reviews/abc/comments"]) {
@@ -27,7 +27,7 @@ test("rejects malformed external IDs without changing valid canonical or provide
 test("crawlers cannot trigger interactive provider work, but canonical content stays reachable", () => {
   for (const userAgent of ["Googlebot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "GPTBot"]) {
     const headers = { "user-agent": userAgent };
-    for (const path of ["/search", "/search/track/x/12", "/track/deezer/12", "/album/deezer/12", "/artist/deezer/12", "/api/search", "/api/deezer/search", "/api/discovery/map", "/api/discovery/map/track-recommendations"]) {
+    for (const path of ["/search", "/search/track/x/12", "/track/deezer/12", "/album/deezer/12", "/artist/deezer/12", "/api/search", "/api/deezer/search", "/api/discovery/map"]) {
       for (const method of ["GET", "HEAD"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers, method})), 404, path);
     }
     for (const path of ["/", "/reviews", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/albums/music-abcdef123456", "/artists/music-abcdef123456", "/u/franco", "/robots.txt", "/sitemap.xml", "/llms.txt", "/docs", "/tracks/music-abcdef123456/opengraph-image"]) {
@@ -52,4 +52,21 @@ test("image transforms and legacy identities are bounded before expensive render
   assert.equal(classifyPublicRead("GET", "/_next/static/chunks/a.js"),null);
   for (const path of ["/review/bad","/track/bad","/tracks/old/bad/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),404);
   for (const path of ["/review/abcdef12","/track/abcdef123456","/tracks/old/abcdef123456/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),null);
+});
+
+
+test("track expansion shares the expensive limiter and rejects speculative work", () => {
+  const url = new URL("https://kocteau.com/tracks/music-abcdef123456?musicMap=full");
+  assert.equal(classifyPublicRead("GET", url.pathname, isExpandedTrack(url)), "expensive");
+  assert.equal(deniedPublicRead(new Request(url)), null);
+  assert.equal(deniedPublicRead(new Request(url, { method: "HEAD" })), 404);
+  for (const headers of [
+    { "user-agent": "Googlebot" },
+    { "next-router-prefetch": "1" },
+    { "sec-purpose": "prefetch;prerender" },
+  ] as Record<string, string>[]) {
+    assert.equal(deniedPublicRead(new Request(url, { headers })), 404);
+  }
+  url.searchParams.append("musicMap", "full");
+  assert.equal(isExpandedTrack(url), false);
 });

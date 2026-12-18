@@ -1,3 +1,5 @@
+import { isExpandedTrack } from "./traffic-policy";
+
 /** Defense in depth: do not cache sessions or index noncanonical Worker hosts. */
 export function applyEdgeResponsePolicy(request: Request, response: Response): Response {
   const url = new URL(request.url);
@@ -9,7 +11,7 @@ export function applyEdgeResponsePolicy(request: Request, response: Response): R
     request.headers.has("next-router-state-tree") ||
     /^\/(?:auth|login|signup|onboarding|settings|library|saved|notifications|activity|studio)(?:\/|$)/.test(url.pathname) ||
     /^\/api\/(?:viewer|notifications|profile|starter\/rail|profiles\/active|feed)(?:\/|$)/.test(url.pathname) ||
-    url.searchParams.has("code");
+    url.searchParams.has("code") || isExpandedTrack(url);
   const unsafeMethod = request.method !== "GET" && request.method !== "HEAD";
   if (!preview && !personalized && !unsafeMethod && response.status < 400) return response;
 

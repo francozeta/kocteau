@@ -16,7 +16,15 @@ export type DeezerCandidateContextArtist = Pick<
 export type DeezerCandidateSourceMode = "related" | "related-seed" | "deep-cut";
 
 type DeezerCandidateSeedArtist = DeezerCandidateContextArtist;
-type SourceOptions = { signal?: AbortSignal; throwOnError?: boolean };
+type SourceOptions = { signal?: AbortSignal; onError?: () => void };
+
+function keepSuccessfulRead<T>(read: Promise<T[]>, options?: SourceOptions) {
+  if (!options?.onError) return read;
+  return read.catch(() => {
+    options.onError?.();
+    return [];
+  });
+}
 
 function dedupeArtists(artists: DeezerArtistResult[]) {
   const seenArtistIds = new Set<string>();
@@ -84,14 +92,15 @@ export async function getRelatedSeedTracks({
 }) {
   const seedArtists = await getSeedArtists({ query, limit: 2, seedArtist, options });
   const seedArtistIds = new Set(seedArtists.map((artist) => artist.id));
+  const requestOptions = { signal: options?.signal, throwOnError: Boolean(options?.onError) };
   const relatedArtistGroups = await Promise.all(
-    seedArtists.map((artist) => getDeezerRelatedArtists(artist.id, 8, options)),
+    seedArtists.map((artist) => keepSuccessfulRead(getDeezerRelatedArtists(artist.id, 8, requestOptions), options)),
   );
   const relatedArtists = dedupeArtists(relatedArtistGroups.flat())
     .filter((artist) => !seedArtistIds.has(artist.id))
     .slice(0, Math.max(limit, 6));
   const trackGroups = await Promise.all(
-    relatedArtists.map((artist) => getDeezerArtistTopTracks(artist, 2, options)),
+    relatedArtists.map((artist) => keepSuccessfulRead(getDeezerArtistTopTracks(artist, 2, requestOptions), options)),
   );
 
   return {
@@ -120,16 +129,17 @@ export async function getDeepCutTracks({
     };
   }
 
+  const requestOptions = { signal: options?.signal, throwOnError: Boolean(options?.onError) };
   const [topTracks, albums] = await Promise.all([
-    getDeezerArtistTopTracks(resolvedSeedArtist, 12, options),
-    getDeezerArtistAlbums(resolvedSeedArtist.id, 10, options),
+    keepSuccessfulRead(getDeezerArtistTopTracks(resolvedSeedArtist, 12, requestOptions), options),
+    keepSuccessfulRead(getDeezerArtistAlbums(resolvedSeedArtist.id, 10, requestOptions), options),
   ]);
   const topHitIds = new Set(topTracks.slice(0, 5).map((track) => track.provider_id));
   const albumTracks = await Promise.all(
     albums
       .filter((album) => album.record_type === null || album.record_type === "album")
       .slice(0, 5)
-      .map((album) => getDeezerAlbumTracks(album, resolvedSeedArtist, 12, options)),
+      .map((album) => keepSuccessfulRead(getDeezerAlbumTracks(album, resolvedSeedArtist, 12, requestOptions), options)),
   );
 
   return {

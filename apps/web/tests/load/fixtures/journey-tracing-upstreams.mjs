@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture() {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -32,7 +32,7 @@ export async function startJourneyFixture() {
     display_name: "Fixture listener",
     avatar_url: null,
   };
-  const reviews = Array.from({ length: 14 }, (_, index) => {
+  const reviews = Array.from({ length: reviewCount }, (_, index) => {
     const prefix = (index + 1).toString(16).padStart(8, "0");
     return {
       id: prefix + "-1234-4000-8000-000000000001",
@@ -130,6 +130,7 @@ export async function startJourneyFixture() {
     bodyDelayMs: 0,
     reads: 0,
     readQueries: [],
+    providerRequests: [],
     starterTracks: [],
     viewerReads: 0,
     publicIdentityAuthViolations: 0,
@@ -140,7 +141,15 @@ export async function startJourneyFixture() {
     const url = new URL(req.url, "http://fixture.local");
     res.setHeader("Content-Type", "application/json");
     if (url.pathname.startsWith("/provider/")) {
-      res.end('{"data":[]}');
+      const path = url.pathname.slice("/provider".length);
+      state.providerRequests.push(path);
+      const response = providerResponse?.(path, url.searchParams);
+      if (response) {
+        if (response.delayMs) await delay(response.delayMs);
+        res.writeHead(response.status ?? 200).end(JSON.stringify(response.body));
+      } else {
+        res.end('{"data":[]}');
+      }
       return;
     }
     if (url.pathname === "/auth/v1/user") {

@@ -4,22 +4,41 @@ type Counts = {
   providerLogical: number;
   providerReuse: number;
   providerFetch: number;
+  providerFetchMs: number;
   publicPostgrestFetch: number;
   publicPostgrestMs: number;
-  providerFetchMs: number;
+  privatePostgrestFetch: number;
+  authFetch: number;
+  trackDataCacheRead: number;
+  trackDataCacheFill: number;
 };
 type Sample = Counts & {
-  route: "track" | "recommendations";
+  expanded: boolean;
+  navigation: "document" | "rsc";
   session: "guest" | "authenticated" | "unknown";
   started: number;
   primaryMs: number | null;
+  recommendationsMs: number | null;
+  visibleRecommendations: number;
+  partialProvider: boolean;
 };
-const samples = new AsyncLocalStorage<Sample>();
+const key = Symbol.for("kocteau.catalog-preview.v1");
+const globals = globalThis as typeof globalThis & { [key]?: AsyncLocalStorage<Sample> };
+const samples = globals[key] ??= new AsyncLocalStorage<Sample>();
 
 export function countCatalogRead(key: keyof Counts, amount = 1) {
   const sample = samples.getStore();
   if (sample) sample[key] += amount;
 }
+
+export const measureSessionFetch: typeof fetch = (input, init) => {
+  if (samples.getStore()) {
+    const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+    if (path.startsWith("/rest/v1/")) countCatalogRead("privatePostgrestFetch");
+    if (path.startsWith("/auth/v1/")) countCatalogRead("authFetch");
+  }
+  return fetch(input, init);
+};
 
 export function markTrackPrimary(authenticated: boolean) {
   const sample = samples.getStore();
@@ -29,28 +48,74 @@ export function markTrackPrimary(authenticated: boolean) {
   }
 }
 
-/** Only protected previews enable this. No URL, identifier, account or search term is logged. */
+export function markTrackRecommendations(count: number, partial: boolean) {
+  const sample = samples.getStore();
+  if (sample) {
+    sample.recommendationsMs = performance.now() - sample.started;
+    sample.visibleRecommendations = count;
+    sample.partialProvider = partial;
+  }
+}
+
+/** Preview-only. Worker observability supplies invocation CPU, independently of wall time. */
 export async function measureCatalogRequest(request: Request, run: () => Promise<Response>) {
-  const path = new URL(request.url).pathname;
-  const route = /^\/tracks\/[^/]+\/?$/.test(path) ? "track"
-    : path === "/api/discovery/map/track-recommendations" ? "recommendations" : null;
-  if (!route) return run();
+  const url = new URL(request.url);
+  if (!/^\/tracks\/[^/]+\/?$/.test(url.pathname)) return run();
   const sample: Sample = {
-    route, session: "unknown", started: performance.now(), primaryMs: null,
-    providerLogical: 0, providerReuse: 0, providerFetch: 0, publicPostgrestFetch: 0,
-    publicPostgrestMs: 0, providerFetchMs: 0,
+    expanded: url.searchParams.get("musicMap") === "full",
+    navigation: request.headers.has("rsc") ? "rsc" : "document",
+    session: "unknown", started: performance.now(), primaryMs: null,
+    recommendationsMs: null, visibleRecommendations: 0, partialProvider: false,
+    providerLogical: 0, providerReuse: 0, providerFetch: 0, providerFetchMs: 0,
+    publicPostgrestFetch: 0, publicPostgrestMs: 0, privatePostgrestFetch: 0, authFetch: 0,
+    trackDataCacheRead: 0, trackDataCacheFill: 0,
   };
+
   return samples.run(sample, async () => {
     let status = 500;
+    let headersMs: number | null = null;
+    let logged = false;
+    function log(outcome: "complete" | "failed" | "cancelled") {
+      if (logged) return;
+      logged = true;
+      const { started, ...counts } = sample;
+      console.info({ event: "catalog_preview", ...counts, outcome, status, headersMs,
+        durationMs: performance.now() - started });
+    }
+
     try {
       const response = await run();
       status = response.status;
-      return response;
-    } finally {
-      const { started, ...counts } = sample;
-      // Headers-ready snapshot; streaming work after this point is not included.
-      console.info({ event: "catalog_preview", ...counts, status,
-        headersMs: Math.round(performance.now() - started) });
+      headersMs = performance.now() - sample.started;
+      if (!response.body) {
+        log("complete");
+        return response;
+      }
+      const reader = response.body.getReader();
+      const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const chunk = await reader.read();
+            if (chunk.done) {
+              log("complete");
+              controller.close();
+            } else {
+              controller.enqueue(chunk.value);
+            }
+          } catch (error) {
+            log("failed");
+            controller.error(error);
+          }
+        },
+        cancel(reason) {
+          log("cancelled");
+          return reader.cancel(reason);
+        },
+      });
+      return new Response(body, response);
+    } catch (error) {
+      log("failed");
+      throw error;
     }
   });
 }

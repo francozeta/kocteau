@@ -37,16 +37,13 @@ existing ranking and canonical-link resolution. Passing `tags: []` means tags we
 already resolved; omit `tags` to request a lookup. Source failures keep the existing
 partial fallback behavior.
 
-Canonical track HTML renders only local recommendations. The existing
-recommendation rows and ranking functions are reused. A 160px viewport margin
-activates the related lane; deeper album reads require an explicit action.
-The public, anonymous `/api/discovery/map/track-recommendations` endpoint resolves
-a validated entity UUID, reuses its known provider artist, and permits only one
-lane per request. It shares existing discovery admission and transport deadlines.
-Failed lanes can be retried without discarding local rows; successful public
-responses use a five-minute shared cache directive and account-scoped client
-query reuse. Requests carrying cookies or authorization are never stored in a
-shared HTTP cache. No change to review, library or private viewer reads.
+Canonical track HTML streams local recommendations. The “Explore more tracks”
+link requests the full Music map through `?musicMap=full#music-map` without
+prefetching. The expanded request reuses the page’s resolved artist and ranks
+local, related and deep-cut candidates together on the server. Link lookup
+covers only visible remote winners. Provider failures preserve completed
+artists and albums and offer an explicit retry. The expanded URL is noindex
+and uses the existing expensive-read limit.
 
 See [the evaluation record](../../../../.plan/track-recommendation-deferral.md)
 for the fixture counts and outstanding preview acceptance gates.
@@ -66,7 +63,9 @@ cursors are rejected. Older/latest links keep the canonical track route and
 the caller's permissions and existing RLS. Public pages and summaries share the
 60-second review cache tags. Query failures propagate rather than being cached as empty pages.
 
-Metadata uses the summary. Sharing images read only the entity identity and cover;
+On the first track page, metadata and JSON-LD share the same public discussion
+reader. A complete page supplies the count and average. A lookahead row or a
+cursor retains the summary RPC. Sharing images read only the entity identity and cover;
 they do not request review bodies, summaries, or taste tags. JSON-LD keeps bounded review excerpts while
 its count and average describe the full discussion.
 
