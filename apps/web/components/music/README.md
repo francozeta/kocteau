@@ -37,6 +37,23 @@ existing ranking and canonical-link resolution. Passing `tags: []` means tags we
 already resolved; omit `tags` to request a lookup. Source failures keep the existing
 partial fallback behavior.
 
+Canonical track HTML streams local recommendations. The “Explore more tracks”
+button requests the public Music map from `/api/tracks/{slug}/music-map` with
+an explicit intent header. The endpoint uses the expensive-read limit and
+the same tagged public identity, artist and taste-tag entries as the page.
+It ranks local, related and deep-cut candidates together on the server.
+Link lookup covers only visible remote winners. The optional request reads
+no viewer state and leaves the track and reviews mounted.
+
+The browser records `?musicMap=full#music-map` in history after a response.
+Back hides the result and Forward restores it within the mounted page.
+Opening that URL directly serves the local map and a noindex document.
+Provider failures retain completed artists and albums. Explicit retry reuses
+upstream successes and leaves the current page in place.
+
+See [the evaluation record](../../../../.plan/track-recommendation-deferral.md)
+for the fixture counts and outstanding preview acceptance gates.
+
 Known cover dimensions keep layout stable. Catalog decisions
 live in [catalog research](../../../../docs/knowledge-layer.md).
 
@@ -52,7 +69,9 @@ cursors are rejected. Older/latest links keep the canonical track route and
 the caller's permissions and existing RLS. Public pages and summaries share the
 60-second review cache tags. Query failures propagate rather than being cached as empty pages.
 
-Metadata uses the summary. Sharing images read only the entity identity and cover;
+On the first track page, metadata and JSON-LD share the same public discussion
+reader. A complete page supplies the count and average. A lookahead row or a
+cursor retains the summary RPC. Sharing images read only the entity identity and cover;
 they do not request review bodies, summaries, or taste tags. JSON-LD keeps bounded review excerpts while
 its count and average describe the full discussion.
 

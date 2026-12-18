@@ -16,6 +16,15 @@ export type DeezerCandidateContextArtist = Pick<
 export type DeezerCandidateSourceMode = "related" | "related-seed" | "deep-cut";
 
 type DeezerCandidateSeedArtist = DeezerCandidateContextArtist;
+type SourceOptions = { signal?: AbortSignal; onError?: () => void };
+
+function keepSuccessfulRead<T>(read: Promise<T[]>, options?: SourceOptions) {
+  if (!options?.onError) return read;
+  return read.catch(() => {
+    options.onError?.();
+    return [];
+  });
+}
 
 function dedupeArtists(artists: DeezerArtistResult[]) {
   const seenArtistIds = new Set<string>();
@@ -47,10 +56,12 @@ async function getSeedArtists({
   query,
   limit,
   seedArtist,
+  options,
 }: {
   query: string;
   limit: number;
   seedArtist?: DeezerCandidateSeedArtist | null;
+  options?: SourceOptions;
 }) {
   if (seedArtist) {
     return [
@@ -65,28 +76,31 @@ async function getSeedArtists({
     ];
   }
 
-  return searchDeezerArtists(query, limit);
+  return searchDeezerArtists(query, limit, options);
 }
 
 export async function getRelatedSeedTracks({
   query,
   limit,
   seedArtist,
+  options,
 }: {
   query: string;
   limit: number;
   seedArtist?: DeezerCandidateSeedArtist | null;
+  options?: SourceOptions;
 }) {
-  const seedArtists = await getSeedArtists({ query, limit: 2, seedArtist });
+  const seedArtists = await getSeedArtists({ query, limit: 2, seedArtist, options });
   const seedArtistIds = new Set(seedArtists.map((artist) => artist.id));
+  const requestOptions = { signal: options?.signal, throwOnError: Boolean(options?.onError) };
   const relatedArtistGroups = await Promise.all(
-    seedArtists.map((artist) => getDeezerRelatedArtists(artist.id, 8)),
+    seedArtists.map((artist) => keepSuccessfulRead(getDeezerRelatedArtists(artist.id, 8, requestOptions), options)),
   );
   const relatedArtists = dedupeArtists(relatedArtistGroups.flat())
     .filter((artist) => !seedArtistIds.has(artist.id))
     .slice(0, Math.max(limit, 6));
   const trackGroups = await Promise.all(
-    relatedArtists.map((artist) => getDeezerArtistTopTracks(artist, 2)),
+    relatedArtists.map((artist) => keepSuccessfulRead(getDeezerArtistTopTracks(artist, 2, requestOptions), options)),
   );
 
   return {
@@ -99,30 +113,33 @@ export async function getDeepCutTracks({
   query,
   limit,
   seedArtist,
+  options,
 }: {
   query: string;
   limit: number;
   seedArtist?: DeezerCandidateSeedArtist | null;
+  options?: SourceOptions;
 }) {
-  const [resolvedSeedArtist] = await getSeedArtists({ query, limit: 1, seedArtist });
+  const [resolvedSeedArtist] = await getSeedArtists({ query, limit: 1, seedArtist, options });
 
   if (!resolvedSeedArtist) {
     return {
       seedLabel: query,
-      tracks: await searchDeezerTracks(query, limit),
+      tracks: await searchDeezerTracks(query, limit, options),
     };
   }
 
+  const requestOptions = { signal: options?.signal, throwOnError: Boolean(options?.onError) };
   const [topTracks, albums] = await Promise.all([
-    getDeezerArtistTopTracks(resolvedSeedArtist, 12),
-    getDeezerArtistAlbums(resolvedSeedArtist.id, 10),
+    keepSuccessfulRead(getDeezerArtistTopTracks(resolvedSeedArtist, 12, requestOptions), options),
+    keepSuccessfulRead(getDeezerArtistAlbums(resolvedSeedArtist.id, 10, requestOptions), options),
   ]);
   const topHitIds = new Set(topTracks.slice(0, 5).map((track) => track.provider_id));
   const albumTracks = await Promise.all(
     albums
       .filter((album) => album.record_type === null || album.record_type === "album")
       .slice(0, 5)
-      .map((album) => getDeezerAlbumTracks(album, resolvedSeedArtist, 12)),
+      .map((album) => keepSuccessfulRead(getDeezerAlbumTracks(album, resolvedSeedArtist, 12, requestOptions), options)),
   );
 
   return {
@@ -139,18 +156,20 @@ export async function getCandidateSourceTracks({
   limit,
   seedArtist,
   contextArtist,
+  options,
 }: {
   mode: DeezerCandidateSourceMode;
   query: string;
   limit: number;
   seedArtist?: DeezerCandidateSeedArtist | null;
   contextArtist?: DeezerCandidateContextArtist | null;
+  options?: SourceOptions;
 }) {
   const candidateArtist = contextArtist ?? seedArtist;
 
   if (mode === "deep-cut") {
-    return getDeepCutTracks({ query, limit, seedArtist: candidateArtist });
+    return getDeepCutTracks({ query, limit, seedArtist: candidateArtist, options });
   }
 
-  return getRelatedSeedTracks({ query, limit, seedArtist: candidateArtist });
+  return getRelatedSeedTracks({ query, limit, seedArtist: candidateArtist, options });
 }

@@ -53,3 +53,27 @@ test("image transforms and legacy identities are bounded before expensive render
   for (const path of ["/review/bad","/track/bad","/tracks/old/bad/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),404);
   for (const path of ["/review/abcdef12","/track/abcdef123456","/tracks/old/abcdef123456/provider"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path)),null);
 });
+
+
+test("track expansion requires explicit intent and shares the expensive limiter", () => {
+  const url = new URL("https://kocteau.com/api/tracks/music-abcdef123456/music-map");
+  const headers = { "x-kocteau-music-map": "1" };
+  assert.equal(classifyPublicRead("GET", url.pathname), "expensive");
+  assert.equal(deniedPublicRead(new Request(url, { headers })), null);
+  assert.equal(deniedPublicRead(new Request(url)), 404);
+  assert.equal(deniedPublicRead(new Request(url, { method: "HEAD", headers })), 404);
+  for (const speculative of [
+    { "user-agent": "Googlebot" },
+    { "next-router-prefetch": "1" },
+    { "sec-purpose": "prefetch;prerender" },
+    { "rsc": "1" },
+    { "sec-fetch-site": "cross-site" },
+  ] as Record<string, string>[]) {
+    assert.equal(deniedPublicRead(new Request(url, { headers: { ...headers, ...speculative } })), 404);
+  }
+  assert.equal(deniedPublicRead(new Request(url + "?retry=1", { headers })), 404);
+  assert.equal(deniedPublicRead(new Request(new URL("/api/tracks/bad/music-map", url), { headers })), 404);
+  const legacy = new URL("/tracks/music-abcdef123456?musicMap=full", url);
+  assert.equal(classifyPublicRead("GET", legacy.pathname), "documents");
+  assert.equal(deniedPublicRead(new Request(legacy, { headers: { "user-agent": "Googlebot" } })), 404);
+});

@@ -113,7 +113,7 @@ export default function TrackMoreToHear({
               </p>
             </div>
             <div className="grid gap-0.5">
-              {group.recommendations.slice(0, 3).map((recommendation) => (
+              {group.recommendations.map((recommendation) => (
                 <RecommendationRow
                   key={`${recommendation.provider}:${recommendation.provider_id}`}
                   recommendation={recommendation}

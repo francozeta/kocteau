@@ -8,8 +8,8 @@ export type EdgeReadLimiters = {
 
 /** Return a cheap denial before calling the application or any provider. */
 export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimiters): Promise<Response | null> {
-  const path = new URL(request.url).pathname;
-  const kind = classifyPublicRead(request.method, path);
+  const url = new URL(request.url);
+  const kind = classifyPublicRead(request.method, url.pathname);
   if (!kind) return null;
   if (deniedPublicRead(request)) {
     return new Response(null, {

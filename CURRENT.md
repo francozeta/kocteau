@@ -1,18 +1,22 @@
 # Current Project State
 
-## Catalog request reuse candidate — 2026-12-18
+## Public catalog stabilization — 2026-12-18
 
-Cloudflare host-filtered 24h analytics (05:00–05:00 Lima) recorded 6,634 estimated requests for the canonical host and 1,043 for api.deezer.com. Provider URL paths in zone analytics are not necessarily inbound application routes. Keep the existing WAF and SEO controls; do not deny legitimate provider expansion based on unfiltered path counts.
+[PR #325](https://github.com/francozeta/kocteau/pull/325) shipped in `ba90846` at 07:33 Lima with 100% of Worker traffic. It reuses up to 32 successful non-cancellable provider reads per invocation and rejects malformed album and artist identifiers before lookup. The protected preview build passed. Authenticated runtime smoke and route-level savings remain unverified.
 
-Candidate: reuse identical successful, non-cancellable Deezer reads within a single Worker invocation (maximum 32 retained keys, no process-wide fallback); preserve independent cancellation, timeouts, retry policies and failure recovery. Reject malformed provider album/artist IDs before database lookup. No UI, URL, auth, database, dependency, cache TTL or live infrastructure changes.
+Draft [PR #327](https://github.com/francozeta/kocteau/pull/327) remains at
+stages 0–1. The track streams local recommendations and opens the joint Music
+map with an isolated public request. The local fixture measured four public
+reads on cold journeys, zero private reads on expansion and 222–346 ms to
+visible results on warm expansion. The [evaluation record](./.plan/track-recommendation-deferral.md)
+owns the measurement, scope exception and acceptance gates under
+[#261](https://github.com/francozeta/kocteau/issues/261). The protected preview
+requires authorized runtime and account verification before integration.
+Production remains on `ba90846`.
 
-Isolated source verification: 38 tests passed, including metadata plus page identity reuse, separate invocations, failed reads, cancellation and bounded retention. GitHub Verify passed on the candidate source. Cloudflare Workers Builds native preview configuration is enabled with a dedicated `.cloudflare/manual-preview` watch path; production settings remain unchanged. The protected preview build, runtime smoke and measured traffic impact remain release gates. No production impact or measured CPU saving is claimed.
+## Historical production consolidation — 2026-12-17
 
-Remove the optional pull-request Labeler workflow and its unused matching rules: repeated startup failures occur before any job begins. Keep the independent label synchronization and release workflows. This cleanup becomes effective when the candidate is integrated into main.
-
-## Production consolidation — 2026-12-17
-
-Cloudflare production is the publication-index version built from `023c9a8`. The engineering and edge-security contracts are consolidated with that source, preserving all publication and Search changes. Production workers.dev is disabled, protected preview URLs remain enabled, and existing WAF and catalog rate limits remain active. See [ENGINEERING.md](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) for desired state, provisional budgets and evidence. The live edge settings do not require a new application build. Cloudflare production builds now follow `main` and retain the explicit `.cloudflare/manual-build` path trigger; routine documentation commits do not request deployment. The prior core and engineering branches remain available as history. Source config validation and independent authenticated preview smoke remain outstanding; the publication pilot remains preview-only. Do not promote experimental changes solely to consolidate documentation.
+Cloudflare production on December 17 used the publication-index version built from `023c9a8`. The engineering and edge-security contracts are consolidated with that source, preserving all publication and Search changes. Production workers.dev is disabled, protected preview URLs remain enabled, and existing WAF and catalog rate limits remain active. See [ENGINEERING.md](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) for desired state, provisional budgets and evidence. The live edge settings do not require a new application build. Cloudflare production builds now follow `main` and retain the explicit `.cloudflare/manual-build` path trigger; routine documentation commits do not request deployment. The prior core and engineering branches remain available as history. Source config validation and independent authenticated preview smoke remain outstanding; the publication pilot remains preview-only. Do not promote experimental changes solely to consolidate documentation.
 
 ## Publication index — 2026-12-17
 

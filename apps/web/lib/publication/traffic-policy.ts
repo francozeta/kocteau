@@ -4,8 +4,17 @@ import { isPublicationPreview, parseReviewDocumentPath } from "./review-document
 /** Public read protection only. Never infer authorization from user agent/IP. */
 export type PublicReadClass = "documents" | "expensive";
 
+export function isExpandedTrack(url: URL) {
+  return /^\/tracks\/[^/]+\/?$/.test(url.pathname) && url.searchParams.getAll("musicMap").join(" ") === "full";
+}
+
+export function isTrackMusicMap(pathname: string) {
+  return /^\/api\/tracks\/[^/]+\/music-map\/?$/.test(pathname);
+}
+
 export function classifyPublicRead(method: string, pathname: string): PublicReadClass | null {
   if (method !== "GET" && method !== "HEAD") return null;
+  if (isTrackMusicMap(pathname)) return "expensive";
   const path = pathname.replace(/\/+$/, "") || "/";
   if (/^\/publication\/reviews(?:\/|$)/.test(path)) return "expensive";
   if (/^\/(?:_next\/image(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
@@ -60,6 +69,16 @@ export function deniedPublicRead(request: Request): 404 | null {
   if (malformedProviderPath(path) || malformedPublicDocumentPath(path)) return 404;
   const agent = request.headers.get("user-agent") ?? "";
   const crawler = /bot|crawler|spider|slurp|ahrefs|semrush|chatgpt-user/i.test(agent);
+  const musicMap = isTrackMusicMap(path);
+  if (musicMap) {
+    const slugPath = path.slice("/api".length).replace(/\/music-map\/?$/, "");
+    if (malformedPublicDocumentPath(slugPath) || url.search ||
+        request.headers.get("x-kocteau-music-map") !== "1" ||
+        request.headers.has("rsc") || request.headers.get("sec-fetch-site") === "cross-site") return 404;
+  }
+  if ((musicMap || isExpandedTrack(url)) && (crawler || request.method !== "GET" ||
+      request.headers.has("next-router-prefetch") ||
+      /\bprefetch\b/.test([request.headers.get("purpose"), request.headers.get("sec-purpose")].join(" ")))) return 404;
   // Live interactive search and provider resolver paths are not indexable.
   // Canonical documents, sitemap, robots and social cards remain reachable.
   if (crawler && /^\/(?:search(?:\/|$)|(?:track|album|artist)\/deezer(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map)(?:\/|$))/.test(path)) return 404;

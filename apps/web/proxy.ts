@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
+import { measureSessionFetch } from "@/lib/runtime/catalog-measurement";
 import { deniedPublicRead } from "@/lib/publication/traffic-policy";
 
 function isMetadataRequest(pathname: string) {
@@ -92,6 +93,7 @@ export async function proxy(request: NextRequest) {
     getSupabaseUrl(),
     getSupabasePublishableKey(),
     {
+      global: { fetch: measureSessionFetch },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {
@@ -128,6 +130,7 @@ export const config = {
     // Include root RSC prefetches: guests must not preload a private Feed
     // redirect that differs from the public document response.
     { source: "/" },
+    { source: "/tracks/:slug", has: [{ type: "query", key: "musicMap", value: "full" }] },
     {
       source:
         "/((?!api|monitoring|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|txt|xml|woff|woff2|ttf|otf)$|.*opengraph-image|.*twitter-image).*)",
