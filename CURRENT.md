@@ -6,7 +6,7 @@ Cloudflare host-filtered 24h analytics (05:00–05:00 Lima) recorded 6,634 estim
 
 Candidate: reuse identical successful, non-cancellable Deezer reads within a single Worker invocation (maximum 32 retained keys, no process-wide fallback); preserve independent cancellation, timeouts, retry policies and failure recovery. Reject malformed provider album/artist IDs before database lookup. No UI, URL, auth, database, dependency, cache TTL or live infrastructure changes.
 
-Isolated source verification: 38 tests passed, including metadata plus page identity reuse, separate invocations, failed reads, cancellation and bounded retention. A complete checkout, typecheck, build and protected preview remain release gates; no production impact or measured CPU saving is claimed.
+Isolated source verification: 38 tests passed, including metadata plus page identity reuse, separate invocations, failed reads, cancellation and bounded retention. GitHub Verify passed on the candidate source. Cloudflare Workers Builds native preview configuration is enabled with a dedicated `.cloudflare/manual-preview` watch path; production settings remain unchanged. The protected preview build, runtime smoke and measured traffic impact remain release gates. No production impact or measured CPU saving is claimed.
 
 ## Production consolidation — 2026-12-17
 
