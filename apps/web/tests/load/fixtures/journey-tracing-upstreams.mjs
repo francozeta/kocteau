@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -89,23 +89,22 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
   };
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsignedToken =
-    encode({ alg: "HS256", typ: "JWT" }) +
-    "." +
-    encode({
-      sub: author.id,
+  const secondUser = { ...authUser, id: "50000000-1234-4000-8000-000000000001" };
+  function signAccessToken(user) {
+    const unsignedToken = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({
+      sub: user.id,
       aud: "authenticated",
       role: "authenticated",
       iss: "http://127.0.0.1:54321/auth/v1",
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-  const accessToken =
-    unsignedToken +
-    "." +
-    createHmac("sha256", "isolated-fixture-only")
-      .update(unsignedToken)
-      .digest("base64url");
+    return unsignedToken + "." + createHmac("sha256", "isolated-fixture-only").update(unsignedToken).digest("base64url");
+  }
+  const accessToken = signAccessToken(authUser);
+  const secondAccessToken = signAccessToken(secondUser);
+  const viewers = new Map([["Bearer " + accessToken, authUser]]);
+  if (secondViewer) viewers.set("Bearer " + secondAccessToken, secondUser);
   const profile = {
     ...author,
     created_at: "2026-10-25T00:00:00Z",
@@ -117,6 +116,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
     onboarded: true,
     taste_onboarded: true,
   };
+  const secondProfile = { ...profile, id: secondUser.id, username: "second-listener", display_name: "Second listener" };
   const state = {
     fail: false,
     failTable: null,
@@ -133,6 +133,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
     providerRequests: [],
     starterTracks: [],
     viewerReads: 0,
+    authReads: 0,
     publicIdentityAuthViolations: 0,
     transactions: [],
     envelopeTypes: {},
@@ -152,9 +153,18 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
       }
       return;
     }
+    const viewer = viewers.get(req.headers.authorization);
+    if (secondViewer && url.pathname === "/auth/v1/logout") {
+      res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
+      res.setHeader("Access-Control-Allow-Headers", "authorization, apikey, x-client-info, x-supabase-api-version, content-type");
+      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.writeHead(req.method === "OPTIONS" || viewer ? 204 : 401).end();
+      return;
+    }
     if (url.pathname === "/auth/v1/user") {
-      if (req.headers.authorization === "Bearer " + accessToken)
-        res.end(JSON.stringify(authUser));
+      state.authReads++;
+      if (viewer)
+        res.end(JSON.stringify(viewer));
       else
         res
           .writeHead(401)
@@ -168,7 +178,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
     const table = url.pathname.split("/").at(-1);
     state.reads++;
     state.readQueries.push({ table, limit: url.searchParams.get("limit") });
-    const isViewer = req.headers.authorization === "Bearer " + accessToken;
+    const isViewer = Boolean(viewer);
     if (isViewer) state.viewerReads++;
     const identityTable = ["reviews", "entities", "artists"].includes(
       url.pathname.split("/").at(-1),
@@ -203,7 +213,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
           : table === "artists"
             ? [artist, ...state.extraArtists]
             : table === "profiles"
-              ? [profile, ...state.extraProfiles]
+              ? [profile, ...(secondViewer ? [secondProfile] : []), ...state.extraProfiles]
               : table === "starter_tracks"
                 ? state.starterTracks
                 : [];
@@ -214,6 +224,8 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
       rows = rows.filter((x) => x.short_id.startsWith(prefix));
     }
     if (id) rows = rows.filter((x) => x.id === id.replace(/^eq\./, ""));
+    const authorId = url.searchParams.get("author_id");
+    if (authorId?.startsWith("eq.")) rows = rows.filter(row => row.author_id === authorId.slice(3));
     const username = url.searchParams.get("username");
     if (username)
       rows = rows.filter((row) => row.username === username.replace(/^eq\./, ""));
@@ -314,6 +326,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse }
       artist,
       reviews,
       accessToken,
+      secondAccessToken,
       dsn: "http://public@127.0.0.1:" + collectorPort + "/1",
       close: async () => {
         for (const server of [origin, collector]) server.closeAllConnections();

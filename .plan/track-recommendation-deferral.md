@@ -5,7 +5,7 @@ split-lane candidate `2f5d378`. Scope is the canonical track page in draft
 [#327](https://github.com/francozeta/kocteau/pull/327), under
 [#261](https://github.com/francozeta/kocteau/issues/261).
 
-## Request behavior
+## Request behavior through `11de25e`
 
 The canonical page streams local suggestions. “Explore more tracks” opens the
 full Music map on the same track via a non-prefetched link. The expanded page
@@ -86,6 +86,100 @@ The revised expanded view exactly matched the original fixture's 12 ordered
 links across four groups and six artists. Partial responses retained both
 remote sources when one related artist and one album failed.
 
-Integration and stage 2 remain pending independent approval. Use the protected
-preview to verify the real provider, guest and approved account, and compare
-edge CPU/caching separately from the fixture.
+## Stabilization candidate
+
+The isolated route is the only entry point for explicit expansion and retry.
+The page and route share versioned public identity, artist and taste-tag
+cache keys. Binding the loader arguments keeps keys independent of compiler
+output for the page and route bundles. Existing tags and lifetimes still
+apply. The key version must change if the cached projection changes
+incompatibly. There is no additional persistent cache. Local candidates are
+computed on the server so remote results can participate in the same
+ranking. The displayed map is held in the mounted track, and the query
+string records the local history transition. A direct visit to the expanded
+URL still needs an explicit click. The optional endpoint and the direct
+variant both carry noindex directives.
+
+| Chromium fixture | Original `ba90846` | Rejected `2f5d378` | Corrected `11de25e` | Stabilization candidate |
+|---|---:|---:|---:|---:|
+| Deezer before explicit activation, cold | 17 | 10 | 0 | 0 |
+| Deezer through full map, cold, no confirmed artist | 17 | 17 | 17 | 17 |
+| Public PostgREST through full map, track only | 5 | 7 | 4 | 4 |
+| Public PostgREST through full map, including background | 5 | 9 | 6 | 4 |
+| Private PostgREST during warm signed-in expansion | No separate expansion | 1 | 3 | 0 |
+| Deezer origin calls during warm expansion | No separate expansion | Unmeasured | 0 | 0 |
+| Warm activation to visible map | No separate expansion | 141–301 ms after second action | 838–918 ms | 222–346 ms after one action |
+| Cold mobile CPU to first idle / through expansion | 970 / 970 ms | 900 / 950 ms | 740 / 810 ms | 640 / 770 ms |
+| Cold mobile heading visible | 1,341 ms | 1,191 ms | 1,174 ms | 932 ms |
+| Cold mobile explicit action to visible map | 2,009 ms from opening | 222 ms after second action | 866 ms | 856 ms |
+| Initial encoded JS | 636,729 B | 638,136 B | 637,351 B | 637,634 B |
+
+The stabilized mobile guest made 3 public reads before activation and 1
+after. The authenticated cold desktop made 3 public, 5 private and 2 Auth
+user reads before activation, then 1 public and 17 provider reads. The
+three warm cohorts each made one public read total and no provider origin
+calls. Authenticated warm cohorts made 5 private and 2 Auth user reads on
+entry and zero during expansion. These are small local samples using
+synthetic 80 ms PostgREST and 35 ms Deezer delays. CPU is the Next process
+CPU in 10 ms ticks. The warm timings measure a click through visible group
+heading in Chromium. Background work or browser action scheduling can affect
+the interval. This requires a separate Cloudflare measurement.
+
+The `11de25e` trace attributed the two public background reads to the author
+profile prefetch (`profiles`, `reviews`). The track cards now request that
+profile on navigation. The three repeated private reads were the viewer
+profile, `get_viewer_review_collection_state` and
+`get_viewer_entity_library_state`. The full route also reran rendering and
+claims resolution. Initial permission checks, library state and editing
+permissions still belong to the track and shell. The anonymous endpoint
+runs none of them.
+
+The cold fixture uses one public identity read, one review-page read, one
+taste-tag read and one canonical-link batch for displayed remote tracks.
+The first three are shared where relevant. A confirmed artist uses the
+existing public artist key, or Deezer track context is resolved once when
+the artist is missing. Album, reviews and viewer-specific data have no
+consumer in the endpoint. Valid cold misses can still require identity or
+artist lookup after cache expiry. When tags exist, the existing local
+candidate query and server ranking still run for a full map. Those queries
+belong to the current valid local candidate set. Another cache tier, a
+unified identity service and cross-account state reuse would add machinery
+beyond the measured bottleneck.
+
+The four groups retained their 12 ordered links and six artists. The outage
+fixture lost one related artist and one album, preserved both groups of remote
+results, and retried only those two origin reads after recovery. Chromium
+covered mobile/desktop, direct and internal navigation, back/forward, the
+canonical and JSON-LD, noindex, rejected prefetch/crawler/invalid requests,
+two synthetic accounts and actual sign-out through the app against loopback
+Auth. Next and the Vinext/Worker build and 44 targeted tests passed locally.
+The local development runtime printed a Next stream-close diagnostic during
+a fast route traversal and a Node listener-count warning during the account
+fixture. Both browser runs completed their assertions.
+
+### Scope and release gate
+
+The complete first-page discussion summary carried in `11de25e` anticipates
+part of stage 2. It remains to preserve the four-read budget and the shared
+count and average for metadata and JSON-LD. A cursor or lookahead still
+uses the summary RPC. Stage 2 invalidation work, stage 3 identity migration,
+and stage 4 search changes remain separate. The canonical-link batch is
+limited to visible map results.
+
+Cloudflare test traffic must reach the preview past Workers Preview Access.
+An authorized Access browser session is required for the guest application
+case, and two authorized Kocteau accounts are needed for account switching
+and sign-out. Correlate the exact Worker version and request window in
+Workers Observability with `catalog_preview` logs, CPU, wall time,
+subrequests, Auth and public/private PostgREST. A real provider failure needs
+an observed incident or an approved isolated simulation. It should never be
+induced against the shared production provider. The managed build and an
+Access challenge establish deploy and ingress status only.
+
+Production stays on `ba90846`, Worker version
+`0043ace4-4204-448d-b1f6-a4cc203a28f3`. If a later approved release needs
+reversal, restore 100% traffic to that version in Worker Deployments.
+Verify the active version and the stable canonical track, reviews, auth
+and navigation there. The candidate ships no schema or DNS changes, so
+rollback is limited to the Worker version. Current decision is **NO-GO**
+until the protected live acceptance gate is completed.

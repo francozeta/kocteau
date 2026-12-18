@@ -1,4 +1,4 @@
-import { classifyPublicRead, deniedPublicRead, isExpandedTrack } from "./traffic-policy";
+import { classifyPublicRead, deniedPublicRead } from "./traffic-policy";
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 export type EdgeReadLimiters = {
@@ -9,7 +9,7 @@ export type EdgeReadLimiters = {
 /** Return a cheap denial before calling the application or any provider. */
 export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimiters): Promise<Response | null> {
   const url = new URL(request.url);
-  const kind = classifyPublicRead(request.method, url.pathname, isExpandedTrack(url));
+  const kind = classifyPublicRead(request.method, url.pathname);
   if (!kind) return null;
   if (deniedPublicRead(request)) {
     return new Response(null, {

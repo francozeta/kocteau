@@ -27,15 +27,17 @@ export function createCanonicalReader<T extends { id: string }>(
   sharedTags: readonly string[] = [],
 ) {
   const loaders = new Map<string, () => Promise<T | null>>();
+  async function load(key: string) {
+    const rows = await read(key);
+    return rows.length === 1 && matchesCanonicalIdentity(key, rows[0].id)
+      ? rows[0] : null;
+  }
   const byKey = cache(async (key: string) => getOrCreateLoader(
     loaders, [kind, key],
     () => unstable_cache(
-      async () => {
-        const rows = await read(key);
-        return rows.length === 1 && matchesCanonicalIdentity(key, rows[0].id)
-          ? rows[0] : null;
-      },
-      [`${kind}-route-v3`, key],
+      // Bound callbacks let the versioned key stay stable across page and route bundles.
+      load.bind(null, key),
+      [`${kind}-route-v4`, key],
       { revalidate: 60, tags: [...sharedTags, canonicalRouteTag(kind, key)] },
     ),
   )());

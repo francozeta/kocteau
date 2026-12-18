@@ -337,6 +337,63 @@ export const getTrackDiscussion = cache(async function getTrackDiscussion(entity
   };
 });
 
+function loadEntityTasteTags(entityId: string) {
+  return measureServerTask(
+    "getEntityTasteTags",
+    async () => {
+      countCatalogRead("trackDataCacheFill");
+      const supabase = supabasePublic();
+
+      type EntityPreferenceTagRow = {
+        source: string;
+        weight: number;
+        preference_tags: {
+          id: string;
+          kind: EntityTasteTag["kind"];
+          slug: string;
+          label: string;
+        } | null;
+      };
+
+      const { data, error } = await supabase
+        .from("entity_preference_tags")
+        .select(
+          `
+            source,
+            weight,
+            preference_tags (
+              id,
+              kind,
+              slug,
+              label
+            )
+          `,
+        )
+        .eq("entity_id", entityId)
+        .order("weight", { ascending: false })
+        .returns<EntityPreferenceTagRow[]>();
+
+      if (error) throw error;
+
+      return (data ?? []).flatMap((row) =>
+        row.preference_tags
+          ? [
+              {
+                id: row.preference_tags.id,
+                kind: row.preference_tags.kind,
+                slug: row.preference_tags.slug,
+                label: row.preference_tags.label,
+                source: row.source,
+                weight: row.weight,
+              },
+            ]
+          : [],
+      );
+    },
+    { entityId },
+  );
+}
+
 export async function getEntityTasteTags(entityId: string) {
   countCatalogRead("trackDataCacheRead");
   const loader = getOrCreateLoader(
@@ -344,62 +401,9 @@ export async function getEntityTasteTags(entityId: string) {
     ["entity-taste-tags", entityId],
     () =>
       unstable_cache(
-        async () =>
-          measureServerTask(
-            "getEntityTasteTags",
-            async () => {
-              countCatalogRead("trackDataCacheFill");
-              const supabase = supabasePublic();
-
-              type EntityPreferenceTagRow = {
-                source: string;
-                weight: number;
-                preference_tags: {
-                  id: string;
-                  kind: EntityTasteTag["kind"];
-                  slug: string;
-                  label: string;
-                } | null;
-              };
-
-              const { data, error } = await supabase
-                .from("entity_preference_tags")
-                .select(
-                  `
-                    source,
-                    weight,
-                    preference_tags (
-                      id,
-                      kind,
-                      slug,
-                      label
-                    )
-                  `,
-                )
-                .eq("entity_id", entityId)
-                .order("weight", { ascending: false })
-                .returns<EntityPreferenceTagRow[]>();
-
-              if (error) throw error;
-
-              return (data ?? []).flatMap((row) =>
-                row.preference_tags
-                  ? [
-                      {
-                        id: row.preference_tags.id,
-                        kind: row.preference_tags.kind,
-                        slug: row.preference_tags.slug,
-                        label: row.preference_tags.label,
-                        source: row.source,
-                        weight: row.weight,
-                      },
-                    ]
-                  : [],
-              );
-            },
-            { entityId },
-          ),
-        ["entity-taste-tags", entityId],
+        // Share the tagged entry between the initial page and Music map route.
+        loadEntityTasteTags.bind(null, entityId),
+        ["entity-taste-tags", "v2", entityId],
         {
           revalidate: 120,
           tags: ["entities", `entity:${entityId}`, `entity:${entityId}:taste-tags`],

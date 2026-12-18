@@ -16,6 +16,7 @@ import { getCurrentViewerProfile } from "@/lib/auth/server";
 import { buildEntityCanonicalPath, buildReviewCanonicalPath } from "@/lib/seo-routes";
 
 export type ReviewCardBehaviorOptions = {
+  prefetchAuthor?: boolean;
   showHeaderActions?: boolean;
   showInteractionBar?: boolean;
   openReviewLink?: boolean;
@@ -93,14 +94,11 @@ function getReviewLinkLabel(
   return `Open ${subject} by ${getAuthorLabel(author)}`;
 }
 
-function LinkedAuthorName({ author }: { author: ReviewCardAuthor | null | undefined }) {
-  if (!author) {
-    return null;
-  }
-
+function LinkedAuthorName({ author, prefetch }: { author: ReviewCardAuthor; prefetch?: boolean }) {
   return (
     <Link
       href={`/u/${author.username}`}
+      prefetch={prefetch}
       data-prevent-review-link="true"
       className="relative z-[2] text-xs font-medium text-foreground transition-colors hover:underline sm:text-sm"
     >
@@ -209,6 +207,7 @@ async function RoutedReviewCardServer({
   const { isAuthenticated = false, canManage = false } = permissions ?? {};
   const canUseReviewMenus = isAuthenticated || canManage;
   const {
+    prefetchAuthor,
     showHeaderActions = canUseReviewMenus,
     showInteractionBar = true,
     openReviewLink = true,
@@ -236,7 +235,7 @@ async function RoutedReviewCardServer({
       reviewHref={openReviewLink ? reviewPath : null}
       reviewLinkLabel={getReviewLinkLabel(entity, author)}
       slots={{
-        authorName: author ? <LinkedAuthorName author={author} /> : undefined,
+        authorName: author ? <LinkedAuthorName author={author} prefetch={prefetchAuthor} /> : undefined,
         entity: entity ? (
           <LinkedEntitySummary
             entity={entity}
@@ -326,6 +325,7 @@ export async function TrackReviewCard({
       entity={entity}
       author={author}
       display={buildTrackReviewCardDisplay()}
+      behavior={{ prefetchAuthor: false }}
       permissions={{ isAuthenticated, canManage }}
     />
   );

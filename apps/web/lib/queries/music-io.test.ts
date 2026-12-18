@@ -47,7 +47,7 @@ const stubs = {
     unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
     const key = JSON.stringify(keys);
     const retain = (retainTasteCache && keys[0] === "entity-taste-tags") ||
-      (retainArtistCache && keys[0] === "artist-route-v3");
+      (retainArtistCache && keys[0] === "artist-route-v4");
     if (retain && tasteCache.has(key)) return tasteCache.get(key);
     const result = await run();
     if (retain) tasteCache.set(key, result);
@@ -66,6 +66,7 @@ const stubs = {
       calls.push("catalog");
       return { artist_id: "10", artist_name: "Artist", artist_fan_count: 1000 };
     },
+    isDeezerProviderId: (value: string) => /^[1-9]\d{0,19}$/.test(value),
     getDeezerErrorDetails: () => ({ kind: "unavailable" }),
   },
   source: {

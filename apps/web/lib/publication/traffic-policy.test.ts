@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyPublicRead, malformedProviderPath, deniedPublicRead, isExpandedTrack } from "./traffic-policy.ts";
+import { classifyPublicRead, malformedProviderPath, deniedPublicRead } from "./traffic-policy.ts";
 
 test("limits costly public reads, not auth callbacks, writes or static assets", () => {
   for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/search/track/music/123", "/album/deezer/12", "/artist/deezer/12", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
@@ -55,18 +55,25 @@ test("image transforms and legacy identities are bounded before expensive render
 });
 
 
-test("track expansion shares the expensive limiter and rejects speculative work", () => {
-  const url = new URL("https://kocteau.com/tracks/music-abcdef123456?musicMap=full");
-  assert.equal(classifyPublicRead("GET", url.pathname, isExpandedTrack(url)), "expensive");
-  assert.equal(deniedPublicRead(new Request(url)), null);
-  assert.equal(deniedPublicRead(new Request(url, { method: "HEAD" })), 404);
-  for (const headers of [
+test("track expansion requires explicit intent and shares the expensive limiter", () => {
+  const url = new URL("https://kocteau.com/api/tracks/music-abcdef123456/music-map");
+  const headers = { "x-kocteau-music-map": "1" };
+  assert.equal(classifyPublicRead("GET", url.pathname), "expensive");
+  assert.equal(deniedPublicRead(new Request(url, { headers })), null);
+  assert.equal(deniedPublicRead(new Request(url)), 404);
+  assert.equal(deniedPublicRead(new Request(url, { method: "HEAD", headers })), 404);
+  for (const speculative of [
     { "user-agent": "Googlebot" },
     { "next-router-prefetch": "1" },
     { "sec-purpose": "prefetch;prerender" },
+    { "rsc": "1" },
+    { "sec-fetch-site": "cross-site" },
   ] as Record<string, string>[]) {
-    assert.equal(deniedPublicRead(new Request(url, { headers })), 404);
+    assert.equal(deniedPublicRead(new Request(url, { headers: { ...headers, ...speculative } })), 404);
   }
-  url.searchParams.append("musicMap", "full");
-  assert.equal(isExpandedTrack(url), false);
+  assert.equal(deniedPublicRead(new Request(url + "?retry=1", { headers })), 404);
+  assert.equal(deniedPublicRead(new Request(new URL("/api/tracks/bad/music-map", url), { headers })), 404);
+  const legacy = new URL("/tracks/music-abcdef123456?musicMap=full", url);
+  assert.equal(classifyPublicRead("GET", legacy.pathname), "documents");
+  assert.equal(deniedPublicRead(new Request(legacy, { headers: { "user-agent": "Googlebot" } })), 404);
 });

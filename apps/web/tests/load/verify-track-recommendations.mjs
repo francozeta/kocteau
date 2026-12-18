@@ -7,14 +7,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { startJourneyFixture } from "./fixtures/journey-tracing-upstreams.mjs";
 
 const [revision = "candidate", root = resolve(import.meta.dirname, "../../../..")] = process.argv.slice(2);
-assert.ok(["baseline", "rejected", "candidate", "serve"].includes(revision));
+assert.ok(["baseline", "rejected", "corrected", "candidate", "serve"].includes(revision));
 const serve = revision === "serve";
 const webRoot = resolve(root, "apps/web");
 const require = createRequire(resolve(webRoot, "package.json"));
 const port = Number(process.env.TRACK_PREVIEW_PORT ?? (serve ? "3000" : "3200"));
 const origin = "http://127.0.0.1:" + port;
 const trackPath = "/tracks/fixture-track-fixture-artist-100000001234";
+const mapPath = "/api" + trackPath + "/music-map";
 const reviewPath = "/reviews/fixture-track-fixture-artist-000000011234";
+const verifyAccounts = process.env.TRACK_ACCOUNTS === "1";
 let outage = false;
 const track = (id, artist = 44) => ({
   id, title: "Fixture track " + id, rank: 100_000,
@@ -22,6 +24,7 @@ const track = (id, artist = 44) => ({
 });
 const fixture = await startJourneyFixture({
   reviewCount: 2,
+  secondViewer: verifyAccounts,
   providerResponse(path) {
     if (outage && ["/artist/50/top", "/album/100/tracks"].includes(path)) {
       return { status: 403, body: { error: "fixture failure" } };
@@ -71,6 +74,7 @@ const snapshot = async () => ({
   provider: fixture.state.providerRequests.length,
   publicSql: fixture.state.reads - fixture.state.viewerReads,
   privateSql: fixture.state.viewerReads,
+  auth: fixture.state.authReads,
 });
 const delta = (start, end) => Object.fromEntries(Object.keys(start).map(key => [key, end[key] - start[key]]));
 
@@ -86,23 +90,37 @@ try {
     await new Promise(resolve => app.once("exit", resolve));
   } else {
     const { createServerClient } = require("@supabase/ssr");
-    let cookies = [];
-    const auth = createServerClient("http://127.0.0.1:54321", "isolated-fixture-key", {
-      cookies: { getAll: () => cookies, setAll: values => { cookies = values; } },
-    });
-    assert.equal((await auth.auth.setSession({ access_token: fixture.accessToken, refresh_token: "fixture-refresh" })).error, null);
+    async function viewerCookies(access_token) {
+      let cookies = [];
+      const auth = createServerClient("http://127.0.0.1:54321", "isolated-fixture-key", {
+        cookies: { getAll: () => cookies, setAll: values => { cookies = values; } },
+      });
+      assert.equal((await auth.auth.setSession({ access_token, refresh_token: "fixture-refresh" })).error, null);
+      return cookies.map(({ name, value }) => ({ name, value, url: origin }));
+    }
+    const cookies = await viewerCookies(fixture.accessToken);
     const { chromium } = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE ?? "playwright");
     browser = await chromium.launch({ executablePath: process.env.TRACK_CHROMIUM_PATH || undefined });
     const verifyRecovery = process.env.TRACK_PARTIAL === "1";
     outage = verifyRecovery;
-    const cohorts = verifyRecovery ? [[false, 390]] : [[false, 390], [false, 1280], [true, 390], [true, 1280]];
+    const cohorts = verifyRecovery ? [[false, 390]]
+      : verifyAccounts ? [[true, 1280]]
+      : [[false, 390], [false, 1280], [true, 390], [true, 1280]];
     for (const [authenticated, width] of cohorts) {
       const context = await browser.newContext({ viewport: { width, height: 700 } });
       await context.route("**/*", route => {
-        return new URL(route.request().url()).origin === origin ? route.continue() : route.abort();
+        const url = new URL(route.request().url());
+        const logout = verifyAccounts && url.origin === "http://127.0.0.1:54321" && url.pathname === "/auth/v1/logout";
+        return url.origin === origin || logout ? route.continue() : route.abort();
       });
-      if (authenticated) await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: origin })));
+      if (authenticated) await context.addCookies(cookies);
       const page = await context.newPage();
+      const trackNavigation = [];
+      page.on("request", request => {
+        const path = new URL(request.url()).pathname;
+        if (path === trackPath) trackNavigation.push(path);
+      });
+      const firstQuery = fixture.state.readQueries.length;
       const start = await snapshot();
       const t0 = performance.now();
       const response = await page.goto(origin + trackPath, { waitUntil: "commit" });
@@ -111,6 +129,7 @@ try {
       const heroMs = Math.round(performance.now() - t0);
       await page.waitForLoadState("networkidle");
       const initial = delta(start, await snapshot());
+      const initialQueries = fixture.state.readQueries.slice(firstQuery);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://kocteau.com" + trackPath);
       const json = JSON.parse(await page.locator("#track-structured-data").textContent());
       assert.match(JSON.stringify(json), /MusicRecording/);
@@ -125,9 +144,13 @@ try {
       const scripts = await page.evaluate(() => performance.getEntriesByType("resource")
         .filter(resource => new URL(resource.name).pathname.endsWith(".js"))
         .reduce((size, resource) => size + resource.encodedBodySize, 0));
+      const firstExpansionQuery = fixture.state.readQueries.length;
       const expandStart = await snapshot();
       const t1 = performance.now();
       if (revision === "candidate") {
+        assert.equal(initial.provider, 0);
+        await page.getByRole("button", { name: "Explore more tracks" }).click();
+      } else if (revision === "corrected") {
         assert.equal(initial.provider, 0);
         await page.getByRole("link", { name: "Explore more tracks" }).click();
       } else if (revision === "rejected") {
@@ -141,38 +164,83 @@ try {
         links.map(link => [link.pathname, link.firstElementChild?.nextElementSibling?.children[1]?.textContent]));
       assert.equal(new Set(tracks.map(([href]) => href)).size, tracks.length);
       assert.ok(groups.includes("Go stranger") && groups.includes("Go deeper"));
-      if (revision === "candidate") assert.ok(await page.locator('meta[name="robots"][content*="noindex"]').count());
+      if (revision === "corrected") assert.ok(await page.locator('meta[name="robots"][content*="noindex"]').count());
       const expansion = delta(expandStart, await snapshot());
+      const expansionQueries = fixture.state.readQueries.slice(firstExpansionQuery);
       if (revision === "candidate") {
+        assert.equal(expansion.privateSql, 0);
+        assert.equal(expansion.auth, 0);
+        assert.ok(initial.publicSql + expansion.publicSql <= 4, JSON.stringify({ initial, initialQueries, expansion, expansionQueries, mapMs }));
+        assert.equal(trackNavigation.length, 1);
+        assert.match(page.url(), /musicMap=full#music-map$/);
+        assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://kocteau.com" + trackPath);
+        assert.equal(await page.locator("#track-structured-data").textContent(), JSON.stringify(json));
+        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count() > 0, authenticated);
+        assert.equal(groups.length, 4);
+        assert.equal(tracks.length, 12);
+        if (!verifyRecovery) assert.equal(new Set(tracks.map(([, artist]) => artist)).size, 6);
         assert.ok((await page.locator("#music-map").boundingBox()).y < 700);
         if (verifyRecovery) {
           const retry = page.getByRole("button", { name: "Retry recommendations" });
           await retry.waitFor();
           outage = false;
           const previous = fixture.state.providerRequests.length;
-          const [retryResponse] = await Promise.all([page.waitForNavigation(), retry.click()]);
+          const beforeRetry = await snapshot();
+          const [retryResponse] = await Promise.all([
+            page.waitForResponse(response => new URL(response.url()).pathname === mapPath),
+            retry.click(),
+          ]);
           assert.equal(retryResponse?.status(), 200);
           await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
           await retry.waitFor({ state: "hidden" });
           assert.deepEqual(fixture.state.providerRequests.slice(previous).sort(), ["/album/100/tracks", "/artist/50/top"]);
+          assert.equal((await snapshot()).privateSql, beforeRetry.privateSql);
         } else {
           await page.goBack();
-          await page.getByRole("link", { name: "Explore more tracks" }).waitFor();
+          await page.getByRole("button", { name: "Explore more tracks" }).waitFor();
+          await page.goForward();
+          await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
+          assert.equal(trackNavigation.length, 1);
         }
         // An ordinary Link into the track must keep Back and the canonical URL working on mobile.
         if (width === 390 && !verifyRecovery) {
           await page.goto(origin + reviewPath);
           await page.locator('a[href="' + trackPath + '"]:visible').first().click();
           await page.waitForURL("**" + trackPath);
+          await page.waitForLoadState("networkidle");
           await page.goBack();
           await page.waitForURL("**" + reviewPath);
         }
       }
-      console.log(JSON.stringify({ revision, authenticated, width, initial, expansion, heroMs, mapMs, scripts, groups, tracks }));
+      console.log(JSON.stringify({ revision, authenticated, width, initial, expansion, initialQueries, expansionQueries, heroMs, mapMs, scripts, groups, tracks }));
+      if (verifyAccounts) {
+        await page.getByRole("button", { name: /Fixture listener.*fixture-listener/i }).click();
+        await page.getByRole("menuitem", { name: "Log out" }).click();
+        await Promise.all([
+          page.waitForURL("**/login"),
+          page.getByRole("alertdialog").getByRole("button", { name: "Log out" }).click(),
+        ]);
+        assert.ok(!(await context.cookies()).some(cookie => cookie.name.startsWith("sb-")));
+        await page.goto(origin + trackPath);
+        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+        await context.addCookies(await viewerCookies(fixture.secondAccessToken));
+        await page.reload();
+        await page.getByRole("button", { name: /Second listener.*second-listener/i }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+        const before = await snapshot();
+        await page.getByRole("button", { name: "Explore more tracks" }).click();
+        await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
+        const secondTracks = await page.locator('section[aria-labelledby="track-routes-title"] a').evaluateAll(links =>
+          links.map(link => link.pathname));
+        assert.deepEqual(secondTracks, tracks.map(([href]) => href));
+        const secondExpansion = delta(before, await snapshot());
+        assert.equal(secondExpansion.privateSql + secondExpansion.auth, 0);
+        console.log(JSON.stringify({ loggedOut: true, isolatedAccounts: true, secondExpansion }));
+      }
       await context.close();
     }
     assert.equal(fixture.state.publicIdentityAuthViolations, 0);
-    if (revision === "candidate") {
+    if (revision === "corrected") {
       const expanded = origin + trackPath + "?musicMap=full";
       const before = fixture.state.providerRequests.length;
       for (const options of [{ method: "HEAD" }, { headers: { "user-agent": "Googlebot" } },
@@ -180,6 +248,33 @@ try {
         assert.equal((await fetch(expanded, options)).status, 404);
       }
       assert.equal(fixture.state.providerRequests.length, before);
+    }
+    if (revision === "candidate") {
+      const previous = await snapshot();
+      const mapUrl = origin + mapPath;
+      const intent = { "x-kocteau-music-map": "1" };
+      for (const [url, options] of [
+        [mapUrl, {}],
+        [mapUrl, { method: "HEAD", headers: intent }],
+        [mapUrl, { headers: { ...intent, "user-agent": "Googlebot" } }],
+        [mapUrl, { headers: { ...intent, "sec-purpose": "prefetch" } }],
+        [mapUrl, { headers: { ...intent, "next-router-prefetch": "1" } }],
+        [mapUrl + "?retry=1", { headers: intent }],
+        [origin + "/api/tracks/invalid/music-map", { headers: intent }],
+      ]) {
+        const response = await fetch(url, options);
+        assert.equal(response.status, 404, url);
+        assert.match(response.headers.get("x-robots-tag") ?? "", /noindex/);
+      }
+      const denied = delta(previous, await snapshot());
+      assert.equal(denied.provider + denied.publicSql + denied.privateSql + denied.auth, 0);
+
+      const direct = await fetch(origin + trackPath + "?musicMap=full");
+      assert.equal(direct.status, 200);
+      const html = await direct.text();
+      assert.match(html, /<meta name="robots" content="noindex/);
+      assert.ok(html.includes("Explore more tracks"));
+      assert.equal((await snapshot()).provider, previous.provider);
     }
   }
 } finally {

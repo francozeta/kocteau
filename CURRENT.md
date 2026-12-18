@@ -4,7 +4,15 @@
 
 [PR #325](https://github.com/francozeta/kocteau/pull/325) shipped in `ba90846` at 07:33 Lima with 100% of Worker traffic. It reuses up to 32 successful non-cancellable provider reads per invocation and rejects malformed album and artist identifiers before lookup. The protected preview build passed. Authenticated runtime smoke and route-level savings remain unverified.
 
-Draft [PR #327](https://github.com/francozeta/kocteau/pull/327) remains at stages 0–1. The track page streams local recommendations and opens the joint Music map on explicit navigation. A complete first review page supplies metadata and JSON-LD counts without a separate summary RPC. The [evaluation record](./.plan/track-recommendation-deferral.md) tracks fixture measurements and preview acceptance under [#261](https://github.com/francozeta/kocteau/issues/261). Keep production at the current deployment and await independent approval before integration or stage 2.
+Draft [PR #327](https://github.com/francozeta/kocteau/pull/327) remains at
+stages 0–1. The track streams local recommendations and opens the joint Music
+map with an isolated public request. The local fixture measured four public
+reads on cold journeys, zero private reads on expansion and 222–346 ms to
+visible results on warm expansion. The [evaluation record](./.plan/track-recommendation-deferral.md)
+owns the measurement, scope exception and acceptance gates under
+[#261](https://github.com/francozeta/kocteau/issues/261). The protected preview
+requires authorized runtime and account verification before integration.
+Production remains on `ba90846`.
 
 ## Historical production consolidation — 2026-12-17
 

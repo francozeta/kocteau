@@ -8,10 +8,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import TrackPageHeaderBridge from "@/components/music/track-page-header-bridge";
 import TrackPageHero from "@/components/music/track-page-hero";
-import TrackMoreToHear, { TrackMoreToHearSkeleton } from "@/components/music/track-more-to-hear";
+import TrackMusicMap from "@/components/music/track-music-map";
+import { TrackMoreToHearSkeleton } from "@/components/music/track-more-to-hear";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TrackReviewCard } from "@/components/reviews/review-route-cards-server";
-import { markTrackPrimary, markTrackRecommendations } from "@/lib/runtime/catalog-measurement";
+import { markTrackPrimary } from "@/lib/runtime/catalog-measurement";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { createPageMetadata, createTrackDescription } from "@/lib/metadata";
 import {
@@ -21,14 +22,14 @@ import {
   getTrackDiscussion,
   getEntityReviewSummary,
   getTrackViewerState,
+  type EntityPage,
 } from "@/lib/queries/entities";
-import { isDeezerProviderId } from "@/lib/deezer";
-import { getArtistPageById, type ArtistPage } from "@/lib/queries/artists";
+import { getArtistPageById } from "@/lib/queries/artists";
 import {
   getEntityLibraryStateOrEmpty,
   getViewerEntityLibraryState,
 } from "@/lib/queries/entity-library";
-import { getTrackRecommendations } from "@/lib/queries/track-recommendations";
+import { canExpandTrackMusicMap, getTrackMusicMap } from "@/lib/queries/track-recommendations";
 import { buildEntityCanonicalPath, parseSeoRouteSegment, preserveCanonicalQuery } from "@/lib/seo-routes";
 import { buildTrackPageJsonLd } from "@/lib/structured-data";
 
@@ -40,58 +41,14 @@ function getRoutePath({ slug }: TrackRouteParams) {
   return `/tracks/${slug}`;
 }
 
-type TrackQuery = { editReview?: string; reviewsAfter?: string; musicMap?: string; musicMapRetry?: string };
+type TrackQuery = { editReview?: string; reviewsAfter?: string; musicMap?: string };
 
-async function TrackRecommendations({ bundle, artist, path, query }: {
-  bundle: NonNullable<Awaited<ReturnType<typeof getTrackPublicBundle>>>;
-  artist: ArtistPage | null;
+async function TrackRecommendations({ entity, path }: {
+  entity: EntityPage;
   path: string;
-  query: TrackQuery;
 }) {
-  const { entity } = bundle;
-  const canExpand = entity.provider === "deezer" && isDeezerProviderId(entity.provider_id);
-  const expanded = canExpand && query.musicMap === "full";
-  const contextArtist = artist?.provider === "deezer" && isDeezerProviderId(artist.provider_id)
-    ? { id: artist.provider_id, name: artist.name, fan_count: null }
-    : null;
-  let providerFailed = false;
-  const groups = await getTrackRecommendations({
-    currentEntityId: entity.id,
-    currentProviderId: entity.provider_id,
-    title: entity.title,
-    artistName: entity.artist_name,
-    contextArtist,
-    includeRelatedCandidates: expanded,
-    includeDeepCuts: expanded,
-    resolveLocalLinks: expanded,
-    signal: expanded ? AbortSignal.timeout(4_500) : undefined,
-    onProviderError: expanded ? () => { providerFailed = true; } : undefined,
-    visiblePerGroup: 3,
-  });
-  markTrackRecommendations(groups.reduce((count, group) => count + group.recommendations.length, 0), providerFailed);
-
-  const href = preserveCanonicalQuery(path, { ...query, musicMap: "full" }) + "#music-map";
-  return (
-    <>
-      <TrackMoreToHear groups={groups} />
-      {providerFailed ? (
-        <form action={path + "#music-map"} method="get">
-          <input type="hidden" name="musicMap" value="full" />
-          {/* A distinct query forces a request even when the fragment is already active. */}
-          <input type="hidden" name="musicMapRetry" value={query.musicMapRetry === "1" ? "0" : "1"} />
-          {query.reviewsAfter ? <input type="hidden" name="reviewsAfter" value={query.reviewsAfter} /> : null}
-          {query.editReview ? <input type="hidden" name="editReview" value={query.editReview} /> : null}
-          <Button type="submit" variant="ghost" className="min-h-10">Retry recommendations</Button>
-        </form>
-      ) : canExpand && !expanded ? (
-        <Button asChild variant="ghost" className="min-h-10">
-          <Link href={href} prefetch={false} rel="nofollow">Explore more tracks</Link>
-        </Button>
-      ) : expanded && groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No more tracks found.</p>
-      ) : null}
-    </>
-  );
+  const { groups } = await getTrackMusicMap(entity);
+  return <TrackMusicMap initialGroups={groups} path={path} canExpand={canExpandTrackMusicMap(entity)} />;
 }
 
 export async function generateMetadata({
@@ -294,9 +251,9 @@ export default async function TrackPage({
           shouldOpenViewerEditor={shouldOpenViewerEditor}
         />
 
-        <div id="music-map" className="scroll-mt-6 space-y-2">
-          <Suspense key={query.musicMap} fallback={<TrackMoreToHearSkeleton />}>
-            <TrackRecommendations bundle={bundle} artist={artist} path={canonicalPath} query={query} />
+        <div id="music-map" tabIndex={-1} className="scroll-mt-6 space-y-2">
+          <Suspense fallback={<TrackMoreToHearSkeleton />}>
+            <TrackRecommendations key={entity.id} entity={entity} path={canonicalPath} />
           </Suspense>
         </div>
 

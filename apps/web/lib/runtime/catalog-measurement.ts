@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { isTrackMusicMap } from "../publication/traffic-policy";
 
 type Counts = {
   providerLogical: number;
@@ -14,7 +15,7 @@ type Counts = {
 };
 type Sample = Counts & {
   expanded: boolean;
-  navigation: "document" | "rsc";
+  navigation: "document" | "rsc" | "music-map";
   session: "guest" | "authenticated" | "unknown";
   started: number;
   primaryMs: number | null;
@@ -60,10 +61,11 @@ export function markTrackRecommendations(count: number, partial: boolean) {
 /** Preview-only. Worker observability supplies invocation CPU, independently of wall time. */
 export async function measureCatalogRequest(request: Request, run: () => Promise<Response>) {
   const url = new URL(request.url);
-  if (!/^\/tracks\/[^/]+\/?$/.test(url.pathname)) return run();
+  const expanded = isTrackMusicMap(url.pathname);
+  if (!expanded && !/^\/tracks\/[^/]+\/?$/.test(url.pathname)) return run();
   const sample: Sample = {
-    expanded: url.searchParams.get("musicMap") === "full",
-    navigation: request.headers.has("rsc") ? "rsc" : "document",
+    expanded,
+    navigation: expanded ? "music-map" : request.headers.has("rsc") ? "rsc" : "document",
     session: "unknown", started: performance.now(), primaryMs: null,
     recommendationsMs: null, visibleRecommendations: 0, partialProvider: false,
     providerLogical: 0, providerReuse: 0, providerFetch: 0, providerFetchMs: 0,

@@ -5,7 +5,7 @@ import { countCatalogRead, markTrackPrimary, markTrackRecommendations, measureCa
 test("preview aggregates are request-local and never contain route identity or account data", async (t) => {
   const log = t.mock.method(console, "info", () => {});
   const one = new Request("https://preview.test/tracks/private-title-123456789012");
-  const two = new Request("https://preview.test/tracks/other-title-123456789012?musicMap=full&entityId=secret");
+  const two = new Request("https://preview.test/api/tracks/other-title-123456789012/music-map?entityId=secret");
   const responses = await Promise.all([
     measureCatalogRequest(one, async () => {
       countCatalogRead("publicPostgrestFetch", 2);
