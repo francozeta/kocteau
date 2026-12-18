@@ -1,3 +1,5 @@
+import { createRequestResource } from "../runtime/request-scope";
+
 export type DeezerFetchOptions = {
   errorMessage: string;
   revalidate: number;
@@ -44,7 +46,39 @@ function waitForRetry(ms: number, signal?: AbortSignal) {
   });
 }
 
-export async function fetchDeezerJson<T>(
+const requestReads = createRequestResource(() => new Map<string, Promise<unknown>>());
+const maxRequestReads = 32;
+
+/** Metadata and page rendering can resolve the same public provider resource.
+ * Coalesce identical reads only inside one Worker invocation. Independently
+ * cancellable calls retain their own lifecycle and retry policy.
+ */
+export async function fetchDeezerJson<T>(url: string, options: DeezerFetchOptions): Promise<T> {
+  const reads = options.signal ? undefined : requestReads();
+  if (!reads) return fetchDeezerJsonUncached<T>(url, options);
+  const key = JSON.stringify([
+    url, options.revalidate, options.retryDelays ?? [], options.timeoutMs ?? 8_000, options.errorMessage,
+  ]);
+  const existing = reads.get(key);
+  if (existing) return existing as Promise<T>;
+  if (reads.size >= maxRequestReads) return fetchDeezerJsonUncached<T>(url, options);
+
+  const pending = fetchDeezerJsonUncached<T>(url, options).then(
+    value => {
+      // Deezer can return an application error in an HTTP 200 response.
+      if (value && typeof value === "object" && Object.hasOwn(value, "error")) reads.delete(key);
+      return value;
+    },
+    error => {
+      reads.delete(key);
+      throw error;
+    },
+  );
+  reads.set(key, pending);
+  return pending;
+}
+
+async function fetchDeezerJsonUncached<T>(
   url: string,
   {
     errorMessage,

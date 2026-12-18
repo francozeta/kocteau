@@ -36,6 +36,8 @@ export default async function DeezerAlbumPage({
   params: Promise<ProviderAlbumParams>;
 }) {
   const { providerId } = await params;
+  if (!isDeezerProviderId(providerId)) notFound();
+
   const localEntity = await getEntityPageByProvider("deezer", "album", providerId);
 
   if (localEntity) {

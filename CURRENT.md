@@ -1,5 +1,13 @@
 # Current Project State
 
+## Catalog request reuse candidate — 2026-12-18
+
+Cloudflare host-filtered 24h analytics (05:00–05:00 Lima) recorded 6,634 estimated requests for the canonical host and 1,043 for api.deezer.com. Provider URL paths in zone analytics are not necessarily inbound application routes. Keep the existing WAF and SEO controls; do not deny legitimate provider expansion based on unfiltered path counts.
+
+Candidate: reuse identical successful, non-cancellable Deezer reads within a single Worker invocation (maximum 32 retained keys, no process-wide fallback); preserve independent cancellation, timeouts, retry policies and failure recovery. Reject malformed provider album/artist IDs before database lookup. No UI, URL, auth, database, dependency, cache TTL or live infrastructure changes.
+
+Isolated source verification: 38 tests passed, including metadata plus page identity reuse, separate invocations, failed reads, cancellation and bounded retention. A complete checkout, typecheck, build and protected preview remain release gates; no production impact or measured CPU saving is claimed.
+
 ## Production consolidation — 2026-12-17
 
 Cloudflare production is the publication-index version built from `023c9a8`. The engineering and edge-security contracts are consolidated with that source, preserving all publication and Search changes. Production workers.dev is disabled, protected preview URLs remain enabled, and existing WAF and catalog rate limits remain active. See [ENGINEERING.md](./ENGINEERING.md) and [edge security](./docs/maintainers/edge-security.md) for desired state, provisional budgets and evidence. The live edge settings do not require a new application build. Cloudflare production builds now follow `main` and retain the explicit `.cloudflare/manual-build` path trigger; routine documentation commits do not request deployment. The prior core and engineering branches remain available as history. Source config validation and independent authenticated preview smoke remain outstanding; the publication pilot remains preview-only. Do not promote experimental changes solely to consolidate documentation.
