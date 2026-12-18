@@ -1,5 +1,9 @@
 # Current Project State
 
+## Legacy search failure recovery — 2026-12-18
+
+Candidate on top of catalog request reuse: eliminate browser retries of the legacy provider-only search after failed requests. Review composer and Studio Scout retain explicit retry, successful stale revalidation, fresh cache, ranking and provider identity. An isolated source smoke verifies retry policy, cache keys, refresh predicates and HTTP failure/recovery; the TanStack observer regression tests remain unexecuted pending dependency access. No measured production saving or deployment is claimed.
+
 ## Catalog request reuse candidate — 2026-12-18
 
 Cloudflare host-filtered 24h analytics (05:00–05:00 Lima) recorded 6,634 estimated requests for the canonical host and 1,043 for api.deezer.com. Provider URL paths in zone analytics are not necessarily inbound application routes. Keep the existing WAF and SEO controls; do not deny legitimate provider expansion based on unfiltered path counts.
