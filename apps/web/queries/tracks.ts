@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { DiscoveryTrack } from "@/lib/types/discovery";
 import type { SearchEntityType, SearchScope, SearchSource } from "@/lib/search-types";
-import { fetchJson, fetchJsonResponse, isRetryableFetchJsonError } from "@/queries/http";
+import { fetchJson, fetchJsonResponse } from "@/queries/http";
 import { readSearchReadiness } from "@/lib/search/client-readiness";
 
 export type DeezerSearchResult = {
@@ -77,8 +77,12 @@ export function deezerTrackSearchQueryOptions(
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     placeholderData: keepPreviousData,
-    retry: (failureCount, error) =>
-      failureCount < 1 && isRetryableFetchJsonError(error),
+    // The provider already owns retries; recover failed searches explicitly.
+    retry: false,
+    retryOnMount: false,
+    refetchOnMount: (query) => query.state.status === "success",
+    refetchOnWindowFocus: (query) => query.state.status === "success",
+    refetchOnReconnect: (query) => query.state.status === "success",
   });
 }
 
