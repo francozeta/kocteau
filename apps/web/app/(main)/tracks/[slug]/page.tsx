@@ -8,11 +8,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import TrackPageHeaderBridge from "@/components/music/track-page-header-bridge";
 import TrackPageHero from "@/components/music/track-page-hero";
-import TrackMoreToHear, {
-  TrackMoreToHearSkeleton,
-} from "@/components/music/track-more-to-hear";
+import { TrackMoreToHearSkeleton } from "@/components/music/track-more-to-hear";
+import DeferredTrackRecommendations from "@/components/music/deferred-track-recommendations";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TrackReviewCard } from "@/components/reviews/review-route-cards-server";
+import { markTrackPrimary } from "@/lib/runtime/catalog-measurement";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { createPageMetadata, createTrackDescription } from "@/lib/metadata";
 import {
@@ -41,12 +41,14 @@ function getRoutePath({ slug }: TrackRouteParams) {
 
 async function TrackRecommendations({
   recommendationsPromise,
+  entityId,
 }: {
   recommendationsPromise: ReturnType<typeof getTrackRecommendations>;
+  entityId: string;
 }) {
   const recommendations = await recommendationsPromise;
 
-  return <TrackMoreToHear groups={recommendations} />;
+  return <DeferredTrackRecommendations key={entityId} entityId={entityId} localGroups={recommendations} />;
 }
 
 export async function generateMetadata({
@@ -129,6 +131,10 @@ export default async function TrackPage({
     artistName: bundle.entity.artist_name,
     tags: bundle.tags,
     limit: 18,
+    includeRelatedCandidates: false,
+    includeDeepCuts: false,
+    resolveCatalogContext: false,
+    resolveLocalLinks: false,
   });
 
   const emptyViewerState = {
@@ -168,6 +174,7 @@ export default async function TrackPage({
       query.editReview === viewerReview.id,
   );
   const averageRating = bundle.reviewSummary.averageRating;
+  markTrackPrimary(Boolean(userId));
 
   return (
     <>
@@ -255,6 +262,7 @@ export default async function TrackPage({
         <Suspense fallback={<TrackMoreToHearSkeleton />}>
           <TrackRecommendations
             recommendationsPromise={recommendationsPromise}
+            entityId={entity.id}
           />
         </Suspense>
 

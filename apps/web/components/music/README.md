@@ -37,6 +37,20 @@ existing ranking and canonical-link resolution. Passing `tags: []` means tags we
 already resolved; omit `tags` to request a lookup. Source failures keep the existing
 partial fallback behavior.
 
+Canonical track HTML renders only local recommendations. The existing
+recommendation rows and ranking functions are reused. A 160px viewport margin
+activates the related lane; deeper album reads require an explicit action.
+The public, anonymous `/api/discovery/map/track-recommendations` endpoint resolves
+a validated entity UUID, reuses its known provider artist, and permits only one
+lane per request. It shares existing discovery admission and transport deadlines.
+Failed lanes can be retried without discarding local rows; successful public
+responses use a five-minute shared cache directive and account-scoped client
+query reuse. Requests carrying cookies or authorization are never stored in a
+shared HTTP cache. No change to review, library or private viewer reads.
+
+See [the evaluation record](../../../../.plan/track-recommendation-deferral.md)
+for the fixture counts and outstanding preview acceptance gates.
+
 Known cover dimensions keep layout stable. Catalog decisions
 live in [catalog research](../../../../docs/knowledge-layer.md).
 

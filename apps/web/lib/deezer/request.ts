@@ -1,4 +1,5 @@
 import { createRequestResource } from "../runtime/request-scope";
+import { countCatalogRead } from "../runtime/catalog-measurement";
 
 export type DeezerFetchOptions = {
   errorMessage: string;
@@ -54,13 +55,17 @@ const maxRequestReads = 32;
  * cancellable calls retain their own lifecycle and retry policy.
  */
 export async function fetchDeezerJson<T>(url: string, options: DeezerFetchOptions): Promise<T> {
+  countCatalogRead("providerLogical");
   const reads = options.signal ? undefined : requestReads();
   if (!reads) return fetchDeezerJsonUncached<T>(url, options);
   const key = JSON.stringify([
     url, options.revalidate, options.retryDelays ?? [], options.timeoutMs ?? 8_000, options.errorMessage,
   ]);
   const existing = reads.get(key);
-  if (existing) return existing as Promise<T>;
+  if (existing) {
+    countCatalogRead("providerReuse");
+    return existing as Promise<T>;
+  }
   if (reads.size >= maxRequestReads) return fetchDeezerJsonUncached<T>(url, options);
 
   const pending = fetchDeezerJsonUncached<T>(url, options).then(
@@ -100,6 +105,8 @@ async function fetchDeezerJsonUncached<T>(
       timeoutMs,
     );
 
+    const started = performance.now();
+    countCatalogRead("providerFetch");
     try {
       const response = await fetch(url, {
         next: { revalidate },
@@ -112,6 +119,7 @@ async function fetchDeezerJsonUncached<T>(
       lastError = error;
       if (attempt === retryDelays.length || !shouldRetry(error)) break;
     } finally {
+      countCatalogRead("providerFetchMs", performance.now() - started);
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     }

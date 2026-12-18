@@ -399,3 +399,30 @@ test("artist route cache never turns an origin error into a missing record", asy
   assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.name, "Artist");
   assert.equal(requests.length, failed + 1);
 });
+
+test("canonical track local recommendations do not touch the provider", async () => {
+  const groups = await recommendations.getTrackRecommendations({
+    ...options, tags: [], includeRelatedCandidates: false, includeDeepCuts: false,
+    resolveLocalLinks: false,
+  });
+  assert.deepEqual(groups, []);
+  assert.deepEqual(calls, []);
+});
+
+test("deferred lanes reuse the confirmed artist and only execute their own source", async () => {
+  const input = { ...options, includeLocalSignals: false,
+    contextArtist: { id: "10", name: "Artist", fan_count: null }, strictProvider: true };
+  await recommendations.getTrackRecommendations({ ...input, includeDeepCuts: false });
+  assert.deepEqual(calls, ["related"]);
+  calls.length = 0;
+  await recommendations.getTrackRecommendations({ ...input, includeRelatedCandidates: false });
+  assert.deepEqual(calls, ["deep-cut"]);
+});
+
+test("a strict deferred lane exposes failure for an explicit retry", async () => {
+  loadSource = async () => { throw new Error("provider unavailable"); };
+  await assert.rejects(recommendations.getTrackRecommendations({
+    ...options, tags: [], includeLocalSignals: false, includeDeepCuts: false,
+    strictProvider: true,
+  }), /provider unavailable/);
+});

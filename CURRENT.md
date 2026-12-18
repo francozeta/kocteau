@@ -4,7 +4,7 @@
 
 [PR #325](https://github.com/francozeta/kocteau/pull/325) shipped in `ba90846` at 07:33 Lima with 100% of Worker traffic. It reuses up to 32 successful non-cancellable provider reads per invocation and rejects malformed album and artist identifiers before lookup. The protected preview build passed. Authenticated runtime smoke and route-level savings remain unverified.
 
-Next for catalog work, follow [RESEARCH.md](./.plan/RESEARCH.md) stages 0–1. Measure canonical track requests before deferring remote recommendations. Keep the existing [#261](https://github.com/francozeta/kocteau/issues/261) work coordinated. The plan does not change live behavior.
+Stages 0–1 candidate on `perf/track-recommendation-deferral`: track HTML renders local recommendations; a viewport-triggered related lane and explicit deeper lane reuse the existing ranking and provider transport. Preview-only aggregate diagnostics separate public PostgREST and provider calls, request-local reuse and header/primary readiness. The [evaluation record](./.plan/track-recommendation-deferral.md) documents controlled counts and remaining preview/runtime gates under [#261](https://github.com/francozeta/kocteau/issues/261). Keep production at the current deployment; do not advance to stage 2 before browser, SEO, session, coverage and comparable latency/CPU acceptance.
 
 ## Historical production consolidation — 2026-12-17
 

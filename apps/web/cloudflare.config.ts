@@ -32,6 +32,7 @@ export default defineConfig(({ isPreview }) => ({
     env: {
       ...publicRuntimeEnv,
       ...(isPreview ? {
+        KOCTEAU_CATALOG_MEASUREMENT: bindings.text("1"),
         NEXT_PUBLIC_SENTRY_DSN: bindings.text(""),
         NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: bindings.text("0"),
         NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: bindings.text("0"),

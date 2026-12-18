@@ -62,7 +62,8 @@ export async function proxy(request: NextRequest) {
   });
 
   // Public document reads never resolve a viewer session.
-  if (pathname.startsWith("/publication/reviews/") || pathname.startsWith("/publication-demo/")) return response;
+  if (pathname.startsWith("/publication/reviews/") || pathname.startsWith("/publication-demo/") ||
+      pathname === "/api/discovery/map/track-recommendations") return response;
 
   const hasSbCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
   // Canonical pages already own identity/visibility resolution. Do not make

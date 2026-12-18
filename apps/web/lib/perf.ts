@@ -1,5 +1,6 @@
 import "server-only";
 import * as Sentry from "@sentry/nextjs";
+import { countCatalogRead } from "./runtime/catalog-measurement";
 import type { PublicReadObservation } from "@/lib/supabase/public-fetch";
 
 const DEFAULT_SLOW_TASK_THRESHOLD_MS = 750;
@@ -152,6 +153,10 @@ let suppressedPublicReadLogs = 0;
 
 /** Bounded, sampled diagnostics with no query text, URLs, headers, or credentials. */
 export function reportPublicRead(read: PublicReadObservation) {
+  if (read.phase !== "queue") {
+    countCatalogRead("publicPostgrestFetch");
+    countCatalogRead("publicPostgrestMs", read.totalMs);
+  }
   try {
     tracePublicRead(read);
   } catch {
