@@ -55,6 +55,37 @@ verified origin counts, and Workers Observability for invocation CPU and wall
 time. The browser verifier measures visibility independently of server-ready
 markers. Preview log payloads omit identifiers and credentials.
 
+### Chromium with the production Next build
+
+One cold guest visit at 390 px per revision, then warm guest desktop and
+authenticated mobile/desktop visits, with 80 ms simulated public database delay
+and 35 ms provider delay. CPU is user + system time for the Next process in
+10 ms ticks. The window ends after network idle and can include background
+navigation. These small samples establish behavior and report timing variability.
+
+| Cold mobile guest | Original | Split lanes | Revised |
+|---|---:|---:|---:|
+| Deezer origin requests before explicit interaction | 17 | 10 | 0 |
+| Deezer origin requests through full map | 17 | 17 | 17 |
+| Track-related public database requests through full map | 5 | 7 | 4 |
+| Public database requests including browser background reads | 5 | 9 | 6 |
+| CPU to first idle | 970 ms | 900 ms | 740 ms |
+| CPU including explicit action | 970 ms | 950 ms | 810 ms |
+| Track heading visible | 1,341 ms | 1,191 ms | 1,174 ms |
+| Full map visible after activation | 2,009 ms from opening | 222 ms after second action | 866 ms after one action |
+| Initial encoded JS | 636,729 B | 638,136 B | 637,351 B |
+
+In the Chromium run the split lanes' second request found the first context
+read in the Next data cache, so it made 17 actual provider requests. The 18 in
+the controlled transport test applies when both requests miss. After warming,
+the revised expansion made zero provider origin requests. The signed-in
+expanded document re-evaluated viewer state with three private requests;
+the split action made one in the same measurement window. Warm expansion took
+838–885 ms in the revised app and 141–301 ms for the split app's second action.
+The revised expanded view exactly matched the original fixture's 12 ordered
+links across four groups and six artists. Partial responses retained both
+remote sources when one related artist and one album failed.
+
 Integration and stage 2 remain pending independent approval. Use the protected
 preview to verify the real provider, guest and approved account, and compare
 edge CPU/caching separately from the fixture.

@@ -40,7 +40,7 @@ function getRoutePath({ slug }: TrackRouteParams) {
   return `/tracks/${slug}`;
 }
 
-type TrackQuery = { editReview?: string; reviewsAfter?: string; musicMap?: string };
+type TrackQuery = { editReview?: string; reviewsAfter?: string; musicMap?: string; musicMapRetry?: string };
 
 async function TrackRecommendations({ bundle, artist, path, query }: {
   bundle: NonNullable<Awaited<ReturnType<typeof getTrackPublicBundle>>>;
@@ -74,13 +74,18 @@ async function TrackRecommendations({ bundle, artist, path, query }: {
   return (
     <>
       <TrackMoreToHear groups={groups} />
-      {canExpand && (!expanded || providerFailed) ? (
+      {providerFailed ? (
+        <form action={path + "#music-map"} method="get">
+          <input type="hidden" name="musicMap" value="full" />
+          {/* A distinct query forces a request even when the fragment is already active. */}
+          <input type="hidden" name="musicMapRetry" value={query.musicMapRetry === "1" ? "0" : "1"} />
+          {query.reviewsAfter ? <input type="hidden" name="reviewsAfter" value={query.reviewsAfter} /> : null}
+          {query.editReview ? <input type="hidden" name="editReview" value={query.editReview} /> : null}
+          <Button type="submit" variant="ghost" className="min-h-10">Retry recommendations</Button>
+        </form>
+      ) : canExpand && !expanded ? (
         <Button asChild variant="ghost" className="min-h-10">
-          {providerFailed ? (
-            <a href={href} rel="nofollow">Retry recommendations</a>
-          ) : (
-            <Link href={href} prefetch={false} rel="nofollow">Explore more tracks</Link>
-          )}
+          <Link href={href} prefetch={false} rel="nofollow">Explore more tracks</Link>
         </Button>
       ) : expanded && groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">No more tracks found.</p>

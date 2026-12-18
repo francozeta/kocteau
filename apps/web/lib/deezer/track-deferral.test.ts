@@ -34,6 +34,16 @@ test("cold and repeated recommendation lanes count actual mocked transport calls
     assert.equal(counts.length, 17, "request-local reuse, not a CDN hit");
   });
   counts.length = 0;
+  // The rejected split performed a context read per action when both missed cache.
+  for (const mode of ["related", "deep-cut"] as const) {
+    await runWithWorkerRequest(async () => {
+      await getDeezerTrack("1", { signal: AbortSignal.timeout(1_000) });
+      await lane(mode);
+    });
+  }
+  assert.equal(counts.length, 18);
+
+  counts.length = 0;
   // The explicit expansion runs one joint batch with the known artist.
   await runWithWorkerRequest(async () => {
     await Promise.all([lane("related"), lane("deep-cut")]);

@@ -93,8 +93,10 @@ try {
     assert.equal((await auth.auth.setSession({ access_token: fixture.accessToken, refresh_token: "fixture-refresh" })).error, null);
     const { chromium } = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE ?? "playwright");
     browser = await chromium.launch({ executablePath: process.env.TRACK_CHROMIUM_PATH || undefined });
-    if (process.env.TRACK_PARTIAL === "1") outage = true;
-    for (const [authenticated, width] of [[false, 390], [false, 1280], [true, 390], [true, 1280]]) {
+    const verifyRecovery = process.env.TRACK_PARTIAL === "1";
+    outage = verifyRecovery;
+    const cohorts = verifyRecovery ? [[false, 390]] : [[false, 390], [false, 1280], [true, 390], [true, 1280]];
+    for (const [authenticated, width] of cohorts) {
       const context = await browser.newContext({ viewport: { width, height: 700 } });
       await context.route("**/*", route => {
         return new URL(route.request().url()).origin === origin ? route.continue() : route.abort();
@@ -134,9 +136,6 @@ try {
       await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
       const mapMs = Math.round(performance.now() - (revision === "baseline" ? t0 : t1));
       await page.waitForLoadState("networkidle");
-      if (revision === "candidate" && outage) {
-        await page.getByRole("link", { name: "Retry recommendations" }).waitFor();
-      }
       const groups = await page.locator('section[aria-labelledby="track-routes-title"] h3').allTextContents();
       const tracks = await page.locator('section[aria-labelledby="track-routes-title"] a').evaluateAll(links =>
         links.map(link => [link.pathname, link.firstElementChild?.nextElementSibling?.children[1]?.textContent]));
@@ -146,10 +145,22 @@ try {
       const expansion = delta(expandStart, await snapshot());
       if (revision === "candidate") {
         assert.ok((await page.locator("#music-map").boundingBox()).y < 700);
-        await page.goBack();
-        await page.getByRole("link", { name: "Explore more tracks" }).waitFor();
+        if (verifyRecovery) {
+          const retry = page.getByRole("button", { name: "Retry recommendations" });
+          await retry.waitFor();
+          outage = false;
+          const previous = fixture.state.providerRequests.length;
+          const [retryResponse] = await Promise.all([page.waitForNavigation(), retry.click()]);
+          assert.equal(retryResponse?.status(), 200);
+          await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
+          await retry.waitFor({ state: "hidden" });
+          assert.deepEqual(fixture.state.providerRequests.slice(previous).sort(), ["/album/100/tracks", "/artist/50/top"]);
+        } else {
+          await page.goBack();
+          await page.getByRole("link", { name: "Explore more tracks" }).waitFor();
+        }
         // An ordinary Link into the track must keep Back and the canonical URL working on mobile.
-        if (width === 390) {
+        if (width === 390 && !verifyRecovery) {
           await page.goto(origin + reviewPath);
           await page.locator('a[href="' + trackPath + '"]:visible').first().click();
           await page.waitForURL("**" + trackPath);
