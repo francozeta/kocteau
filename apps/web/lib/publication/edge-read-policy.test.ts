@@ -6,6 +6,7 @@ function fixture() {
   const calls: string[] = [];
   const env = {
     KOCTEAU_DOCUMENT_LIMIT: { async limit({ key }: { key: string }) { calls.push(key); return { success: true }; } },
+    KOCTEAU_RESOLVER_LIMIT: { async limit({ key }: { key: string }) { calls.push(key); return { success: false }; } },
     KOCTEAU_EXPENSIVE_LIMIT: { async limit({ key }: { key: string }) { calls.push(key); return { success: false }; } },
   };
   return { env, calls };
@@ -59,4 +60,19 @@ test("declared crawlers are denied before provider reads or rate-limiter calls",
   assert.equal(calls.length,0);
   assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com/reviews",{headers}),env),null);
   assert.equal(calls.length,1);
+});
+
+test("resolver aliases share a budget isolated from search and canonical reads", async () => {
+  const { env, calls } = fixture();
+  const headers = { "CF-Connecting-IP": "192.0.2.1", "User-Agent": "Mozilla/5.0" };
+  const read = (path: string) => enforceEdgeReadPolicy(new Request("https://kocteau.com" + path, { headers }), env);
+  for (const path of ["/track/deezer/42?x=1", "/search/album/music/123", "/artist/deezer/9"]) {
+    assert.equal((await read(path))?.status, 429);
+  }
+  assert.deepEqual(calls, Array(3).fill("kocteau:resolver:192.0.2.1"));
+  env.KOCTEAU_EXPENSIVE_LIMIT.limit = async () => ({ success: true });
+  assert.equal(await read("/api/search?q=test"), null);
+  assert.equal(await read("/tracks/music-abcdef123456"), null);
+  assert.equal(await read("/auth/callback"), null);
+  assert.equal(calls.length, 4);
 });

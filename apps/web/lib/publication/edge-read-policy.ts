@@ -3,6 +3,7 @@ import { classifyPublicRead, deniedPublicRead } from "./traffic-policy";
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 export type EdgeReadLimiters = {
   KOCTEAU_DOCUMENT_LIMIT: Limiter;
+  KOCTEAU_RESOLVER_LIMIT: Limiter;
   KOCTEAU_EXPENSIVE_LIMIT: Limiter;
 };
 
@@ -22,7 +23,11 @@ export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimit
   // Local preview without the header skips the edge-only limit.
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip) return null;
-  const limiter = kind === "expensive" ? env.KOCTEAU_EXPENSIVE_LIMIT : env.KOCTEAU_DOCUMENT_LIMIT;
+  const limiter = {
+    resolver: env.KOCTEAU_RESOLVER_LIMIT,
+    expensive: env.KOCTEAU_EXPENSIVE_LIMIT,
+    documents: env.KOCTEAU_DOCUMENT_LIMIT,
+  }[kind];
   try {
     const result = await limiter.limit({ key: "kocteau:" + kind + ":" + ip });
     if (result.success) return null;
