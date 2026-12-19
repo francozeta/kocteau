@@ -76,3 +76,28 @@ test("resolver aliases share a budget isolated from search and canonical reads",
   assert.equal(await read("/auth/callback"), null);
   assert.equal(calls.length, 4);
 });
+
+test("unserved CMS directories and root PHP probes return empty 404s before rendering", async () => {
+  const { env, calls } = fixture();
+  const headers = { "CF-Connecting-IP": "192.0.2.1" };
+  for (const method of ["GET", "HEAD"]) {
+    for (const path of ["/wp-includes", "/wp-admin/js", "/wp-content/uploads/", "/sf.php?x=1", "/INDEX.PHP"]) {
+      const request = new Request("https://kocteau.com" + path, { method, headers });
+      const result = await enforceEdgeReadPolicy(request, env);
+      assert.equal(result?.status, 404, path);
+      assert.equal(result?.body, null);
+      assert.equal(result?.headers.get("Cache-Control"), "no-store");
+      assert.equal(result?.headers.get("X-Robots-Tag"), "noindex");
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("probe shortcut leaves writes and other namespaces to their existing handlers", async () => {
+  const { env } = fixture();
+  for (const path of ["/wp-admin-tools", "/auth/callback?next=/a.php", "/api/profile/a.php",
+    "/.well-known/acme-challenge/index.php", "/_next/static/a.php", "/login", "/file.php.js"]) {
+    assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com" + path), env), null, path);
+  }
+  assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com/a.php", { method: "POST" }), env), null);
+});

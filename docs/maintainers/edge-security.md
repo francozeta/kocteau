@@ -11,6 +11,11 @@
 - Reject high-confidence secret/development endpoint probes at the WAF; narrowly rate-limit costly catalog lookups. No global country blocks or general CAPTCHA. Unverified bots can spoof browser headers; treat user agents as hints only.
 - Serve static assets before the Worker, cache only public data, bound external provider and database calls, and retain app-level write authorization. Never cache a transient upstream failure as authoritative absence.
 
+GET and HEAD requests for root PHP filenames or the wp-admin, wp-content and
+wp-includes directories return an empty, non-indexable 404 inside the Worker before
+routing. This saves rendering only. Keep nested files, authentication, API paths and
+writes outside the shortcut. Revisit the classifier before serving any of these paths.
+
 ## Deployment configuration
 
 Kocteau uses the programmatic Cloudflare configuration in [apps/web/cloudflare.config.ts](../../apps/web/cloudflare.config.ts). Use `workersDev: false` and `previewUrls: true`; these are cf/config fields, not Wrangler snake_case. Preserve existing preview-specific cache bindings and disabled preview telemetry. Verify the installed CLI accepts the fields and the resolved deployment retains the custom domain and protected previews.

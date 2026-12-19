@@ -2,7 +2,7 @@ import { isSeoRouteId, parseSeoRouteSegment } from "../seo-routes";
 import { isPublicationPreview, parseReviewDocumentPath } from "./review-document";
 
 /** Public read protection only. Never infer authorization from user agent/IP. */
-export type PublicReadClass = "documents" | "expensive" | "resolver";
+export type PublicReadClass = "documents" | "expensive" | "resolver" | "missing";
 
 export function isExpandedTrack(url: URL) {
   return /^\/tracks\/[^/]+\/?$/.test(url.pathname) && url.searchParams.getAll("musicMap").join(" ") === "full";
@@ -14,6 +14,8 @@ function isTrackMusicMap(pathname: string) {
 
 export function classifyPublicRead(method: string, pathname: string): PublicReadClass | null {
   if (method !== "GET" && method !== "HEAD") return null;
+  // No PHP entrypoints or WordPress trees. Leave nested filenames to app routes.
+  if (/^\/(?:wp-(?:admin|includes|content)(?:\/|$)|[^/]+\.php$)/i.test(pathname)) return "missing";
   if (isTrackMusicMap(pathname)) return "expensive";
   const path = pathname.replace(/\/+$/, "") || "/";
   if (/^\/(?:track|album|artist)\/deezer\/|^\/search\/(?:track|album|artist)\//.test(path)) return "resolver";

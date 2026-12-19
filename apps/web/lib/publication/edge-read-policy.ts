@@ -12,7 +12,7 @@ export async function enforceEdgeReadPolicy(request: Request, env: EdgeReadLimit
   const url = new URL(request.url);
   const kind = classifyPublicRead(request.method, url.pathname);
   if (!kind) return null;
-  if (deniedPublicRead(request)) {
+  if (kind === "missing" || deniedPublicRead(request)) {
     return new Response(null, {
       status: 404,
       headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
