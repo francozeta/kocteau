@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exampleReview as row, reviewDemoAssets } from "../../scripts/review-demo.ts";
-import { projectPublicReview, renderReviewMarkdown, serveReviewDocument as serveDocument, type PublicReviewRow } from "./review-document.ts";
+import { projectPublicReview, renderReviewMarkdown, serveReviewDocument as serveDocument } from "./review-document.ts";
 const serveReviewDocument = (request: Request, read: Parameters<typeof serveDocument>[1]) => serveDocument(request, read, () => "known");
 const base = "https://core-integrity-kocteau.francozeta.workers.dev/publication/reviews/";
 const req = (suffix = "abcdef123456.md", options?: RequestInit) => new Request(base + suffix, options);
