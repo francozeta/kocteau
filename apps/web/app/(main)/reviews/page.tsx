@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
@@ -112,24 +113,29 @@ async function PublicReviewsList({ cursor }: { cursor: string | null }) {
 }
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{after?: string | string[]}> }) {
-  const { after } = await searchParams;
+  const [{ after }, requestHeaders] = await Promise.all([searchParams, headers()]);
   const cursor = typeof after === "string" ? canonicalFeedCursor(after) : null;
   if (after !== undefined && !cursor) notFound();
+  // Stream direct documents. On a client navigation let the existing layout
+  // boundary retain the previous page until the chronological list is ready.
+  const list = <PublicReviewsList cursor={cursor} />;
   return (
     <section className="w-full max-w-3xl space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0">
       <h1 className="font-heading text-3xl font-medium tracking-normal">
         Music reviews
       </h1>
 
-      <Suspense
-        fallback={
-          <div aria-busy="true" aria-label="Loading music reviews">
-            <FeedReviewStackSkeleton />
-          </div>
-        }
-      >
-        <PublicReviewsList cursor={cursor} />
-      </Suspense>
+      {requestHeaders.get("accept")?.includes("text/x-component") ? list : (
+        <Suspense
+          fallback={
+            <div aria-busy="true" aria-label="Loading music reviews">
+              <FeedReviewStackSkeleton />
+            </div>
+          }
+        >
+          {list}
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ComponentType, type CSSProperties, type SVGProps } from "react";
 import dynamic from "next/dynamic";
+import ReadingLinkStatus from "@/components/shell/reading-link-status";
 import Link from "@/components/shared/prefetch-link";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
@@ -113,6 +114,7 @@ function NavTab({
         ) : null}
       </span>
       <span className="sr-only">{item.label}</span>
+      {item.href === "/reviews" || item.href === "/" ? <ReadingLinkStatus /> : null}
     </Link>
   );
 }

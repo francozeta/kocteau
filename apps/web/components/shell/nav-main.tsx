@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType, SVGProps } from "react";
+import ReadingLinkStatus from "@/components/shell/reading-link-status";
 import Link from "@/components/shared/prefetch-link";
 import {
   SidebarGroup,
@@ -53,6 +54,7 @@ export function NavMain({
                 >
                   <item.icon weight="regular" />
                   <span className="kocteau-sidebar-label">{item.title}</span>
+                  {item.url === "/reviews" || item.url === "/" ? <ReadingLinkStatus /> : null}
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

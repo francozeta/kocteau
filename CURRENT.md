@@ -8,6 +8,7 @@ Verified identity controls signed-in navigation independently of profile availab
 on protected routes. The shared profile read omits roles. Verify outside taps
 dismiss the feed menu without opening the review underneath on iPhone.
 Check drawer reversal on iPhone and [notification recovery](apps/web/components/notifications/README.md#delivery) with an actual session.
+Verify [Feed to Reviews](apps/web/components/reviews/README.md#list-navigation) and Back on mobile data.
 Check first load, a missing profile, account switching, menu history, and retry on
 a slow connection in the protected preview before promotion. Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
