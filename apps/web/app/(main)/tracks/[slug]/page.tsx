@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { decodeEntityReviewCursor, getEntityReviewPageHref } from "@/lib/reviews/entity-pagination";
@@ -8,8 +7,6 @@ import { notFound, permanentRedirect } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import TrackPageHeaderBridge from "@/components/music/track-page-header-bridge";
 import TrackPageHero from "@/components/music/track-page-hero";
-import TrackMusicMap from "@/components/music/track-music-map";
-import { TrackMoreToHearSkeleton } from "@/components/music/track-more-to-hear";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TrackReviewCard } from "@/components/reviews/review-route-cards-server";
 import { markTrackPrimary } from "@/lib/runtime/catalog-measurement";
@@ -22,14 +19,12 @@ import {
   getTrackDiscussion,
   getEntityReviewSummary,
   getTrackViewerState,
-  type EntityPage,
 } from "@/lib/queries/entities";
 import { getArtistPageById } from "@/lib/queries/artists";
 import {
   getEntityLibraryStateOrEmpty,
   getViewerEntityLibraryState,
 } from "@/lib/queries/entity-library";
-import { canExpandTrackMusicMap, getTrackMusicMap } from "@/lib/queries/track-recommendations";
 import { buildEntityCanonicalPath, parseSeoRouteSegment, preserveCanonicalQuery } from "@/lib/seo-routes";
 import { buildTrackPageJsonLd } from "@/lib/structured-data";
 
@@ -42,14 +37,6 @@ function getRoutePath({ slug }: TrackRouteParams) {
 }
 
 type TrackQuery = { editReview?: string; reviewsAfter?: string; musicMap?: string };
-
-async function TrackRecommendations({ entity, path }: {
-  entity: EntityPage;
-  path: string;
-}) {
-  const { groups } = await getTrackMusicMap(entity);
-  return <TrackMusicMap initialGroups={groups} path={path} canExpand={canExpandTrackMusicMap(entity)} />;
-}
 
 export async function generateMetadata({
   params,
@@ -120,12 +107,15 @@ export default async function TrackPage({
   }
 
   const publicBundlePromise = getTrackPublicBundle(entityPage, query.reviewsAfter ?? null);
-  const [bundle, artist, album] = await Promise.all([
+  const [bundle, artist, album, libraryStates] = await Promise.all([
     publicBundlePromise,
     entityPage.artist_id ? getArtistPageById(entityPage.artist_id) : Promise.resolve(null),
     entityPage.parent_album_id
       ? getEntityPageById(entityPage.parent_album_id)
       : Promise.resolve(null),
+    userId
+      ? getViewerEntityLibraryState(userId, [entityPage.id])
+      : Promise.resolve(new Map()),
   ]);
 
   if (!bundle) notFound();
@@ -136,14 +126,9 @@ export default async function TrackPage({
     viewerReviewId: null as string | null,
     viewerReview: null,
   };
-  const [viewerState, libraryStates] = await Promise.all([
-    userId
-      ? getTrackViewerState(userId, entityPage.id, bundle.reviews)
-      : Promise.resolve(emptyViewerState),
-    userId
-      ? getViewerEntityLibraryState(userId, [entityPage.id])
-      : Promise.resolve(new Map()),
-  ]);
+  const viewerState = userId
+    ? await getTrackViewerState(userId, entityPage.id, bundle.reviews)
+    : emptyViewerState;
   const initialLibraryState = getEntityLibraryStateOrEmpty(
     libraryStates,
     entityPage.id,
@@ -251,14 +236,18 @@ export default async function TrackPage({
           shouldOpenViewerEditor={shouldOpenViewerEditor}
         />
 
-        <div id="music-map" tabIndex={-1} className="scroll-mt-6 space-y-2">
-          <Suspense fallback={<TrackMoreToHearSkeleton />}>
-            <TrackRecommendations key={entity.id} entity={entity} path={canonicalPath} />
-          </Suspense>
-        </div>
-
         <div id="reviews" role="region" className="space-y-4 scroll-mt-6" aria-labelledby="track-reviews-title">
-          <h2 id="track-reviews-title" className="sr-only">Track reviews</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="track-reviews-title" className="text-base font-semibold">
+              <span className="sr-only">Track </span>Reviews{" "}
+              <span className="font-normal tabular-nums text-muted-foreground">{bundle.reviewSummary.reviewCount}</span>
+            </h2>
+            {averageRating != null && (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                <span className="sr-only">Average rating </span>{averageRating.toFixed(1)} / 5
+              </span>
+            )}
+          </div>
           {trackReviews.length > 0 ? (
             <div className="space-y-4">
               {trackReviews.map((review) => {
@@ -289,6 +278,11 @@ export default async function TrackPage({
                     : "This track is still waiting for the first review."}
                 </EmptyDescription>
               </EmptyHeader>
+              {bundle.reviewSummary.reviewCount === 0 && (
+                <Link href="/reviews" prefetch={false} className="text-sm underline underline-offset-4">
+                  Browse community reviews
+                </Link>
+              )}
             </Empty>
           )}
           {query.reviewsAfter || bundle.nextReviewCursor ? (

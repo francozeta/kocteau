@@ -62,6 +62,14 @@ const stubs = {
   } },
   tags: { getEntityTasteTags: () => { calls.push("tags"); return loadTags(); } },
   deezer: {
+    getDeezerArtist: async () => { calls.push("identity"); return null; },
+    getDeezerArtistAlbums: async () => { calls.push("albums"); return []; },
+    getDeezerArtistTopTracks: async () => { calls.push("top"); return []; },
+    getDeezerAlbum: async () => { calls.push("album"); return { artist_id: "10", artist_name: null }; },
+    getDeezerAlbumTracks: async (_album: unknown, artist: { name: string }, limit: number) => {
+      calls.push(artist.name, String(limit));
+      return [];
+    },
     getDeezerTrack: async () => {
       calls.push("catalog");
       return { artist_id: "10", artist_name: "Artist", artist_fan_count: 1000 };
@@ -85,6 +93,7 @@ const modules = new Map([
   ["@/lib/deezer", "deezer"],
   ["@/lib/deezer-candidate-source", "source"],
 ]);
+let pages: typeof import("../catalog/page-data");
 let recommendations: typeof import("./track-recommendations");
 let entities: typeof import("./entities");
 let artists: typeof import("./artists");
@@ -108,6 +117,7 @@ before(async () => {
     },
   });
   try {
+    pages = await import("../catalog/page-data");
     recommendations = await import("./track-recommendations");
     entities = await import("./entities");
     artists = await import("./artists");
@@ -374,6 +384,25 @@ test("canonical entity failures reject while optional ID reads retain their fall
   queryRows = () => [];
   assert.equal(await entities.getEntityPageByRouteId(shortId), null);
   assert.equal(await entities.getEntityPageByRouteId(id), null);
+});
+
+test("catalog pages reuse artist identity and preserve the missing picture fallback", async () => {
+  const artist = { provider: "deezer", provider_id: "10", name: "Artist", image_url: "cover" } as import("./artists").ArtistPage;
+  const complete = await pages.getArtistPageData(artist);
+  assert.equal(complete.artist.picture_url, "cover");
+  assert.deepEqual(calls.splice(0), ["albums", "top"]);
+  const missing = await pages.getArtistPageData({ ...artist, image_url: null });
+  assert.equal(missing.artist.name, artist.name);
+  assert.deepEqual(calls, ["identity", "albums", "top"]);
+});
+
+test("catalog pages keep local album credit and never send unrelated IDs to Deezer", async () => {
+  const album = { provider: "deezer", provider_id: "20", artist_name: "Local artist" } as EntityPage;
+  await pages.getAlbumPageData(album);
+  assert.deepEqual(calls.splice(0), ["album", "Local artist", "18"]);
+  await pages.getAlbumPageData({ ...album, provider: "other" });
+  await pages.getArtistPageData({ provider: "other" } as import("./artists").ArtistPage);
+  assert.deepEqual(calls, []);
 });
 
 test("artist short-id reads reuse a normalized persistent cache key", async () => {

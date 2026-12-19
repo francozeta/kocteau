@@ -16,7 +16,6 @@ import { getCurrentViewerProfile } from "@/lib/auth/server";
 import { buildEntityCanonicalPath, buildReviewCanonicalPath } from "@/lib/seo-routes";
 
 export type ReviewCardBehaviorOptions = {
-  prefetchAuthor?: boolean;
   showHeaderActions?: boolean;
   showInteractionBar?: boolean;
   openReviewLink?: boolean;
@@ -94,11 +93,11 @@ function getReviewLinkLabel(
   return `Open ${subject} by ${getAuthorLabel(author)}`;
 }
 
-function LinkedAuthorName({ author, prefetch }: { author: ReviewCardAuthor; prefetch?: boolean }) {
+function LinkedAuthorName({ author }: { author: ReviewCardAuthor }) {
   return (
     <Link
       href={`/u/${author.username}`}
-      prefetch={prefetch}
+      prefetch={false}
       data-prevent-review-link="true"
       className="relative z-[2] text-xs font-medium text-foreground transition-colors hover:underline sm:text-sm"
     >
@@ -158,7 +157,7 @@ function LinkedEntitySummary({
 
   return (
     <div data-prevent-review-link="true" className="relative z-[2]">
-      <Link href={buildEntityCanonicalPath(entity)} className="block">
+      <Link href={buildEntityCanonicalPath(entity)} prefetch={false} className="block">
         <ReviewCardEntitySummary
           entity={entity}
           mode={mode}
@@ -185,7 +184,7 @@ function LinkedEntityCover({
 
   return (
     <div data-prevent-review-link="true" className="relative z-[2]">
-      <Link href={buildEntityCanonicalPath(entity)} className="block">
+      <Link href={buildEntityCanonicalPath(entity)} prefetch={false} className="block">
         <ReviewCardEntityCover entity={entity} priority={priority} />
       </Link>
     </div>
@@ -207,7 +206,6 @@ async function RoutedReviewCardServer({
   const { isAuthenticated = false, canManage = false } = permissions ?? {};
   const canUseReviewMenus = isAuthenticated || canManage;
   const {
-    prefetchAuthor,
     showHeaderActions = canUseReviewMenus,
     showInteractionBar = true,
     openReviewLink = true,
@@ -235,7 +233,7 @@ async function RoutedReviewCardServer({
       reviewHref={openReviewLink ? reviewPath : null}
       reviewLinkLabel={getReviewLinkLabel(entity, author)}
       slots={{
-        authorName: author ? <LinkedAuthorName author={author} prefetch={prefetchAuthor} /> : undefined,
+        authorName: author ? <LinkedAuthorName author={author} /> : undefined,
         entity: entity ? (
           <LinkedEntitySummary
             entity={entity}
@@ -325,7 +323,6 @@ export async function TrackReviewCard({
       entity={entity}
       author={author}
       display={buildTrackReviewCardDisplay()}
-      behavior={{ prefetchAuthor: false }}
       permissions={{ isAuthenticated, canManage }}
     />
   );

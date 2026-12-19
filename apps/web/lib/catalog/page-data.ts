@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  type DeezerAlbumResult,
+  type DeezerArtistResult,
   getDeezerAlbum,
   getDeezerAlbumTracks,
   getDeezerArtist,
@@ -10,18 +12,15 @@ import {
 import type { ArtistPage } from "@/lib/queries/artists";
 import type { EntityPage } from "@/lib/queries/entities";
 
+function albumTracks(album: DeezerAlbumResult | null, artistName: string | null) {
+  if (!album?.artist_id || !artistName) return [];
+  return getDeezerAlbumTracks(album, { id: album.artist_id, name: artistName, fan_count: null }, 18);
+}
+
 export async function getAlbumPageData(entity: EntityPage) {
-  const album = await getDeezerAlbum(entity.provider_id);
-  const artistId = album?.artist_id;
+  const album = entity.provider === "deezer" ? await getDeezerAlbum(entity.provider_id) : null;
   const artistName = album?.artist_name ?? entity.artist_name;
-  const tracks =
-    album && artistId && artistName
-      ? await getDeezerAlbumTracks(
-          album,
-          { id: artistId, name: artistName, fan_count: null },
-          18,
-        )
-      : [];
+  const tracks = await albumTracks(album, artistName);
 
   return {
     title: album?.title ?? entity.title,
@@ -37,51 +36,34 @@ export async function getAlbumPageData(entity: EntityPage) {
 export async function getDeezerAlbumPageData(providerId: string) {
   const album = await getDeezerAlbum(providerId);
 
-  if (!album) {
-    return null;
-  }
+  return album ? { album, tracks: await albumTracks(album, album.artist_name) } : null;
+}
 
-  const tracks =
-    album.artist_id && album.artist_name
-      ? await getDeezerAlbumTracks(
-          album,
-          { id: album.artist_id, name: album.artist_name, fan_count: null },
-          18,
-        )
-      : [];
-
-  return { album, tracks };
+async function artistShelves(artist: DeezerArtistResult) {
+  const [albums, tracks] = await Promise.all([
+    getDeezerArtistAlbums(artist.id, 12),
+    getDeezerArtistTopTracks(artist, 12),
+  ]);
+  return { artist, albums, tracks };
 }
 
 export async function getArtistPageData(artist: ArtistPage) {
-  const deezerArtist = await getDeezerArtist(artist.provider_id);
-  const artistIdentity = deezerArtist ?? {
-    provider: "deezer" as const,
+  if (artist.provider !== "deezer") {
+    return { artist: { name: artist.name, picture_url: artist.image_url }, albums: [], tracks: [] };
+  }
+  const identity: DeezerArtistResult = {
+    provider: "deezer",
     id: artist.provider_id,
     name: artist.name,
     fan_count: null,
     picture_url: artist.image_url,
     deezer_url: artist.deezer_url,
   };
-  const [albums, tracks] = await Promise.all([
-    getDeezerArtistAlbums(artist.provider_id, 12),
-    getDeezerArtistTopTracks(artistIdentity, 12),
-  ]);
-
-  return { artist: artistIdentity, albums, tracks };
+  if (artist.name && artist.image_url) return artistShelves(identity);
+  return artistShelves((await getDeezerArtist(artist.provider_id)) ?? identity);
 }
 
 export async function getDeezerArtistPageData(providerId: string) {
   const artist = await getDeezerArtist(providerId);
-
-  if (!artist) {
-    return null;
-  }
-
-  const [albums, tracks] = await Promise.all([
-    getDeezerArtistAlbums(providerId, 12),
-    getDeezerArtistTopTracks(artist, 12),
-  ]);
-
-  return { artist, albums, tracks };
+  return artist ? artistShelves(artist) : null;
 }

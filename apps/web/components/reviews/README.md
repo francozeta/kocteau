@@ -14,7 +14,9 @@ resolve to the current canonical. Compatibility lookup and canonical redirects
 precede viewer-state reads; origin failures remain retryable.
 
 Existing review cards expose server-rendered anchors to canonical music and the
-public author profile. Preserve those links instead of adding duplicate
+public author profile. Keep Next link prefetch disabled for music titles,
+covers and author links. Scrolling the list should not request linked pages.
+Use native history for Back and verify the same card on mobile. Preserve those links instead of adding duplicate
 continuation UI. The structured breadcrumb ends at the review's own canonical
 URL. Existing shell navigation supplies Search and reviews links without adding
 new catalog reads or visible page copy for SEO.
