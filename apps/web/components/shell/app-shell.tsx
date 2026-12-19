@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
+import { NotificationSync } from "@/hooks/use-notifications";
 import ReactQueryProvider from "@/app/providers/react-query-provider";
 import AppRouteTransition from "@/components/shell/app-route-transition";
 import AppSidebar from "@/components/shell/app-sidebar";
@@ -90,6 +91,7 @@ export default async function AppShell({
 
   return (
     <ReactQueryProvider accountId={userId}>
+      {safeProfile ? <NotificationSync userId={safeProfile.id} /> : null}
       <SidebarProvider
         defaultOpen={true}
         className="bg-[var(--kocteau-canvas)]"

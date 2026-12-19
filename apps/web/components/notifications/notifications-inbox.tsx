@@ -32,7 +32,7 @@ export default function NotificationsInbox({
     userId,
     initialNotifications,
     initialUnreadCount,
-    subscribe: false,
+    inbox: true,
     enableList: true,
   });
 

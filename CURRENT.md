@@ -7,6 +7,7 @@ Verified identity controls signed-in navigation independently of profile availab
 [PR #332](https://github.com/francozeta/kocteau/pull/332) keeps Studio checks
 on protected routes. The shared profile read omits roles. Verify outside taps
 dismiss the feed menu without opening the review underneath on iPhone.
+Check drawer reversal on iPhone and [notification recovery](apps/web/components/notifications/README.md#delivery) with an actual session.
 Check first load, a missing profile, account switching, menu history, and retry on
 a slow connection in the protected preview before promotion. Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).

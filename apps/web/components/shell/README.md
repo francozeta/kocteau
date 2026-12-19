@@ -60,5 +60,6 @@ query. Authorized staff can open `/studio/starter`, `/studio/health` and
 The feed owns its centered menu via the header slot and releases it on exit.
 
 The feed and reviews dock collapses its active label during downward scrolling
-and restores it on upward travel or keyboard focus. The drawer fades toward its
-trailing edge. Check touch target sizes, reduced motion and swipe dismissal.
+and restores it on upward travel or keyboard focus. The drawer and masked blur share one 320 ms curve. During
+a swipe, both follow the gesture directly. Keep the blur radius fixed and
+transitions reversible. The shell owns [notification delivery](../notifications/README.md#delivery). Check touch target sizes, reduced motion and swipe dismissal.
