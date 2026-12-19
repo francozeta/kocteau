@@ -58,7 +58,6 @@ type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
 function SidebarHeaderAction({
   label,
   shortcut,
-  emphasis = false,
   onClick,
   onIntent,
   children,
