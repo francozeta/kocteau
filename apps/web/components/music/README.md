@@ -32,7 +32,9 @@ persist its null fallback, so another render can recover. The isolated
 [provider verifier](../../tests/load/verify-provider-cache.mjs) checks cold/warm
 reads, distinct identities, successful absence and failure recovery.
 
-The track hero leads directly to #reviews. Count and mean use the existing
+The track hero leads directly to #reviews. Keep one provider action, the
+review button and named library/share controls. Mirror the cover and title
+grid in the [loading skeleton](../shell/route-loading-skeletons.tsx). Count and mean use the existing
 public summary. No track recommendation fetch or map endpoint is active.
 Old musicMap queries retain their indexing policy. The former ranking
 experiment is documented in [the evaluation record](../../../../.plan/track-recommendation-deferral.md).

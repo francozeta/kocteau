@@ -54,9 +54,6 @@ export default function CatalogEntityPage({
         />
 
         <div className="min-w-0 space-y-3">
-          <p className="text-[0.68rem] font-medium uppercase tracking-[0.16em] text-muted-foreground/72">
-            {kind}
-          </p>
           <div className="space-y-1.5">
             <h1 className="text-balance font-pixel text-[clamp(1.9rem,5vw,3.6rem)] font-medium leading-[0.98] tracking-[-0.035em] text-foreground">
               {title}

@@ -53,10 +53,10 @@ type TrackPageHeroProps = {
 };
 
 const primaryActionClassName =
-  "inline-flex h-10 min-w-[10.5rem] items-center justify-center gap-2 rounded-[0.9rem] border border-white/60 bg-foreground px-4 text-sm font-semibold text-background shadow-none transition-[background-color,border-color,transform] duration-150 hover:border-white hover:bg-foreground/90 active:scale-[0.96] sm:h-11 sm:min-w-[11.5rem]";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-[0.9rem] border border-white/60 bg-foreground px-4 text-sm font-semibold text-background shadow-none transition-[background-color,border-color,transform] duration-150 hover:border-white hover:bg-foreground/90 active:scale-[0.96] sm:h-11";
 
 const sideActionClassName =
-  "size-10 rounded-full border border-border/28 bg-card/18 text-muted-foreground shadow-none hover:bg-card/30 hover:text-foreground max-md:bg-card/20 max-md:backdrop-blur-md max-md:backdrop-saturate-100 sm:size-11";
+  "size-10 rounded-full text-muted-foreground hover:text-foreground sm:size-11";
 
 export default function TrackPageHero({
   entity,
@@ -148,138 +148,113 @@ export default function TrackPageHero({
   }
 
   return (
-    <section className="border-b border-border/32 pb-4 max-md:border-transparent md:border-border/24 md:pb-5">
-      <div className="grid gap-4 md:grid-cols-[10rem_minmax(0,1fr)] md:items-center lg:grid-cols-[11.5rem_minmax(0,1fr)] lg:gap-5">
-        <EntityCoverImage
-          src={entity.cover_url}
-          alt={entity.title}
-          sizes="(max-width: 767px) 176px, (max-width: 1279px) 160px, 184px"
-          priority
-          quality={90}
-          variant="hero"
-          className="mx-auto size-[min(56vw,11rem)] rounded-[1.25rem] border border-border/24 bg-muted/16 shadow-none md:mx-0 md:size-[10rem] lg:size-[11.5rem]"
-          iconClassName="size-10"
-        />
+    <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-b border-border/24 pb-4 md:gap-x-5">
+      <EntityCoverImage
+        src={entity.cover_url}
+        alt=""
+        sizes="(max-width: 767px) 96px, 144px"
+        priority
+        quality={90}
+        variant="hero"
+        className="size-24 rounded-xl bg-muted/16 md:row-span-2 md:size-36"
+        iconClassName="size-8"
+      />
 
-        <div className="min-w-0 text-center md:text-left">
-          <p className="text-[0.72rem] font-medium text-muted-foreground">
-            track
-          </p>
-          <h1 className="mt-2.5 font-heading text-[1.95rem] font-medium leading-none text-balance sm:text-[2.25rem] lg:text-[2.7rem]">
-            {entity.title}
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground text-pretty sm:text-[0.95rem]">
-            {artist && entity.artist_name ? (
-              <PrefetchLink
-                href={artist.href}
-                className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/55"
-              >
-                {entity.artist_name}
-              </PrefetchLink>
-            ) : (
-              entity.artist_name ?? "Unknown artist"
-            )}
-          </p>
-
-          {album ? (
-            <p className="mt-1 text-xs text-muted-foreground/64">
-              From{" "}
-              <PrefetchLink
-                href={album.href}
-                className="rounded-sm underline-offset-4 transition-colors hover:text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/55"
-              >
-                {album.title}
-              </PrefetchLink>
-            </p>
-          ) : null}
-
-          <div className="mt-4 grid grid-cols-[2.5rem_minmax(0,auto)_2.5rem] items-center justify-center gap-2.5 md:inline-grid md:grid-cols-[2.75rem_minmax(0,auto)_2.75rem] md:justify-start md:gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => void handleShareTrack()}
-              className={sideActionClassName}
-              aria-label="Share track"
+      <div className="min-w-0 md:self-end">
+        <h1 className="font-heading text-2xl font-medium leading-tight text-balance wrap-anywhere sm:text-3xl">
+          {entity.title}
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground text-pretty sm:text-[0.95rem]">
+          {artist && entity.artist_name ? (
+            <PrefetchLink
+              href={artist.href}
+              className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/55"
             >
-              <KocteauShareIcon className="size-4" />
-            </Button>
+              {entity.artist_name}
+            </PrefetchLink>
+          ) : (
+            entity.artist_name ?? "Unknown artist"
+          )}
+        </p>
 
-            {viewerReview && editSelection ? (
-              <EditReviewDialog
-                reviewId={viewerReview.id}
-                defaultOpen={shouldOpenViewerEditor}
-                dismissSearchParam="editReview"
-                trigger={
-                  <button type="button" className={primaryActionClassName}>
-                    <ReviewGlyphIcon className="size-4" />
-                    Edit review
-                  </button>
-                }
-                initialSelection={editSelection}
-                initialTitle={viewerReview.title ?? ""}
-                initialBody={viewerReview.body ?? ""}
-                initialRating={viewerReview.rating}
-                initialPinned={Boolean(viewerReview.is_pinned)}
-              />
-            ) : (
-              <NewReviewDialog
-                isAuthenticated={isAuthenticated}
-                initialQuery={[entity.title, entity.artist_name].filter(Boolean).join(" ")}
-                initialSelection={createSelection}
-                trigger={
-                  <button type="button" className={primaryActionClassName}>
-                    <ReviewGlyphIcon className="size-4" />
-                    Review track
-                  </button>
-                }
-                triggerLabelClassName="sr-only"
-              />
-            )}
+        {album ? (
+          <p className="mt-1 text-xs text-muted-foreground/64">
+            <PrefetchLink
+              href={album.href}
+              className="rounded-sm underline-offset-4 transition-colors hover:text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/55"
+            >
+              <span className="sr-only">Album </span>{album.title}
+            </PrefetchLink>
+          </p>
+        ) : null}
+      </div>
 
-            {deezerLink ? (
-              <Button
-                asChild
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={sideActionClassName}
-              >
-                <a
-                  href={deezerLink.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Open on ${deezerLink.label}`}
-                >
-                  <FaDeezer className="size-4" aria-hidden="true" />
-                </a>
-              </Button>
-            ) : (
-              <span className="size-11" aria-hidden="true" />
-            )}
-          </div>
-
-          {deezerLink ? (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[0.72rem] font-medium text-muted-foreground md:justify-start">
-              <a
-                href={deezerLink.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/24 bg-card/18 px-2.5 py-1 transition-[background-color,border-color,color] hover:border-border/45 hover:bg-card/30 hover:text-foreground max-md:border-transparent max-md:bg-card/16 max-md:backdrop-blur-xl max-md:backdrop-saturate-150"
-              >
-                <FaDeezer className="size-3.5" aria-hidden="true" />
-                <span>Deezer</span>
-              </a>
-            </div>
-          ) : null}
-
-          <EntityLibraryActions
-            entity={librarySelection}
-            initialState={initialLibraryState}
-            isAuthenticated={isAuthenticated}
-            className="mt-3"
+      <div className="col-span-full flex flex-wrap items-center gap-1.5 md:col-span-1 md:col-start-2 md:self-start">
+        {viewerReview && editSelection ? (
+          <EditReviewDialog
+            reviewId={viewerReview.id}
+            defaultOpen={shouldOpenViewerEditor}
+            dismissSearchParam="editReview"
+            trigger={
+              <button type="button" className={primaryActionClassName}>
+                <ReviewGlyphIcon className="size-4" />
+                Edit review
+              </button>
+            }
+            initialSelection={editSelection}
+            initialTitle={viewerReview.title ?? ""}
+            initialBody={viewerReview.body ?? ""}
+            initialRating={viewerReview.rating}
+            initialPinned={Boolean(viewerReview.is_pinned)}
           />
-        </div>
+        ) : (
+          <NewReviewDialog
+            isAuthenticated={isAuthenticated}
+            initialQuery={[entity.title, entity.artist_name].filter(Boolean).join(" ")}
+            initialSelection={createSelection}
+            trigger={
+              <button type="button" className={primaryActionClassName}>
+                <ReviewGlyphIcon className="size-4" />
+                Review track
+              </button>
+            }
+            triggerLabelClassName="sr-only"
+          />
+        )}
+        <EntityLibraryActions
+          entity={librarySelection}
+          initialState={initialLibraryState}
+          isAuthenticated={isAuthenticated}
+          className={sideActionClassName}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => void handleShareTrack()}
+          className={sideActionClassName}
+          aria-label="Share track"
+        >
+          <KocteauShareIcon className="size-4" />
+        </Button>
+        {deezerLink ? (
+          <Button
+            asChild
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={sideActionClassName}
+          >
+            <a
+              href={deezerLink.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open on ${deezerLink.label}`}
+            >
+              <FaDeezer className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
+        ) : null}
       </div>
     </section>
   );

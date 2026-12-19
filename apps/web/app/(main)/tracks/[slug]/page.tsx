@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { decodeEntityReviewCursor, getEntityReviewPageHref } from "@/lib/reviews/entity-pagination";
-import { Music2 } from "@/components/ui/icons";
 import { notFound, permanentRedirect } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import TrackPageHeaderBridge from "@/components/music/track-page-header-bridge";
 import TrackPageHero from "@/components/music/track-page-hero";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TrackReviewCard } from "@/components/reviews/review-route-cards-server";
 import { markTrackPrimary } from "@/lib/runtime/catalog-measurement";
 import { getCurrentUserId } from "@/lib/auth/server";
@@ -265,26 +263,11 @@ export default async function TrackPage({
                 );
               })}
             </div>
-          ) : (
-            <Empty className="rounded-[1.45rem] border-border/28 bg-card/20 px-6 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] md:border-border/20 md:bg-card/18">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Music2 className="size-4" />
-                </EmptyMedia>
-                <EmptyTitle>{bundle.reviewSummary.reviewCount > 0 ? "No more notes" : "No notes yet"}</EmptyTitle>
-                <EmptyDescription>
-                  {bundle.reviewSummary.reviewCount > 0
-                    ? "Return to the latest reviews for this track."
-                    : "This track is still waiting for the first review."}
-                </EmptyDescription>
-              </EmptyHeader>
-              {bundle.reviewSummary.reviewCount === 0 && (
-                <Link href="/reviews" prefetch={false} className="text-sm underline underline-offset-4">
-                  Browse community reviews
-                </Link>
-              )}
-            </Empty>
-          )}
+          ) : bundle.reviewSummary.reviewCount === 0 ? (
+            <Link href="/reviews" prefetch={false} className="text-sm underline underline-offset-4">
+              Browse reviews
+            </Link>
+          ) : null}
           {query.reviewsAfter || bundle.nextReviewCursor ? (
             <nav aria-label="Review pages" className="flex flex-wrap items-center justify-between gap-2">
               {query.reviewsAfter ? (

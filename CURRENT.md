@@ -7,11 +7,11 @@
 [PR #327](https://github.com/francozeta/kocteau/pull/327) landed in `8c81835`.
 The [previous evaluation](./.plan/track-recommendation-deferral.md) describes that version.
 
-[Track reviews first](./.plan/track-reviews-first.md) is a local follow-up.
+[Track reviews first](./.plan/track-reviews-first.md) is in [draft PR #328](https://github.com/francozeta/kocteau/pull/328).
 The candidate puts reviews below the song, disables speculative card links
 and reuses stored artist identity. Four focused checks and a scoped type
-check passed. Private preview, mobile history, real account isolation and
-latency comparisons remain open. Use the linked plan for the preview steps.
+check passed. The first preview challenged anonymous requests. Check the compact layout
+on the new preview. Real account isolation and latency comparisons remain open. Use the linked plan for the preview steps.
 
 ## Historical production consolidation — 2026-12-17
 

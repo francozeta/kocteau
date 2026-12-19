@@ -357,13 +357,15 @@ export default function AppSidebar({
           )}
         </SidebarContent>
 
-        <SidebarFooter className="min-w-0 max-w-full px-1 pb-2.5 pt-2 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:py-1.5">
-          <NavUser
-            profile={profile}
-            onNavigate={closeMobileSidebar}
-            initialUnreadCount={unreadCount}
-          />
-        </SidebarFooter>
+        {profile ? (
+          <SidebarFooter className="min-w-0 max-w-full px-1 pb-2.5 pt-2 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:py-1.5">
+            <NavUser
+              profile={profile}
+              onNavigate={closeMobileSidebar}
+              initialUnreadCount={unreadCount}
+            />
+          </SidebarFooter>
+        ) : null}
         <SidebarRail />
       </Sidebar>
     </TooltipProvider>

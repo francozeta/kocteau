@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChatCircleTextIcon,
-  SparkleIcon,
   WarningCircleIcon,
 } from "@/components/ui/icons";
 import {
@@ -60,27 +59,13 @@ export function NavUser({
   onNavigate,
   initialUnreadCount = 0,
 }: {
-  profile: SidebarProfile | null;
+  profile: SidebarProfile;
   onNavigate?: () => void;
   initialUnreadCount?: number;
 }) {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const [logoutOpen, setLogoutOpen] = useState(false);
-
-  if (!profile) {
-    return (
-      <div className="kocteau-sidebar-expand-only kocteau-sidebar-note box-border w-full min-w-0 max-w-full overflow-hidden rounded-[0.95rem] p-3 text-[13px] leading-5 text-muted-foreground">
-        <div className="mb-1.5 flex items-center gap-2 text-sidebar-foreground">
-          <SparkleIcon className="size-3.5" weight="regular" />
-          <span className="font-medium">Sign in to participate</span>
-        </div>
-        <p className="min-w-0 max-w-full whitespace-normal wrap-break-word">
-          Browse freely. Sign in to review, save, and join the conversation.
-        </p>
-      </div>
-    );
-  }
 
   const username = profile.username;
   const displayName = profile.display_name ?? `@${username}`;

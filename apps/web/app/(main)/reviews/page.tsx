@@ -117,14 +117,9 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   if (after !== undefined && !cursor) notFound();
   return (
     <section className="w-full max-w-3xl space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0">
-      <header className="space-y-2">
-        <h1 className="font-heading text-[2rem] font-medium leading-[1.05] tracking-normal text-foreground sm:text-[2.45rem]">
-          Music reviews
-        </h1>
-        <p className="max-w-xl text-sm leading-6 text-muted-foreground text-pretty">
-          Recent ratings and listening notes from Kocteau.
-        </p>
-      </header>
+      <h1 className="font-heading text-3xl font-medium tracking-normal">
+        Music reviews
+      </h1>
 
       <Suspense
         fallback={
