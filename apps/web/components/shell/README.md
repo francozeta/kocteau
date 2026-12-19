@@ -53,5 +53,11 @@ Keep the original navigation links, visual tokens, and desktop sidebar.
 
 Use the verified account ID for signed-in navigation. The optional profile supplies
 the avatar and public link. While unavailable, route the account control to profile
-settings. Studio links resolve separately under Suspense and grant no permissions.
+settings. Studio links use the signed-in profile's own roles from its existing private
+read. Only navigation flags reach the sidebar. Studio pages and writes still
+authorize independently. Missing role data hides these links.
 The feed owns its centered menu via the header slot and releases it on exit.
+
+The feed and reviews dock collapses its active label during downward scrolling
+and restores it on upward travel or keyboard focus. The drawer fades toward its
+trailing edge. Check touch target sizes, reduced motion and swipe dismissal.

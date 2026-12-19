@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/components/brand/brand-logo";
@@ -60,7 +60,8 @@ type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
   profile: AppSidebarProfile | null;
   unreadCount?: number;
   isAuthenticated: boolean;
-  curationAccess: Promise<[boolean, boolean]>;
+  canAccessStudio: boolean;
+  canManageCurators: boolean;
 };
 
 function SidebarHeaderAction({
@@ -134,46 +135,12 @@ function SidebarHeaderAction({
   );
 }
 
-function StudioNavigation({ access, onNavigate }: {
-  access: Promise<[boolean, boolean]>;
-  onNavigate: () => void;
-}) {
-  const pathname = usePathname();
-  const [canAccessStudio, canManageCurators] = use(access);
-  const studioItems = canAccessStudio
-    ? [
-        {
-          title: "Starter",
-          url: "/studio/starter",
-          icon: KocteauStarterIcon,
-          isActive: pathname.startsWith("/studio/starter"),
-        },
-        {
-          title: "Health",
-          url: "/studio/health",
-          icon: KocteauHealthIcon,
-          isActive: pathname.startsWith("/studio/health"),
-        },
-        ...(canManageCurators
-          ? [
-              {
-                title: "Curators",
-                url: "/studio/curators",
-                icon: KocteauStarterIcon,
-                isActive: pathname.startsWith("/studio/curators"),
-              },
-            ]
-          : []),
-      ]
-    : [];
-  return studioItems.length ? <NavSecondary items={studioItems} label="Studio" onNavigate={onNavigate} /> : null;
-}
-
 export default function AppSidebar({
   profile,
   unreadCount: initialUnreadCount = 0,
   isAuthenticated,
-  curationAccess,
+  canAccessStudio,
+  canManageCurators,
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname();
@@ -249,6 +216,32 @@ export default function AppSidebar({
           isActive: pathname.startsWith("/notifications"),
           badge: unreadCount,
         },
+      ]
+    : [];
+  const studioItems = canAccessStudio
+    ? [
+        {
+          title: "Starter",
+          url: "/studio/starter",
+          icon: KocteauStarterIcon,
+          isActive: pathname.startsWith("/studio/starter"),
+        },
+        {
+          title: "Health",
+          url: "/studio/health",
+          icon: KocteauHealthIcon,
+          isActive: pathname.startsWith("/studio/health"),
+        },
+        ...(canManageCurators
+          ? [
+              {
+                title: "Curators",
+                url: "/studio/curators",
+                icon: KocteauStarterIcon,
+                isActive: pathname.startsWith("/studio/curators"),
+              },
+            ]
+          : []),
       ]
     : [];
   const settingsItems = [
@@ -355,10 +348,8 @@ export default function AppSidebar({
                   onNavigate={closeMobileSidebar}
                 />
               ) : null}
-              {isAuthenticated ? (
-                <Suspense fallback={null}>
-                  <StudioNavigation access={curationAccess} onNavigate={closeMobileSidebar} />
-                </Suspense>
+              {isAuthenticated && studioItems.length > 0 ? (
+                <NavSecondary items={studioItems} label="Studio" onNavigate={closeMobileSidebar} />
               ) : null}
             </>
           )}

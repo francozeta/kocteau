@@ -12,13 +12,10 @@ import { RouteHeaderProvider } from "@/components/shell/route-header-context";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   getCurrentOnboardingState,
+  getStudioNavigation,
   getCurrentUserId,
   getCurrentViewerProfile,
 } from "@/lib/auth/server";
-import {
-  getKocteauAdminAccess,
-  getStarterCuratorAccess,
-} from "@/lib/queries/curation";
 import { cn } from "@/lib/utils";
 
 type AppShellVariant = "feed" | "studio";
@@ -32,23 +29,11 @@ export default async function AppShell({
   children,
   variant = "feed",
 }: AppShellProps) {
-  const userIdPromise = getCurrentUserId();
-  const curationAccessPromise: Promise<[boolean, boolean]> = userIdPromise.then(
-    async (userId) => {
-      if (!userId) {
-        return [false, false];
-      }
-
-      return Promise.all([
-        getStarterCuratorAccess().catch(() => false),
-        getKocteauAdminAccess().catch(() => false),
-      ]);
-    },
-  );
-  const [userId, safeProfile, onboardingState] = await Promise.all([
-    userIdPromise,
+  const [userId, safeProfile, onboardingState, studio] = await Promise.all([
+    getCurrentUserId(),
     getCurrentViewerProfile(),
     getCurrentOnboardingState(),
+    getStudioNavigation(),
   ]);
   const initialUnreadCount = 0;
 
@@ -122,7 +107,8 @@ export default async function AppShell({
           profile={safeProfile}
           unreadCount={initialUnreadCount}
           isAuthenticated={isAuthenticated}
-          curationAccess={curationAccessPromise}
+          canAccessStudio={studio.canAccessStudio}
+          canManageCurators={studio.canManageCurators}
         />
         <SidebarInset
           data-kocteau-document-canvas={isAuthenticated ? "app" : "shell"}

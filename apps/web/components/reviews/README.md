@@ -87,3 +87,5 @@ The edit dialog loads its form when rendered while retaining SSR for query-drive
 opening. Composer ownership and the existing reset on close/reopen remain intact.
 [Editor loading](../../../../.plan/review-editor-loading.md) owns browser and script
 size checks; passing unit tests alone does not establish faster navigation.
+
+Editorial cards use larger responsive covers and whitespace between reviews. Check long track titles and dates at 320px and desktop widths.

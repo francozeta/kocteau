@@ -4,6 +4,9 @@
 
 The authenticated feed removes starter reads and uses a centered view menu.
 Verified identity controls signed-in navigation independently of profile availability.
+[PR #332](https://github.com/francozeta/kocteau/pull/332) also folds both Studio
+navigation checks into the private profile read. Verify a member and a curator
+before promotion. Studio authorization is unchanged.
 Check first load, a missing profile, account switching, menu history, and retry on
 a slow connection in the protected preview before promotion. Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).

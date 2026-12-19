@@ -182,7 +182,8 @@ function Sidebar({
           <Drawer.Viewport className="pointer-events-none fixed inset-0 z-50 flex md:hidden">
             <Drawer.Backdrop
               data-kocteau-mobile-sidebar-backdrop=""
-              className="pointer-events-auto absolute inset-0 bg-black"
+              data-side={side}
+              className="pointer-events-auto absolute inset-0"
             />
             <Drawer.Popup
               dir={dir}
@@ -192,7 +193,7 @@ function Sidebar({
               data-slot="sidebar"
               data-mobile="true"
               className={cn(
-                "pointer-events-auto relative box-border flex h-dvh min-w-0 max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden border-r border-white/[0.07] bg-sidebar p-0 text-sidebar-foreground shadow-[12px_0_32px_rgba(0,0,0,0.24)]",
+                "pointer-events-auto relative box-border flex h-dvh min-w-0 max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden bg-transparent p-0 text-sidebar-foreground",
                 side === "right" && "ml-auto",
                 className,
               )}

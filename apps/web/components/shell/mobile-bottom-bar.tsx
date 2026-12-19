@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentType, CSSProperties, SVGProps } from "react";
+import { useEffect, useRef, type ComponentType, type CSSProperties, type SVGProps } from "react";
 import dynamic from "next/dynamic";
 import Link from "@/components/shared/prefetch-link";
 import { motion, useReducedMotion } from "motion/react";
@@ -107,7 +107,7 @@ function NavTab({
           weight="regular"
         />
         {active ? (
-          <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
+          <span aria-hidden="true" className="kocteau-dock-label whitespace-nowrap text-[12px] font-medium leading-none">
             {item.label}
           </span>
         ) : null}
@@ -128,6 +128,30 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
   // Signed-out visitors return to the public Home instead of the auth-gated Feed.
   const returnRoute = isAuthenticated ? "/" : "/home";
   const returnLabel = isAuthenticated ? "Feed" : "Home";
+
+  const dock = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = dock.current;
+    if (!node || !isMobile || reduceMotion || (pathname !== "/" && pathname !== "/reviews")) return;
+
+    // Accumulate travel in one direction. Ignore small movements and iOS bounce.
+    let anchor = Math.max(0, window.scrollY);
+    let compact = false;
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      anchor = compact ? Math.max(anchor, y) : Math.min(anchor, y);
+      const next = y > 64 && (compact ? anchor - y < 18 : y - anchor > 32);
+      if (next === compact) return;
+      compact = next;
+      anchor = y;
+      node.toggleAttribute("data-compact", compact);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      node.removeAttribute("data-compact");
+    };
+  }, [isMobile, pathname, reduceMotion]);
 
   // The public landing intentionally has no app dock.
   if (!isMobile || pathname === "/home") return null;
@@ -196,6 +220,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
         </nav>
       ) : null}
       <nav
+        ref={dock}
         aria-label={isSearchRoute ? "Search and return navigation" : "Primary navigation"}
         className={cn(
           "fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 -translate-x-1/2 md:hidden",
@@ -256,7 +281,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
                     sizes="28px"
                   />
                   {isProfileActive ? (
-                    <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
+                    <span aria-hidden="true" className="kocteau-dock-label whitespace-nowrap text-[12px] font-medium leading-none">
                       Profile
                     </span>
                   ) : null}

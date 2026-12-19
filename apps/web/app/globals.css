@@ -936,36 +936,11 @@
 
   .kocteau-review-card-editorial + .kocteau-review-card-editorial,
   .kocteau-review-card-list-item + .kocteau-review-card-list-item {
-    margin-top: 1.25rem !important;
+    margin-top: clamp(1.75rem, 5vw, 2.5rem) !important;
   }
 
   .kocteau-review-card-list-item {
     position: relative;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item .kocteau-review-card-editorial {
-    padding-top: 2rem;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial::before,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item .kocteau-review-card-editorial::before {
-    content: "";
-    position: absolute;
-    left: calc(50% - 3.625rem);
-    top: 0;
-    width: 1rem;
-    height: 2px;
-    border-radius: 999px;
-    color: color-mix(in oklch, var(--foreground) 18%, transparent);
-    background: currentColor;
-    box-shadow:
-      1.25rem 0 0 currentColor,
-      2.5rem 0 0 currentColor,
-      3.75rem 0 0 currentColor,
-      5rem 0 0 currentColor,
-      6.25rem 0 0 currentColor;
-    pointer-events: none;
   }
 
   .kocteau-toast {
@@ -1511,11 +1486,55 @@
   }
 }
 
+/* Keep every dock target in place vertically while the active label recedes. */
+.kocteau-dock-label {
+  overflow: hidden;
+  max-width: 5rem;
+  transition: max-width 230ms var(--kocteau-ease), opacity 150ms ease-out;
+}
+
+nav[data-compact]:not(:has(:focus-visible)) .kocteau-dock-label {
+  max-width: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kocteau-dock-label { transition: none; }
+}
+
 /* Mobile navigation overlays the unchanged page, header and bottom dock. */
 @media (max-width: 767px) {
   [data-kocteau-mobile-sidebar-backdrop] {
-    opacity: calc(0.48 * (1 - var(--drawer-swipe-progress, 0)));
+    --drawer-fade: linear-gradient(to right, black 0 55%, transparent 100%);
+    opacity: calc(1 - var(--drawer-swipe-progress, 0));
+    background: color-mix(in oklab, var(--sidebar) 30%, transparent);
     transition: opacity 220ms var(--kocteau-ease, cubic-bezier(0.2, 0, 0, 1));
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop][data-side="right"] {
+    --drawer-fade: linear-gradient(to left, black 0 55%, transparent 100%);
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop]::before,
+  [data-kocteau-mobile-sidebar-backdrop]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop]::after {
+    background: color-mix(in oklab, var(--sidebar) 80%, transparent);
+    -webkit-mask-image: var(--drawer-fade);
+    mask-image: var(--drawer-fade);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    [data-kocteau-mobile-sidebar-backdrop] { background: var(--sidebar); }
   }
 
   [data-kocteau-mobile-sidebar-backdrop][data-starting-style],
