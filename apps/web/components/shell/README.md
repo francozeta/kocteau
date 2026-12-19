@@ -39,7 +39,7 @@ restoration, desktop scrolling, mobile bottom navigation, and loading dimensions
 
 Mobile navigation uses the existing `AppSidebar` in a controlled Base UI Drawer.
 It slides over the page; the header, Search canvas and bottom dock do not move.
-Keep the original navigation links, visual tokens, and desktop sidebar.
+Keep desktop and mobile destinations in sync.
 
 - The drawer handles backdrop dismissal, focus trap/return, Escape and swipe
   dismissal. Route changes continue to close the sidebar in `AppSidebar`.
@@ -53,9 +53,10 @@ Keep the original navigation links, visual tokens, and desktop sidebar.
 
 Use the verified account ID for signed-in navigation. The optional profile supplies
 the avatar and public link. While unavailable, route the account control to profile
-settings. Studio links use the signed-in profile's own roles from its existing private
-read. Only navigation flags reach the sidebar. Studio pages and writes still
-authorize independently. Missing role data hides these links.
+settings. Feed, Search, Reviews and signed-in Library share one list. Activity
+lives in the account menu. Keep Studio off the listener navigation and profile
+query. Authorized staff can open `/studio/starter`, `/studio/health` and
+`/studio/curators` directly. Those pages enforce permissions at entry.
 The feed owns its centered menu via the header slot and releases it on exit.
 
 The feed and reviews dock collapses its active label during downward scrolling

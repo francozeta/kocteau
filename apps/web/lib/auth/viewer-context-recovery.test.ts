@@ -6,7 +6,7 @@ import { after, before, beforeEach, test } from "node:test";
 type Row = {
   id: string; username: string; avatar_url: null; display_name: string;
   bio: null; spotify_url: null; apple_music_url: null; deezer_url: null;
-  onboarded: boolean; taste_onboarded?: boolean; profile_roles?: {role: string}[];
+  onboarded: boolean; taste_onboarded?: boolean;
 };
 const profile: Row = {
   id: "viewer-fixture", username: "listener", avatar_url: null,
@@ -17,6 +17,7 @@ const responses: Array<{ data: Row | null; error: {code: string; message: string
 const calls: Array<{ selection: string; signal: AbortSignal | null }> = [];
 const postgrest = {
   select(selection: string) {
+    assert.doesNotMatch(selection, /profile_roles/);
     const call = { selection, signal: null as AbortSignal | null };
     calls.push(call);
     return {
@@ -103,21 +104,4 @@ test("confirmed absence is still an absent profile without fallback", async () =
   responses.push({ data: null, error: null });
   assert.equal(await auth.getCurrentViewerProfile(), null);
   assert.equal(calls.length, 1);
-});
-
-test("private profile read supplies navigation hints without separate role RPCs", async () => {
-  for (const [roles, studio, admin] of [
-    [[], false, false], [["unknown"], false, false], [["curator"], true, false], [["admin"], true, true],
-  ] as const) {
-    const row = { ...profile, profile_roles: roles.map(role => ({ role })) };
-    const before = calls.length;
-    responses.push({ data: row, error: null });
-    assert.deepEqual(await auth.getStudioNavigation(), { canAccessStudio: studio, canManageCurators: admin });
-    assert.equal(calls.length, before + 1);
-    assert.match(calls[before]!.selection, /profile_roles!profile_roles_user_id_fkey\(role\)/);
-    responses.push({ data: row, error: null });
-    assert.equal("profile_roles" in (await auth.getCurrentViewerProfile())!, false);
-  }
-  responses.push({ data: null, error: { code: "503", message: "unavailable" } });
-  assert.deepEqual(await auth.getStudioNavigation(), { canAccessStudio: false, canManageCurators: false });
 });

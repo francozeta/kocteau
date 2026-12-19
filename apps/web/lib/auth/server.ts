@@ -28,7 +28,6 @@ type CurrentViewerContext = Omit<CurrentViewerProfile, "username"> & {
   username: string | null;
   onboarded: boolean | null;
   taste_onboarded: boolean | null;
-  profile_roles?: { role: string }[];
 };
 
 export const getCurrentUser = cache(async () => {
@@ -79,7 +78,7 @@ const getCurrentViewerContext = cache(async (): Promise<CurrentViewerContext | n
   const deadline = AbortSignal.timeout(VIEWER_CONTEXT_READ_BUDGET_MS);
   const profileQuery = await supabase
     .from("profiles")
-    .select("id, username, avatar_url, display_name, bio, spotify_url, apple_music_url, deezer_url, onboarded, taste_onboarded, profile_roles!profile_roles_user_id_fkey(role)")
+    .select("id, username, avatar_url, display_name, bio, spotify_url, apple_music_url, deezer_url, onboarded, taste_onboarded")
     .eq("id", userId)
     .abortSignal(deadline)
     .maybeSingle<CurrentViewerContext>();
@@ -97,7 +96,7 @@ const getCurrentViewerContext = cache(async (): Promise<CurrentViewerContext | n
 
   const fallbackQuery = await supabase
     .from("profiles")
-    .select("id, username, avatar_url, display_name, bio, spotify_url, apple_music_url, deezer_url, onboarded, profile_roles!profile_roles_user_id_fkey(role)")
+    .select("id, username, avatar_url, display_name, bio, spotify_url, apple_music_url, deezer_url, onboarded")
     .eq("id", userId)
     .abortSignal(deadline)
     .maybeSingle<Omit<CurrentViewerContext, "taste_onboarded">>();
@@ -130,16 +129,6 @@ export const getCurrentViewerProfile = cache(async (): Promise<CurrentViewerProf
     deezer_url: profile.deezer_url,
   };
 });
-
-// Navigation hints only. Studio routes and writes enforce their own permissions.
-export async function getStudioNavigation() {
-  const roles = (await getCurrentViewerContext())?.profile_roles ?? [];
-  const canManageCurators = roles.some(({ role }) => role === "admin");
-  return {
-    canAccessStudio: canManageCurators || roles.some(({ role }) => role === "curator"),
-    canManageCurators,
-  };
-}
 
 export const getCurrentOnboardingState = cache(async (): Promise<CurrentOnboardingState | null> => {
   const profile = await getCurrentViewerContext();

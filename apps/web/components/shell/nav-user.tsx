@@ -9,7 +9,6 @@ import {
 import {
   KocteauActivityIcon,
   KocteauEditProfileIcon,
-  KocteauLibraryIcon,
   KocteauLogoutIcon,
   KocteauProfileIcon,
 } from "@/components/icons/kocteau-icons";
@@ -57,11 +56,9 @@ type SidebarProfile = {
 export function NavUser({
   profile,
   onNavigate,
-  initialUnreadCount = 0,
 }: {
   profile: SidebarProfile;
   onNavigate?: () => void;
-  initialUnreadCount?: number;
 }) {
   const supabase = supabaseBrowser();
   const router = useRouter();
@@ -132,15 +129,6 @@ export function NavUser({
                 <DropdownMenuItem
                   onSelect={() => {
                     onNavigate?.();
-                    router.push("/library");
-                  }}
-                >
-                  <KocteauLibraryIcon className="size-4" />
-                  Library
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    onNavigate?.();
                     router.push("/notifications");
                   }}
                 >
@@ -175,7 +163,7 @@ export function NavUser({
 
             <NotificationsButton
               userId={profile.id}
-              initialUnreadCount={initialUnreadCount}
+              initialUnreadCount={0}
               initialNotifications={[]}
               contentSide="top"
               contentAlign="end"

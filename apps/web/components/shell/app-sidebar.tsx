@@ -1,30 +1,24 @@
 "use client";
 
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/components/brand/brand-logo";
 import { setAppRouteTransitionDirection } from "@/components/shell/app-route-transition";
 import {
-  KocteauActivityIcon,
   KocteauChevronLeftSmallIcon,
-  KocteauHealthIcon,
   KocteauHomeIcon,
   KocteauLibraryIcon,
   KocteauMusicLinksIcon,
   KocteauProfileIcon,
   KocteauReviewsIcon,
   KocteauSearchIcon,
-  KocteauStarterIcon,
   ReviewGlyphIcon,
 } from "@/components/icons/kocteau-icons";
 import PrefetchLink from "@/components/shared/prefetch-link";
 import { NavMain } from "@/components/shell/nav-main";
-import { NavSecondary } from "@/components/shell/nav-secondary";
 import { Kbd } from "@/components/ui/kbd";
 import { NavUser } from "@/components/shell/nav-user";
 import { OPEN_NEW_REVIEW_SHORTCUT_EVENT } from "@/hooks/use-global-shortcuts";
-import { notificationsUnreadCountKey } from "@/hooks/use-notifications";
 import {
   Sidebar,
   SidebarContent,
@@ -58,25 +52,19 @@ type AppSidebarProfile = {
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
   profile: AppSidebarProfile | null;
-  unreadCount?: number;
   isAuthenticated: boolean;
-  canAccessStudio: boolean;
-  canManageCurators: boolean;
 };
 
 function SidebarHeaderAction({
   label,
   shortcut,
   emphasis = false,
-  href,
   onClick,
   onIntent,
   children,
 }: {
   label: string;
   shortcut: string;
-  emphasis?: boolean;
-  href?: string;
   onClick?: () => void;
   onIntent?: () => void;
   children: ReactNode;
@@ -85,20 +73,9 @@ function SidebarHeaderAction({
   const tooltipSide = state === "collapsed" && !isMobile ? "right" : "bottom";
   const actionClassName = cn(
     "relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sidebar-foreground outline-hidden transition-[background-color,border-color,color] duration-[180ms] ease-[var(--kocteau-ease)] after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-[var(--kocteau-focus-ring)]",
-    emphasis
-      ? "border border-sidebar-border/58 bg-sidebar-accent/78 text-sidebar-foreground hover:border-sidebar-border/78 hover:bg-sidebar-accent/94"
-      : "border border-transparent bg-transparent text-sidebar-foreground/56 hover:text-sidebar-foreground",
+    "border border-sidebar-border/58 bg-sidebar-accent/78 text-sidebar-foreground hover:border-sidebar-border/78 hover:bg-sidebar-accent",
   );
-  const action = href ? (
-    <PrefetchLink
-      href={href}
-      aria-label={`${label} (${shortcut})`}
-      onClick={onClick}
-      className={actionClassName}
-    >
-      {children}
-    </PrefetchLink>
-  ) : (
+  const action = (
     <button
       type="button"
       aria-label={`${label} (${shortcut})`}
@@ -137,22 +114,13 @@ function SidebarHeaderAction({
 
 export default function AppSidebar({
   profile,
-  unreadCount: initialUnreadCount = 0,
   isAuthenticated,
-  canAccessStudio,
-  canManageCurators,
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname();
   const isSettingsRoute = pathname.startsWith("/settings");
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const previousPathnameRef = useRef(pathname);
-  const { data: unreadCount = initialUnreadCount } = useQuery<number>({
-    queryKey: notificationsUnreadCountKey,
-    queryFn: async () => initialUnreadCount,
-    enabled: false,
-    placeholderData: initialUnreadCount,
-  });
 
   const closeMobileSidebar = useCallback(() => {
     if (isMobile) {
@@ -201,49 +169,15 @@ export default function AppSidebar({
     },
   ];
 
-  const secondaryItems = isAuthenticated
-    ? [
-        {
-          title: "Library",
-          url: "/library",
-          icon: KocteauLibraryIcon,
-          isActive: pathname.startsWith("/library") || pathname.startsWith("/saved"),
-        },
-        {
-          title: "Activity",
-          url: "/notifications",
-          icon: KocteauActivityIcon,
-          isActive: pathname.startsWith("/notifications"),
-          badge: unreadCount,
-        },
-      ]
-    : [];
-  const studioItems = canAccessStudio
-    ? [
-        {
-          title: "Starter",
-          url: "/studio/starter",
-          icon: KocteauStarterIcon,
-          isActive: pathname.startsWith("/studio/starter"),
-        },
-        {
-          title: "Health",
-          url: "/studio/health",
-          icon: KocteauHealthIcon,
-          isActive: pathname.startsWith("/studio/health"),
-        },
-        ...(canManageCurators
-          ? [
-              {
-                title: "Curators",
-                url: "/studio/curators",
-                icon: KocteauStarterIcon,
-                isActive: pathname.startsWith("/studio/curators"),
-              },
-            ]
-          : []),
-      ]
-    : [];
+  if (isAuthenticated) {
+    mainItems.push({
+      title: "Library",
+      url: "/library",
+      icon: KocteauLibraryIcon,
+      isActive: pathname.startsWith("/library") || pathname.startsWith("/saved"),
+    });
+  }
+
   const settingsItems = [
     {
       title: "Profile",
@@ -308,51 +242,24 @@ export default function AppSidebar({
                 <BrandLogo priority iconClassName="h-5 w-5" />
               </PrefetchLink>
 
-              <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1.5">
-                <SidebarHeaderAction
-                  label="Search"
-                  shortcut="/"
-                  href="/search"
-                  onClick={closeMobileSidebar}
-                >
-                  <KocteauSearchIcon className="size-4" />
-                </SidebarHeaderAction>
-                <SidebarHeaderAction
-                  label="Create new review"
-                  shortcut="N"
-                  emphasis
-                  onClick={openNewReview}
-                  onIntent={() => { void import("@/components/reviews/new-review-dialog").catch(() => {}); }}
-                >
-                  <ReviewGlyphIcon className="size-4" />
-                </SidebarHeaderAction>
-              </div>
+              <SidebarHeaderAction
+                label="Create new review"
+                shortcut="N"
+                onClick={openNewReview}
+                onIntent={() => { void import("@/components/reviews/new-review-dialog").catch(() => {}); }}
+              >
+                <ReviewGlyphIcon className="size-4" />
+              </SidebarHeaderAction>
             </div>
           )}
         </SidebarHeader>
 
         <SidebarContent className="min-w-0 max-w-full gap-1.5 px-1 pb-2.5 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:pb-1.5">
-          {isSettingsRoute ? (
-            <NavMain
-              items={settingsItems}
-              label="Settings"
-              onNavigate={closeMobileSidebar}
-            />
-          ) : (
-            <>
-              <NavMain items={mainItems} onNavigate={closeMobileSidebar} />
-              {secondaryItems.length > 0 ? (
-                <NavSecondary
-                  items={secondaryItems}
-                  label="Yours"
-                  onNavigate={closeMobileSidebar}
-                />
-              ) : null}
-              {isAuthenticated && studioItems.length > 0 ? (
-                <NavSecondary items={studioItems} label="Studio" onNavigate={closeMobileSidebar} />
-              ) : null}
-            </>
-          )}
+          <NavMain
+            items={isSettingsRoute ? settingsItems : mainItems}
+            label={isSettingsRoute ? "Settings" : undefined}
+            onNavigate={closeMobileSidebar}
+          />
         </SidebarContent>
 
         {profile ? (
@@ -360,7 +267,6 @@ export default function AppSidebar({
             <NavUser
               profile={profile}
               onNavigate={closeMobileSidebar}
-              initialUnreadCount={unreadCount}
             />
           </SidebarFooter>
         ) : null}

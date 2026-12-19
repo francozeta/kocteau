@@ -12,7 +12,6 @@ import { RouteHeaderProvider } from "@/components/shell/route-header-context";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   getCurrentOnboardingState,
-  getStudioNavigation,
   getCurrentUserId,
   getCurrentViewerProfile,
 } from "@/lib/auth/server";
@@ -29,13 +28,11 @@ export default async function AppShell({
   children,
   variant = "feed",
 }: AppShellProps) {
-  const [userId, safeProfile, onboardingState, studio] = await Promise.all([
+  const [userId, safeProfile, onboardingState] = await Promise.all([
     getCurrentUserId(),
     getCurrentViewerProfile(),
     getCurrentOnboardingState(),
-    getStudioNavigation(),
   ]);
-  const initialUnreadCount = 0;
 
   if (userId && onboardingState && !onboardingState.profileOnboarded) {
     redirect("/onboarding");
@@ -103,13 +100,7 @@ export default async function AppShell({
           } as CSSProperties
         }
       >
-        <AppSidebar
-          profile={safeProfile}
-          unreadCount={initialUnreadCount}
-          isAuthenticated={isAuthenticated}
-          canAccessStudio={studio.canAccessStudio}
-          canManageCurators={studio.canManageCurators}
-        />
+        <AppSidebar profile={safeProfile} isAuthenticated={isAuthenticated} />
         <SidebarInset
           data-kocteau-document-canvas={isAuthenticated ? "app" : "shell"}
           className={cn(
