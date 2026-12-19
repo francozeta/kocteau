@@ -157,6 +157,7 @@ export default function Header({
   const standardHeader = (
     <header className={cn(
       "pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:pointer-events-auto md:static md:inset-auto md:top-auto md:z-10 md:flex-none md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)]",
+      pathname === "/" && "kocteau-feed-header md:relative md:shadow-none",
       isSearchRoute && "md:shadow-none",
       isMobileReviewRoute && "max-md:hidden",
       shouldUseContextualHeader && "max-md:hidden",

@@ -780,17 +780,6 @@
     }
   }
 
-  .kocteau-feed-tabs {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .kocteau-feed-tab-active {
-    background: color-mix(in oklch, var(--foreground) 7%, transparent);
-    box-shadow: none;
-  }
-
   .kocteau-rail-row {
     background: transparent;
     transition-duration: 160ms;
@@ -1445,6 +1434,62 @@
       transparent
     );
   }
+}
+
+/* Extend the header behind the portalled menu. The moving edge fades
+   before the next review, without resizing the four mobile blur layers. */
+.kocteau-feed-header::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(100% + 11.5rem);
+  pointer-events: none;
+  background: color-mix(in oklab, var(--kocteau-document-canvas) 66%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(black 0 61%, transparent);
+  mask-image: linear-gradient(black 0 61%, transparent);
+  transform: translateY(-68%);
+  opacity: 0;
+  transition: transform 190ms var(--kocteau-ease), opacity 150ms ease-out;
+}
+
+.kocteau-feed-header:has([data-feed-trigger][data-state="open"])::after {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition-duration: 320ms, 180ms;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .kocteau-feed-header::after { background: var(--kocteau-document-canvas); }
+}
+
+.kocteau-feed-options[data-state="open"] {
+  animation: none;
+}
+
+.kocteau-feed-options[data-state="open"] [role="menuitem"] {
+  animation: feed-option-in 240ms var(--kocteau-ease) 45ms backwards;
+}
+
+.kocteau-feed-options[data-state="open"] [role="menuitem"]:last-child {
+  animation-delay: 85ms;
+}
+
+.kocteau-feed-options[data-state="closed"] {
+  animation: feed-option-in 120ms ease-in reverse;
+}
+
+@keyframes feed-option-in {
+  from { opacity: 0; transform: translateY(-0.55rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kocteau-feed-header::after { transition: none; }
+  .kocteau-feed-options[data-state],
+  .kocteau-feed-options[data-state="open"] [role="menuitem"] { animation: none; }
 }
 
 /* Progressive mobile bottom haze: blur what's behind the docks without

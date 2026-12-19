@@ -60,7 +60,7 @@ export default function AuthenticatedFeedSurface({
   );
 
   return (
-    <section className="w-full max-w-5xl space-y-5 sm:space-y-6 lg:max-w-none lg:space-y-5">
+    <section data-feed-view={activeView} className="w-full max-w-5xl space-y-5 sm:space-y-6 lg:max-w-none lg:space-y-5">
       {present && feedSlot ? createPortal(
         <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />,
         feedSlot,

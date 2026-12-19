@@ -4,7 +4,7 @@
 
 - Canonical route: `app/(main)/page.tsx` (`/` with session); `/feed` retains only a compatibility redirect. Composition: `authenticated-feed-surface.tsx`.
 - Views and lists: `feed-view-tabs.tsx`, `feed-review-list.tsx`.
-- The current view opens a centered menu in the shell header. Preserve history and keyboard navigation.
+- The current view opens a centered menu in the shell header. The trigger expands the header blur behind the options. Keep the menu transparent and check keyboard navigation, reduced motion and Back.
 - Reads: `lib/queries/feed.ts`; client state: `queries/feed.ts`.
 
 ## Preserve
