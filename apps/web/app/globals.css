@@ -1521,9 +1521,13 @@ nav[data-compact]:not(:has(:focus-visible)) .kocteau-dock-label {
   [data-kocteau-mobile-sidebar-backdrop] {
     overflow: hidden;
     --drawer-fade: linear-gradient(to right, black 0 55%, transparent 100%);
+  }
+
+  /* Fading the parent would isolate both backdrop filters during motion. */
+  [data-kocteau-mobile-sidebar-backdrop]::before {
     opacity: calc(1 - var(--drawer-swipe-progress, 0));
     background: color-mix(in oklab, var(--sidebar) 30%, transparent);
-    transition-property: opacity;
+    transition: opacity var(--drawer-duration) var(--drawer-ease);
   }
 
   [data-kocteau-mobile-sidebar-backdrop][data-side="right"] {
@@ -1552,11 +1556,10 @@ nav[data-compact]:not(:has(:focus-visible)) .kocteau-dock-label {
   }
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    [data-kocteau-mobile-sidebar-backdrop] { background: var(--sidebar); }
+    [data-kocteau-mobile-sidebar-backdrop]::after { background: var(--sidebar); }
   }
 
-  [data-kocteau-mobile-sidebar-backdrop][data-starting-style],
-  [data-kocteau-mobile-sidebar-backdrop][data-ending-style] {
+  [data-kocteau-mobile-sidebar-backdrop]:is([data-starting-style], [data-ending-style])::before {
     opacity: 0;
   }
 
