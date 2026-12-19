@@ -8,6 +8,11 @@ In the three hours from 15:55 UTC the Worker recorded zero errors and 97 subrequ
 over 175 invocations, up from 64 over 156 in the three hours to 15:45 UTC.
 The traffic mix changed. No overall savings established.
 
+The Worker returns an empty 404 before rendering for GET/HEAD requests to root PHP
+filenames and the three unserved WordPress directories. Local replay matched 102 of
+114 distinct 404 paths from 19:00–20:00 UTC. The invocation still counts. Compare CPU
+on similar bursts before claiming savings. The WAF is unchanged.
+
 The [static review pilot](./.plan/publication-pilot.md) now targets a clean core preview build
 with synthetic content only. Verify deployed asset headers, removal and Worker bypass before
 considering live rows. Canonical HTML stays private. Signed-in latency is unverified.
