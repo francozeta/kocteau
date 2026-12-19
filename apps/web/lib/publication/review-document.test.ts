@@ -1,27 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
-import { projectPublicReview, renderReviewMarkdown, serveReviewDocument as serveDocument, type PublicReviewRow } from "./review-document.ts";
+import { exampleReview as row, reviewDemoAssets } from "../../scripts/review-demo.ts";
+import { projectPublicReview, renderReviewMarkdown, serveReviewDocument as serveDocument } from "./review-document.ts";
 const serveReviewDocument = (request: Request, read: Parameters<typeof serveDocument>[1]) => serveDocument(request, read, () => "known");
-const row: PublicReviewRow = {
-  "id": "abcdef12-3456-4000-8000-000000000001",
-  "title": "An example listening note",
-  "body": "This synthetic review contains enough words for the public editorial policy. It is not a real listener opinion. <b>Literal</b>.",
-  "rating": 4,
-  "created_at": "2026-12-17T00:00:00Z",
-  "updated_at": "2026-12-17T00:00:00Z",
-  "author": {
-    "username": "example",
-    "display_name": "Example",
-    "onboarded": true
-  },
-  "entities": {
-    "id": "12345678-1234-4000-8000-000000000001",
-    "type": "track",
-    "title": "Example track",
-    "artist_name": "Example artist"
-  }
-};
 const base = "https://core-integrity-kocteau.francozeta.workers.dev/publication/reviews/";
 const req = (suffix = "abcdef123456.md", options?: RequestInit) => new Request(base + suffix, options);
 test("public projection excludes private fields and quotes literal markup", () => {
@@ -65,9 +46,31 @@ test("ambiguity and dependency errors are retryable failures rather than empty s
   assert.equal(failed.headers.get("Retry-After"), "10");
   assert.equal((await serveReviewDocument(req(), async () => [{...row, id: row.entities!.id}])).status, 404);
 });
-test("static synthetic files match the public projection", async () => {
-  const root = new URL("../../public/publication-demo/", import.meta.url);
+test("one synthetic projection emits both formats only for the core preview", () => {
+  const site = new URL(base).origin;
+  for (const host of [undefined, "https://kocteau.com", site + ".example.org"]) {
+    assert.deepEqual(reviewDemoAssets(host), []);
+  }
+  const assets = reviewDemoAssets(site);
+  assert.deepEqual(assets.map(asset => asset.fileName), ["publication-demo/review.html", "publication-demo/review.md"]);
   const doc = projectPublicReview(row)!;
-  await assert.rejects(readFile(new URL("review.json", root), "utf8"), { code: "ENOENT" });
-  assert.equal(await readFile(new URL("review.md", root), "utf8"), renderReviewMarkdown(doc));
+  assert.equal(assets[1]!.source, renderReviewMarkdown(doc));
+  assert.ok(assets[0]!.source.includes(doc.canonical_url));
+  assert.match(assets[0]!.source, /&lt;b&gt;Literal&lt;\/b&gt;/);
+  assert.doesNotMatch(assets[0]!.source, /<script|<img|<iframe/i);
+});
+
+test("a fresh snapshot replaces both outputs and omits withdrawn or invalid rows", () => {
+  const site = new URL(base).origin;
+  const edited = { ...row, title: 'Changed <em>title</em>', viewer_id: "private-value" };
+  const revised = reviewDemoAssets(site, edited);
+  assert.equal(revised.length, 2);
+  for (const asset of revised) {
+    assert.match(asset.source, /Changed &lt;em&gt;title/);
+    assert.doesNotMatch(asset.source, /private-value|An example listening note/);
+  }
+  for (const withdrawn of [null, { ...row, author: null }, { ...row, entities: null },
+    { ...row, id: row.entities!.id }, { ...row, body: "<script>bad</script>" }]) {
+    assert.deepEqual(reviewDemoAssets(site, withdrawn), []);
+  }
 });

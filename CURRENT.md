@@ -1,17 +1,16 @@
 # Current Project State
 
-## Public catalog stabilization — 2026-12-18
+## Public catalog stabilization — 2026-12-19
 
-[PR #325](https://github.com/francozeta/kocteau/pull/325) shipped in `ba90846` at 07:33 Lima with 100% of Worker traffic. It reuses up to 32 successful non-cancellable provider reads per invocation and rejects malformed album and artist identifiers before lookup. The protected preview build passed. Authenticated runtime smoke and route-level savings remain unverified.
+[Track reviews first](./.plan/track-reviews-first.md) shipped in [#328](https://github.com/francozeta/kocteau/pull/328).
+[Resolver budgets](https://github.com/francozeta/kocteau/pull/329) shipped in `6bf31be`.
+In the three hours from 15:55 UTC the Worker recorded zero errors and 97 subrequests
+over 175 invocations, up from 64 over 156 in the three hours to 15:45 UTC.
+The traffic mix changed. No overall savings established.
 
-[PR #327](https://github.com/francozeta/kocteau/pull/327) landed in `8c81835`.
-The [previous evaluation](./.plan/track-recommendation-deferral.md) describes that version.
-
-[Track reviews first](./.plan/track-reviews-first.md) is in [draft PR #328](https://github.com/francozeta/kocteau/pull/328).
-The candidate puts reviews below the song, disables speculative card links
-and reuses stored artist identity. Four focused checks and a scoped type
-check passed. The first preview challenged anonymous requests. Check the compact layout
-on the new preview. Real account isolation and latency comparisons remain open. Use the linked plan for the preview steps.
+The [static review pilot](./.plan/publication-pilot.md) now targets a clean core preview build
+with synthetic content only. Verify deployed asset headers, removal and Worker bypass before
+considering live rows. Canonical HTML stays private. Signed-in latency is unverified.
 
 ## Historical production consolidation — 2026-12-17
 

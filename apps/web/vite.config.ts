@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { reviewDemoAssets } from "./scripts/review-demo";
 import vinext from "vinext";
 import { kvDataAdapter } from "@vinext/cloudflare/cache/kv-data-adapter";
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -30,6 +31,16 @@ function reportClientChunks(): Plugin {
 
 export default defineConfig({
   plugins: [
+    {
+      name: "kocteau-review-demo",
+      apply: "build",
+      generateBundle() {
+        if (this.environment.name !== "client") return;
+        for (const asset of reviewDemoAssets(process.env.NEXT_PUBLIC_SITE_URL)) {
+          this.emitFile({ type: "asset", ...asset });
+        }
+      },
+    },
     reportClientChunks(),
     patchCssModules({ exportMode: "default" }),
     // vinext auto-injects @mdx-js/rollup with plugins from next.config
