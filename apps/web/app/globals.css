@@ -822,11 +822,6 @@
     --kocteau-carousel-mask-from-r: calc(100% - 1.25rem);
   }
 
-  .kocteau-sidebar-note {
-    background: color-mix(in oklch, var(--foreground) 5%, transparent);
-    box-shadow: none;
-  }
-
   .kocteau-sidebar-label,
   .kocteau-sidebar-shortcut,
   .kocteau-sidebar-avatar,

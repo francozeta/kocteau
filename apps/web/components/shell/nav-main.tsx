@@ -25,7 +25,7 @@ type NavMainItem = {
 
 export function NavMain({
   items,
-  label = "Listen",
+  label,
   onNavigate,
 }: {
   items: NavMainItem[];
@@ -34,7 +34,7 @@ export function NavMain({
 }) {
   return (
     <SidebarGroup className="px-0">
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {label ? <SidebarGroupLabel>{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (

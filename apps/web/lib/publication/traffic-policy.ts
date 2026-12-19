@@ -8,7 +8,7 @@ export function isExpandedTrack(url: URL) {
   return /^\/tracks\/[^/]+\/?$/.test(url.pathname) && url.searchParams.getAll("musicMap").join(" ") === "full";
 }
 
-export function isTrackMusicMap(pathname: string) {
+function isTrackMusicMap(pathname: string) {
   return /^\/api\/tracks\/[^/]+\/music-map\/?$/.test(pathname);
 }
 
@@ -69,14 +69,9 @@ export function deniedPublicRead(request: Request): 404 | null {
   if (malformedProviderPath(path) || malformedPublicDocumentPath(path)) return 404;
   const agent = request.headers.get("user-agent") ?? "";
   const crawler = /bot|crawler|spider|slurp|ahrefs|semrush|chatgpt-user/i.test(agent);
-  const musicMap = isTrackMusicMap(path);
-  if (musicMap) {
-    const slugPath = path.slice("/api".length).replace(/\/music-map\/?$/, "");
-    if (malformedPublicDocumentPath(slugPath) || url.search ||
-        request.headers.get("x-kocteau-music-map") !== "1" ||
-        request.headers.has("rsc") || request.headers.get("sec-fetch-site") === "cross-site") return 404;
-  }
-  if ((musicMap || isExpandedTrack(url)) && (crawler || request.method !== "GET" ||
+  // Retired endpoint. Stale clients must stop before application or provider reads.
+  if (isTrackMusicMap(path)) return 404;
+  if (isExpandedTrack(url) && (crawler || request.method !== "GET" ||
       request.headers.has("next-router-prefetch") ||
       /\bprefetch\b/.test([request.headers.get("purpose"), request.headers.get("sec-purpose")].join(" ")))) return 404;
   // Live interactive search and provider resolver paths are not indexable.

@@ -32,27 +32,17 @@ persist its null fallback, so another render can recover. The isolated
 [provider verifier](../../tests/load/verify-provider-cache.mjs) checks cold/warm
 reads, distinct identities, successful absence and failure recovery.
 
-Recommendation sources run in independent local/catalog lanes and join before the
-existing ranking and canonical-link resolution. Passing `tags: []` means tags were
-already resolved; omit `tags` to request a lookup. Source failures keep the existing
-partial fallback behavior.
+The track hero leads directly to #reviews. Keep one provider action, the
+review button and named library/share controls. Mirror the cover and title
+grid in the [loading skeleton](../shell/route-loading-skeletons.tsx). Count and mean use the existing
+public summary. No track recommendation fetch or map endpoint is active.
+Old musicMap queries retain their indexing policy. The former ranking
+experiment is documented in [the evaluation record](../../../../.plan/track-recommendation-deferral.md).
 
-Canonical track HTML streams local recommendations. The “Explore more tracks”
-button requests the public Music map from `/api/tracks/{slug}/music-map` with
-an explicit intent header. The endpoint uses the expensive-read limit and
-the same tagged public identity, artist and taste-tag entries as the page.
-It ranks local, related and deep-cut candidates together on the server.
-Link lookup covers only visible remote winners. The optional request reads
-no viewer state and leaves the track and reviews mounted.
-
-The browser records `?musicMap=full#music-map` in history after a response.
-Back hides the result and Forward restores it within the mounted page.
-Opening that URL directly serves the local map and a noindex document.
-Provider failures retain completed artists and albums. Explicit retry reuses
-upstream successes and leaves the current page in place.
-
-See [the evaluation record](../../../../.plan/track-recommendation-deferral.md)
-for the fixture counts and outstanding preview acceptance gates.
+[Catalog page data](../../lib/catalog/page-data.ts) reuses the stored artist name
+and picture for canonical pages. Missing artwork allows a provider lookup.
+Album credits may fall back to the stored artist name. Only Deezer identities
+enter Deezer shelves. A local artist UUID is never a provider artist ID.
 
 Known cover dimensions keep layout stable. Catalog decisions
 live in [catalog research](../../../../docs/knowledge-layer.md).

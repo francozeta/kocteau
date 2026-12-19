@@ -98,8 +98,8 @@ export function LibraryPageLoadingSkeleton() {
 
 export function ReviewsPageLoadingSkeleton() {
   return (
-    <LoadingSection label="Loading reviews" className="max-w-3xl gap-6">
-      <PageHeadingSkeleton compact />
+    <LoadingSection label="Loading reviews" className="max-w-3xl gap-5">
+      <SkeletonLine className="h-9 w-48" />
       <ReviewCardSkeleton />
       <ReviewCardSkeleton />
     </LoadingSection>
@@ -134,15 +134,16 @@ export function ReviewPageLoadingSkeleton() {
 
 export function TrackPageLoadingSkeleton() {
   return (
-    <LoadingSection label="Loading track" className="max-w-6xl gap-7">
-      <div aria-hidden="true" className="grid gap-5 md:grid-cols-[10rem_minmax(0,1fr)] md:items-center">
-        <Skeleton className="mx-auto size-[min(54vw,10rem)] rounded-[1rem] bg-muted-foreground/[0.1] md:mx-0" />
-        <div className="space-y-3">
-          <SkeletonLine className="h-9 w-[min(26rem,82%)] bg-muted-foreground/[0.17]" />
-          <SkeletonLine className="w-40" />
-          <SkeletonLine className="w-56 bg-muted-foreground/[0.08]" />
+    <LoadingSection label="Loading track" className="max-w-6xl gap-5">
+      <div aria-hidden="true" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 pb-4 md:gap-x-5">
+        <Skeleton className="size-24 rounded-xl md:row-span-2 md:size-36" />
+        <div className="space-y-3 md:self-end">
+          <SkeletonLine className="h-7 w-4/5 max-w-80" />
+          <SkeletonLine className="w-1/2 max-w-40" />
         </div>
+        <SkeletonLine className="col-span-full h-10 w-36 rounded-xl md:col-span-1 md:col-start-2 md:self-start" />
       </div>
+      <SkeletonLine className="h-6 w-24" />
       <ReviewCardSkeleton />
     </LoadingSection>
   );

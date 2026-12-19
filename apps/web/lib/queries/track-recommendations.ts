@@ -7,13 +7,11 @@ import {
 import {
   getDeezerErrorDetails,
   getDeezerTrack,
-  isDeezerProviderId,
   type DeezerTrackResult,
 } from "@/lib/deezer";
 import { measureServerTask } from "@/lib/perf";
 import {
   getEntityTasteTags,
-  type EntityPage,
   type EntityTasteTag,
 } from "@/lib/queries/entities";
 import {
@@ -22,8 +20,6 @@ import {
   type TrackRecommendationCandidate,
   type TrackRecommendationGroup,
 } from "@/lib/recommendations/track-recommendation-ranking";
-import { getArtistPageById } from "@/lib/queries/artists";
-import { markTrackRecommendations } from "@/lib/runtime/catalog-measurement";
 import { supabasePublic } from "@/lib/supabase/public";
 import { buildEntityCanonicalPath } from "@/lib/seo-routes";
 
@@ -607,31 +603,4 @@ export async function getTrackRecommendations({
       resolveCatalogContext,
     },
   );
-}
-
-export function canExpandTrackMusicMap(entity: EntityPage) {
-  return entity.type === "track" && entity.provider === "deezer" && isDeezerProviderId(entity.provider_id);
-}
-
-export async function getTrackMusicMap(entity: EntityPage, expanded = false) {
-  const artist = expanded && entity.artist_id ? await getArtistPageById(entity.artist_id) : null;
-  const contextArtist = artist?.provider === "deezer" && isDeezerProviderId(artist.provider_id)
-    ? { id: artist.provider_id, name: artist.name, fan_count: null }
-    : null;
-  let providerFailed = false;
-  const groups = await getTrackRecommendations({
-    currentEntityId: entity.id,
-    currentProviderId: entity.provider_id,
-    title: entity.title,
-    artistName: entity.artist_name,
-    contextArtist,
-    includeRelatedCandidates: expanded,
-    includeDeepCuts: expanded,
-    resolveLocalLinks: expanded,
-    signal: expanded ? AbortSignal.timeout(4_500) : undefined,
-    onProviderError: expanded ? () => { providerFailed = true; } : undefined,
-    visiblePerGroup: 3,
-  });
-  markTrackRecommendations(groups.reduce((count, group) => count + group.recommendations.length, 0), providerFailed);
-  return { groups, providerFailed };
 }

@@ -14,8 +14,11 @@
 - Search seed URLs share the `/search` transition key: they update the existing
   canvas/header rather than crossfading two complete Search routes. Exiting
   Search components release shell portals immediately; portals are outside the
-  fading route container and would otherwise overlap the next header. Other
-  routes retain their existing transition keys and motion.
+  fading route container and would otherwise overlap the next header.
+- Reviews, individual reviews and canonical tracks share one transition key.
+  Keep a single live router outlet on this path so an exiting view cannot
+  duplicate the incoming heading, editor or JSON-LD. The route marker keeps
+  the actual pathname. Check review → track → Back in WebKit.
 - The deferred composer mounts on the review event or `compose=1` URL state.
 - Omit `initialSelection` when no event selection exists so the dialog reads URL
   state. Explicit `null` switches off URL initialization.

@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { isTrackMusicMap } from "../publication/traffic-policy";
 
 type Counts = {
   providerLogical: number;
@@ -14,14 +13,10 @@ type Counts = {
   trackDataCacheFill: number;
 };
 type Sample = Counts & {
-  expanded: boolean;
-  navigation: "document" | "rsc" | "music-map";
+  navigation: "document" | "rsc";
   session: "guest" | "authenticated" | "unknown";
   started: number;
   primaryMs: number | null;
-  recommendationsMs: number | null;
-  visibleRecommendations: number;
-  partialProvider: boolean;
 };
 const key = Symbol.for("kocteau.catalog-preview.v1");
 const globals = globalThis as typeof globalThis & { [key]?: AsyncLocalStorage<Sample> };
@@ -49,25 +44,13 @@ export function markTrackPrimary(authenticated: boolean) {
   }
 }
 
-export function markTrackRecommendations(count: number, partial: boolean) {
-  const sample = samples.getStore();
-  if (sample) {
-    sample.recommendationsMs = performance.now() - sample.started;
-    sample.visibleRecommendations = count;
-    sample.partialProvider = partial;
-  }
-}
-
 /** Preview-only. Worker observability supplies invocation CPU, independently of wall time. */
 export async function measureCatalogRequest(request: Request, run: () => Promise<Response>) {
   const url = new URL(request.url);
-  const expanded = isTrackMusicMap(url.pathname);
-  if (!expanded && !/^\/tracks\/[^/]+\/?$/.test(url.pathname)) return run();
+  if (!/^\/tracks\/[^/]+\/?$/.test(url.pathname)) return run();
   const sample: Sample = {
-    expanded,
-    navigation: expanded ? "music-map" : request.headers.has("rsc") ? "rsc" : "document",
+    navigation: request.headers.has("rsc") ? "rsc" : "document",
     session: "unknown", started: performance.now(), primaryMs: null,
-    recommendationsMs: null, visibleRecommendations: 0, partialProvider: false,
     providerLogical: 0, providerReuse: 0, providerFetch: 0, providerFetchMs: 0,
     publicPostgrestFetch: 0, publicPostgrestMs: 0, privatePostgrestFetch: 0, authFetch: 0,
     trackDataCacheRead: 0, trackDataCacheFill: 0,

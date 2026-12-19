@@ -58,12 +58,18 @@ export function setAppRouteTransitionDirection(direction: Direction) {
   );
 }
 
+// Crossfading two live router outlets can mount the incoming document twice.
+function routeTransitionKey(pathname: string) {
+  if (pathname === "/search" || pathname.startsWith("/search/")) return "/search";
+  if (pathname === "/reviews" || pathname.startsWith("/reviews/") || pathname.startsWith("/tracks/")) {
+    return "/reviews";
+  }
+  return pathname;
+}
+
 export default function AppRouteTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  // Seed URLs update one canvas; crossfading complete Search routes would let
-  // both their portals occupy the same shell header during Back/Forward.
-  const transitionKey = pathname === "/search" || pathname.startsWith("/search/")
-    ? "/search" : pathname;
+  const transitionKey = routeTransitionKey(pathname);
   const shouldReduceMotion = useReducedMotion();
   const [direction, setDirection] = useState<Direction>(1);
   const transitionContext: TransitionContext = {
@@ -81,11 +87,7 @@ export default function AppRouteTransition({ children }: { children: ReactNode }
     }
 
     function handleHistoryNavigation() {
-      const nextPath = window.location.pathname;
-      const withinSearch =
-        transitionKey === "/search" &&
-        (nextPath === "/search" || nextPath.startsWith("/search/"));
-      setDirection(withinSearch ? 1 : -1);
+      setDirection(routeTransitionKey(window.location.pathname) === transitionKey ? 1 : -1);
     }
 
     window.addEventListener(routeTransitionDirectionEvent, handleDirection);

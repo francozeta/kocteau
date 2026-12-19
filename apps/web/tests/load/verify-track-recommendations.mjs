@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { startJourneyFixture } from "./fixtures/journey-tracing-upstreams.mjs";
 
-const [revision = "candidate", root = resolve(import.meta.dirname, "../../../..")] = process.argv.slice(2);
-assert.ok(["baseline", "rejected", "corrected", "candidate", "serve"].includes(revision));
+const [revision = "reviews", root = resolve(import.meta.dirname, "../../../..")] = process.argv.slice(2);
+assert.ok(["reviews", "baseline", "rejected", "corrected", "candidate", "serve"].includes(revision));
 const serve = revision === "serve";
 const webRoot = resolve(root, "apps/web");
 const require = createRequire(resolve(webRoot, "package.json"));
@@ -144,6 +144,61 @@ try {
       const scripts = await page.evaluate(() => performance.getEntriesByType("resource")
         .filter(resource => new URL(resource.name).pathname.endsWith(".js"))
         .reduce((size, resource) => size + resource.encodedBodySize, 0));
+      async function switchAccounts() {
+        await page.getByRole("button", { name: /Fixture listener.*fixture-listener/i }).click();
+        await page.getByRole("menuitem", { name: "Log out" }).click();
+        await Promise.all([
+          page.waitForURL("**/login"),
+          page.getByRole("alertdialog").getByRole("button", { name: "Log out" }).click(),
+        ]);
+        assert.ok(!(await context.cookies()).some(cookie => cookie.name.startsWith("sb-")));
+        await page.goto(origin + trackPath);
+        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+        await context.addCookies(await viewerCookies(fixture.secondAccessToken));
+        await page.reload();
+        await page.getByRole("button", { name: /Second listener.*second-listener/i }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+      }
+      async function checkMobileBack() {
+        // An ordinary Link into the track must keep Back and the canonical URL working on mobile.
+        if (width === 390 && !verifyRecovery) {
+          await page.goto(origin + reviewPath);
+          await page.locator('a[href="' + trackPath + '"]:visible').first().click();
+          await page.waitForURL("**" + trackPath);
+          await page.waitForLoadState("networkidle");
+          await page.goBack();
+          await page.waitForURL("**" + reviewPath);
+        }
+      }
+      if (revision === "reviews") {
+        assert.equal(initial.provider, 0);
+        assert.ok(initial.publicSql <= 4, JSON.stringify(initialQueries));
+        assert.doesNotMatch(JSON.stringify(initialQueries), /entity_preference_tags/);
+        assert.equal(await page.locator("#music-map, #track-routes-title").count(), 0);
+        assert.equal(await page.locator('#reviews article[id^="review-"]').count(), 2);
+        assert.match(await page.locator("#track-reviews-title").innerText(), /Reviews\s*2/);
+        assert.ok(await page.locator("#reviews").getByText(/4\.0 \/ 5/).isVisible());
+        await checkMobileBack();
+        if (width === 390 && !authenticated) {
+          await page.goto(origin + "/reviews", { waitUntil: "networkidle" });
+          const cards = page.locator('article[id^="review-"]');
+          const link = cards.last().locator('a[href="' + trackPath + '"]:visible').first();
+          await link.scrollIntoViewIfNeeded();
+          const top = await link.evaluate(el => el.getBoundingClientRect().top);
+          await link.click();
+          await page.waitForURL("**" + trackPath);
+          await page.locator("#track-reviews-title").waitFor();
+          await page.goBack();
+          await page.waitForURL(origin + "/reviews");
+          await page.waitForLoadState("networkidle");
+          const restored = await link.evaluate(el => el.getBoundingClientRect().top);
+          assert.ok(Math.abs(restored - top) <= 24, JSON.stringify({ top, restored }));
+        }
+        if (verifyAccounts) await switchAccounts();
+        console.log(JSON.stringify({ revision, authenticated, width, initial, initialQueries, heroMs, scripts }));
+        await context.close();
+        continue;
+      }
       const firstExpansionQuery = fixture.state.readQueries.length;
       const expandStart = await snapshot();
       const t1 = performance.now();
@@ -202,31 +257,11 @@ try {
           await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
           assert.equal(trackNavigation.length, 1);
         }
-        // An ordinary Link into the track must keep Back and the canonical URL working on mobile.
-        if (width === 390 && !verifyRecovery) {
-          await page.goto(origin + reviewPath);
-          await page.locator('a[href="' + trackPath + '"]:visible').first().click();
-          await page.waitForURL("**" + trackPath);
-          await page.waitForLoadState("networkidle");
-          await page.goBack();
-          await page.waitForURL("**" + reviewPath);
-        }
+        await checkMobileBack();
       }
       console.log(JSON.stringify({ revision, authenticated, width, initial, expansion, initialQueries, expansionQueries, heroMs, mapMs, scripts, groups, tracks }));
       if (verifyAccounts) {
-        await page.getByRole("button", { name: /Fixture listener.*fixture-listener/i }).click();
-        await page.getByRole("menuitem", { name: "Log out" }).click();
-        await Promise.all([
-          page.waitForURL("**/login"),
-          page.getByRole("alertdialog").getByRole("button", { name: "Log out" }).click(),
-        ]);
-        assert.ok(!(await context.cookies()).some(cookie => cookie.name.startsWith("sb-")));
-        await page.goto(origin + trackPath);
-        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
-        await context.addCookies(await viewerCookies(fixture.secondAccessToken));
-        await page.reload();
-        await page.getByRole("button", { name: /Second listener.*second-listener/i }).waitFor();
-        assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+        await switchAccounts();
         const before = await snapshot();
         await page.getByRole("button", { name: "Explore more tracks" }).click();
         await page.getByRole("heading", { name: "Go deeper", exact: true }).waitFor();
