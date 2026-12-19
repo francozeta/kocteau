@@ -1,8 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { FeedRouteShelfSkeleton } from "@/components/feed/feed-loading-skeletons";
-import FeedInRotationShelf from "@/components/feed/feed-in-rotation-shelf";
+import { useCallback, useEffect, useState } from "react";
 import FeedReviewList from "@/components/feed/feed-review-list";
 import FeedViewTabs from "@/components/feed/feed-view-tabs";
 import {
@@ -11,14 +9,15 @@ import {
   type FeedView,
 } from "@/lib/feed-view";
 import type { CurrentViewerProfile } from "@/lib/auth/server";
-import type { StarterTrack } from "@/lib/starter";
+import { createPortal } from "react-dom";
+import { useRouteHeader } from "@/components/shell/route-header-context";
+import { useIsPresent } from "motion/react";
 import type { FeedBundleQueryData } from "@/queries/feed";
 
 type AuthenticatedFeedSurfaceProps = {
   initialView: Exclude<FeedView, "latest">;
-  initialPage: FeedBundleQueryData;
+  initialPage: FeedBundleQueryData | null;
   viewer: CurrentViewerProfile | null;
-  starterTracks: Promise<StarterTrack[]>;
 };
 
 function readViewFromLocation() {
@@ -30,8 +29,9 @@ export default function AuthenticatedFeedSurface({
   initialView,
   initialPage,
   viewer,
-  starterTracks,
 }: AuthenticatedFeedSurfaceProps) {
+  const { feedSlot } = useRouteHeader();
+  const present = useIsPresent();
   const [activeView, setActiveView] = useState(initialView);
 
   useEffect(() => {
@@ -61,20 +61,9 @@ export default function AuthenticatedFeedSurface({
 
   return (
     <section className="w-full max-w-5xl space-y-5 sm:space-y-6 lg:max-w-none lg:space-y-5">
-      <div className="lg:hidden">
-        <FeedViewTabs
-          activeView={activeView}
-          fullWidth
-          onViewChange={handleViewChange}
-        />
-      </div>
-      <div className="hidden max-w-[44rem] justify-start lg:flex">
-        <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />
-      </div>
-      {activeView === "for-you" ? (
-        <Suspense fallback={<FeedRouteShelfSkeleton desktop />}>
-          <FeedInRotationShelf tracks={starterTracks} />
-        </Suspense>
+      {present && feedSlot ? createPortal(
+        <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />,
+        feedSlot,
       ) : null}
       <div className="w-full space-y-4">
         <FeedReviewList
@@ -82,8 +71,6 @@ export default function AuthenticatedFeedSurface({
           initialPage={activeView === initialView ? initialPage : undefined}
           isAuthenticated
           viewer={viewer}
-          starterTracks={starterTracks}
-          showReviewCta={false}
         />
       </div>
     </section>

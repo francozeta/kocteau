@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { Suspense, use, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/components/brand/brand-logo";
@@ -59,8 +59,8 @@ type AppSidebarProfile = {
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
   profile: AppSidebarProfile | null;
   unreadCount?: number;
-  canAccessStudio?: boolean;
-  canManageCurators?: boolean;
+  isAuthenticated: boolean;
+  curationAccess: Promise<[boolean, boolean]>;
 };
 
 function SidebarHeaderAction({
@@ -134,11 +134,46 @@ function SidebarHeaderAction({
   );
 }
 
+function StudioNavigation({ access, onNavigate }: {
+  access: Promise<[boolean, boolean]>;
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  const [canAccessStudio, canManageCurators] = use(access);
+  const studioItems = canAccessStudio
+    ? [
+        {
+          title: "Starter",
+          url: "/studio/starter",
+          icon: KocteauStarterIcon,
+          isActive: pathname.startsWith("/studio/starter"),
+        },
+        {
+          title: "Health",
+          url: "/studio/health",
+          icon: KocteauHealthIcon,
+          isActive: pathname.startsWith("/studio/health"),
+        },
+        ...(canManageCurators
+          ? [
+              {
+                title: "Curators",
+                url: "/studio/curators",
+                icon: KocteauStarterIcon,
+                isActive: pathname.startsWith("/studio/curators"),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  return studioItems.length ? <NavSecondary items={studioItems} label="Studio" onNavigate={onNavigate} /> : null;
+}
+
 export default function AppSidebar({
   profile,
   unreadCount: initialUnreadCount = 0,
-  canAccessStudio = false,
-  canManageCurators = false,
+  isAuthenticated,
+  curationAccess,
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname();
@@ -181,9 +216,9 @@ export default function AppSidebar({
   const mainItems = [
     {
       title: "Feed",
-      url: profile ? "/" : "/home",
+      url: isAuthenticated ? "/" : "/home",
       icon: KocteauHomeIcon,
-      isActive: profile ? pathname === "/" : pathname === "/home",
+      isActive: isAuthenticated ? pathname === "/" : pathname === "/home",
     },
     {
       title: "Search",
@@ -199,7 +234,7 @@ export default function AppSidebar({
     },
   ];
 
-  const secondaryItems = profile
+  const secondaryItems = isAuthenticated
     ? [
         {
           title: "Library",
@@ -214,32 +249,6 @@ export default function AppSidebar({
           isActive: pathname.startsWith("/notifications"),
           badge: unreadCount,
         },
-      ]
-    : [];
-  const studioItems = canAccessStudio
-    ? [
-        {
-          title: "Starter",
-          url: "/studio/starter",
-          icon: KocteauStarterIcon,
-          isActive: pathname.startsWith("/studio/starter"),
-        },
-        {
-          title: "Health",
-          url: "/studio/health",
-          icon: KocteauHealthIcon,
-          isActive: pathname.startsWith("/studio/health"),
-        },
-        ...(canManageCurators
-          ? [
-              {
-                title: "Curators",
-                url: "/studio/curators",
-                icon: KocteauStarterIcon,
-                isActive: pathname.startsWith("/studio/curators"),
-              },
-            ]
-          : []),
       ]
     : [];
   const settingsItems = [
@@ -297,7 +306,7 @@ export default function AppSidebar({
           ) : (
             <div className="flex min-h-10 items-center justify-between gap-2 px-1.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-1.5 group-data-[collapsible=icon]:px-0">
               <PrefetchLink
-                href={profile ? "/" : "/home"}
+                href={isAuthenticated ? "/" : "/home"}
                 onClick={closeMobileSidebar}
                 queryWarmup={{ kind: "feed" }}
                 aria-label="Kocteau home"
@@ -346,12 +355,10 @@ export default function AppSidebar({
                   onNavigate={closeMobileSidebar}
                 />
               ) : null}
-              {studioItems.length > 0 ? (
-                <NavSecondary
-                  items={studioItems}
-                  label="Studio"
-                  onNavigate={closeMobileSidebar}
-                />
+              {isAuthenticated ? (
+                <Suspense fallback={null}>
+                  <StudioNavigation access={curationAccess} onNavigate={closeMobileSidebar} />
+                </Suspense>
               ) : null}
             </>
           )}

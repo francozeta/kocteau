@@ -7,7 +7,6 @@ import { getAuthenticatedFeedView } from "@/lib/feed-view";
 import { createPageMetadata } from "@/lib/metadata";
 import { measureServerTask } from "@/lib/perf";
 import { getFeedPageBundle } from "@/lib/queries/feed";
-import { getStarterTracksForSurface } from "@/lib/queries/starter";
 
 export const dynamic = "force-dynamic";
 
@@ -33,18 +32,12 @@ export default async function FeedPage({
   }
 
   const activeView = getAuthenticatedFeedView(params.view);
-  const starterTracks = getStarterTracksForSurface({
-    viewerId: userId,
-    limit: 6,
-    surface: "home",
-    contextKey: "home",
-  }).catch(() => []);
   const { feedPage, viewerProfile } = await measureServerTask(
     "getAuthenticatedFeedData",
     async () => {
       const feedPagePromise = getFeedPageBundle(userId, activeView, {
         includeActiveUsers: false,
-      });
+      }).catch(() => null);
       const viewerProfilePromise = getCurrentViewerProfile();
       const [feedPage, viewerProfile] = await Promise.all([
         feedPagePromise,
@@ -54,7 +47,7 @@ export default async function FeedPage({
     },
     { route: "/", view: activeView },
   );
-  const feedData = {
+  const feedData = feedPage && {
     view: feedPage.view,
     nextCursor: feedPage.nextCursor,
     activeUsers: [],
@@ -72,7 +65,6 @@ export default async function FeedPage({
         initialView={activeView}
         initialPage={feedData}
         viewer={viewerProfile}
-        starterTracks={starterTracks}
       />
     </>
   );

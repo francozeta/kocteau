@@ -37,6 +37,8 @@ export type DetailHeaderState = {
 } | null;
 
 type RouteHeaderContextValue = {
+  feedSlot: HTMLDivElement | null;
+  setFeedSlot: (slot: HTMLDivElement | null) => void;
   detailHeader: DetailHeaderState;
   setDetailHeader: Dispatch<SetStateAction<DetailHeaderState>>;
 };
@@ -44,14 +46,17 @@ type RouteHeaderContextValue = {
 const RouteHeaderContext = createContext<RouteHeaderContextValue | null>(null);
 
 export function RouteHeaderProvider({ children }: { children: ReactNode }) {
+  const [feedSlot, setFeedSlot] = useState<HTMLDivElement | null>(null);
   const [detailHeader, setDetailHeader] = useState<DetailHeaderState>(null);
 
   const value = useMemo(
     () => ({
+      feedSlot,
+      setFeedSlot,
       detailHeader,
       setDetailHeader,
     }),
-    [detailHeader],
+    [detailHeader, feedSlot],
   );
 
   return (

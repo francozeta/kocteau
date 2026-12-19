@@ -1,5 +1,13 @@
 # Current Project State
 
+## Reviews-only feed preview
+
+The authenticated feed removes starter reads and uses a centered view menu.
+Verified identity controls signed-in navigation independently of profile availability.
+Check first load, a missing profile, account switching, menu history, and retry on
+a slow connection in the protected preview before promotion. Real login and latency
+remain unverified. See [Feed](apps/web/components/feed/README.md).
+
 ## Public catalog stabilization — 2026-12-19
 
 [Track reviews first](./.plan/track-reviews-first.md) shipped in [#328](https://github.com/francozeta/kocteau/pull/328).

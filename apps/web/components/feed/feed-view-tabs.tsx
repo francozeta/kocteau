@@ -1,89 +1,37 @@
 "use client";
 
-import type { MouseEvent } from "react";
-import Link from "next/link";
+import { KocteauHomeIcon, KocteauProfileIcon, KocteauActivityIcon } from "@/components/icons/kocteau-icons";
+import { IconChevronDown } from "@/components/ui/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { FeedView } from "@/lib/feed-view";
-import { getFeedViewHref } from "@/lib/feed-view";
-import { cn } from "@/lib/utils";
 
-const feedViews: Array<{
-  value: FeedView;
-  label: string;
-}> = [
-  {
-    value: "for-you",
-    label: "For You",
-  },
-  {
-    value: "following",
-    label: "Following",
-  },
-  {
-    value: "top-rated",
-    label: "Trending",
-  },
-];
+const views = [
+  { value: "for-you", label: "For You", Icon: KocteauHomeIcon },
+  { value: "following", label: "Following", Icon: KocteauProfileIcon },
+  { value: "top-rated", label: "Trending", Icon: KocteauActivityIcon },
+] as const;
 
-type FeedViewTabsProps = {
-  activeView: FeedView;
-  fullWidth?: boolean;
-  className?: string;
-  onViewChange?: (view: FeedView) => void;
-};
-
-export default function FeedViewTabs({
-  activeView,
-  fullWidth = false,
-  className,
-  onViewChange,
-}: FeedViewTabsProps) {
-  function handleViewClick(
-    event: MouseEvent<HTMLAnchorElement>,
-    view: FeedView,
-  ) {
-    if (
-      !onViewChange ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    onViewChange(view);
-  }
-
+export default function FeedViewTabs({ activeView, onViewChange }: {
+  activeView: Exclude<FeedView, "latest">;
+  onViewChange: (view: FeedView) => void;
+}) {
+  const current = views.find(view => view.value === activeView)!;
   return (
-    <div
-      className={cn(
-        "kocteau-feed-tabs relative grid min-w-0 grid-cols-3 gap-1 overflow-visible rounded-full p-0.5",
-        fullWidth ? "w-full" : "w-full max-w-[17.25rem] lg:w-[17.25rem]",
-        className,
-      )}
-    >
-      {feedViews.map((view) => {
-        const isActive = activeView === view.value;
-
-        return (
-          <Link
-            key={view.value}
-            href={getFeedViewHref(view.value)}
-            prefetch={false}
-            onClick={(event) => handleViewClick(event, view.value)}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "relative z-10 inline-flex h-8 items-center justify-center rounded-full px-2.5 text-[13px] font-medium text-muted-foreground/78 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-0",
-              fullWidth ? "min-w-0 px-2" : "min-w-[5.1rem]",
-              isActive ? "kocteau-feed-tab-active text-foreground" : "hover:text-foreground",
-            )}
-          >
-            <span className={cn("relative z-10", fullWidth && "truncate")}>{view.label}</span>
-          </Link>
-        );
-      })}
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="group flex h-11 items-center gap-1.5 rounded-full px-3 text-[1.05rem] font-medium tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {current.label}
+          <IconChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="center" sideOffset={5} className="w-44 rounded-2xl border-white/10 bg-popover/95 p-1.5 shadow-xl backdrop-blur-xl">
+        {views.filter(view => view !== current).map(({ value, label, Icon }) => (
+          <DropdownMenuItem key={value} onSelect={() => onViewChange(value)} className="min-h-11 gap-3 rounded-xl px-3 text-[0.95rem]">
+            <Icon className="size-5" />
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

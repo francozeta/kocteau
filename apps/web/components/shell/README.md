@@ -48,3 +48,10 @@ Keep the original navigation links, visual tokens, and desktop sidebar.
 - Validate iPhone Safari/Brave, rapid reversals, outside tap, keyboard/VoiceOver,
   safe areas, landscape, Search WebGL, dock and desktop before merging.
 - The previous underlay experiment remains recorded in PR #299.
+
+## Feed session
+
+Use the verified account ID for signed-in navigation. The optional profile supplies
+the avatar and public link. While unavailable, route the account control to profile
+settings. Studio links resolve separately under Suspense and grant no permissions.
+The feed owns its centered menu via the header slot and releases it on exit.

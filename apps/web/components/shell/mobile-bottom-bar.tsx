@@ -6,6 +6,7 @@ import Link from "@/components/shared/prefetch-link";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import {
+  KocteauProfileIcon,
   KocteauHomeIcon,
   KocteauLibraryIcon,
   KocteauReviewsIcon,
@@ -25,6 +26,7 @@ const ReviewCommentDock = dynamic(
 );
 
 type MobileBottomBarProps = {
+  isAuthenticated: boolean;
   profile: {
     id: string;
     username: string;
@@ -115,7 +117,7 @@ function NavTab({
   );
 }
 
-export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
+export default function MobileBottomBar({ profile, isAuthenticated }: MobileBottomBarProps) {
   const pathname = usePathname();
   const { detailHeader } = useRouteHeader();
   const isMobile = useIsMobile();
@@ -124,8 +126,8 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
   const isSearchRoute = pathname.startsWith("/search");
   // Search always exits to Feed for members, never to the previous route.
   // Signed-out visitors return to the public Home instead of the auth-gated Feed.
-  const returnRoute = profile ? "/" : "/home";
-  const returnLabel = profile ? "Feed" : "Home";
+  const returnRoute = isAuthenticated ? "/" : "/home";
+  const returnLabel = isAuthenticated ? "Feed" : "Home";
 
   // The public landing intentionally has no app dock.
   if (!isMobile || pathname === "/home") return null;
@@ -139,10 +141,10 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
 
   const navItems: NavItem[] = [
     {
-      href: profile ? "/" : "/home",
+      href: isAuthenticated ? "/" : "/home",
       label: "Home",
       icon: KocteauHomeIcon,
-      active: (current) => current === (profile ? "/" : "/home"),
+      active: (current) => current === (isAuthenticated ? "/" : "/home"),
     },
     {
       href: "/reviews",
@@ -153,7 +155,7 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
         current.startsWith("/reviews/") ||
         current.startsWith("/review/"),
     },
-    ...(profile
+    ...(isAuthenticated
       ? [
           {
             href: "/library",
@@ -229,6 +231,11 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
               <NavTab key={item.href} item={item} pathname={pathname} />
             ))}
 
+            {isAuthenticated && !profile ? (
+              <Link href="/settings/profile" aria-label="Profile settings" className="flex size-11 items-center justify-center rounded-full text-foreground/70">
+                <KocteauProfileIcon className="size-5" />
+              </Link>
+            ) : null}
             {profile ? (
               <Link
                 href={`/u/${profile.username}`}
