@@ -46,6 +46,8 @@ export default defineConfig(({ isPreview }) => ({
         : bindings.kv(),
       // Distinct Kocteau namespaces; no account-wide policy or database calls.
       KOCTEAU_DOCUMENT_LIMIT: bindings.rateLimit({ namespace: "62121601", simple: { limit: 180, period: 60 } }),
+      // Provider detail reads have a separate budget from interactive search.
+      KOCTEAU_RESOLVER_LIMIT: bindings.rateLimit({ namespace: "62121603", simple: { limit: 12, period: 60 } }),
       KOCTEAU_EXPENSIVE_LIMIT: bindings.rateLimit({ namespace: "62121602", simple: { limit: 120, period: 60 } }),
     },
   }),

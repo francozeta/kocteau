@@ -2,7 +2,7 @@ import { isSeoRouteId, parseSeoRouteSegment } from "../seo-routes";
 import { isPublicationPreview, parseReviewDocumentPath } from "./review-document";
 
 /** Public read protection only. Never infer authorization from user agent/IP. */
-export type PublicReadClass = "documents" | "expensive";
+export type PublicReadClass = "documents" | "expensive" | "resolver";
 
 export function isExpandedTrack(url: URL) {
   return /^\/tracks\/[^/]+\/?$/.test(url.pathname) && url.searchParams.getAll("musicMap").join(" ") === "full";
@@ -16,8 +16,9 @@ export function classifyPublicRead(method: string, pathname: string): PublicRead
   if (method !== "GET" && method !== "HEAD") return null;
   if (isTrackMusicMap(pathname)) return "expensive";
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (/^\/(?:track|album|artist)\/deezer\/|^\/search\/(?:track|album|artist)\//.test(path)) return "resolver";
   if (/^\/publication\/reviews(?:\/|$)/.test(path)) return "expensive";
-  if (/^\/(?:_next\/image(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|(?:track|album|artist)\/deezer\/|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
+  if (/^\/(?:_next\/image(?:\/|$)|api\/(?:search|deezer\/search|discovery\/map|og)(?:\/|$)|search\/.+|.+\/(?:opengraph-image|twitter-image)(?:\/|$))/.test(path)) {
     return "expensive";
   }
   if (/^\/api\/(?:feed|starter\/rail|profiles\/active|tracks\/recent|reviews\/[^/]+\/(?:bundle|comments))(?:\/|$)/.test(path)) return "documents";
