@@ -348,7 +348,7 @@ export default function ReviewCard({
                 </>
               ) : null}
 
-              <time dateTime={review.created_at} className="text-muted-foreground/85">{formatDate(review.created_at)}</time>
+              <time dateTime={review.created_at} className="text-[11px] text-muted-foreground">{formatDate(review.created_at)}</time>
               {review.is_pinned ? (
                 <Badge variant="outline" className="h-5 rounded-md border-border/40 px-1.5 text-[10px]">
                   Pinned
@@ -375,8 +375,8 @@ export default function ReviewCard({
           <>
             <div
               className={cn(
-                "grid grid-cols-[clamp(6rem,27vw,7.25rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4",
-                featured && "grid-cols-[clamp(6.5rem,29vw,7.5rem)_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[9.75rem_minmax(0,1fr)]",
+                "grid grid-cols-[clamp(6rem,29vw,7.5rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[8.75rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4",
+                featured && "grid-cols-[clamp(6.5rem,31vw,7.5rem)_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[9.75rem_minmax(0,1fr)]",
               )}
             >
               <div className="min-w-0">
@@ -400,7 +400,7 @@ export default function ReviewCard({
               </div>
             </div>
 
-            <div className={cn("space-y-2", usesBalancedCopy ? "pt-0.5" : "pt-1")}>
+            <div className={cn("space-y-2 empty:hidden", usesBalancedCopy ? "pt-0.5" : "pt-1")}>
               {hasTitle ? (
                 <h3
                   className={cn(
@@ -419,13 +419,11 @@ export default function ReviewCard({
                   className={cn(
                     "font-sans text-pretty text-foreground/84",
                     usesBalancedCopy
-                      ? "text-[14px] leading-[1.62] sm:text-[14.45px]"
-                      : "text-[14.35px] leading-[1.6] sm:text-[14.8px]",
+                      ? "text-[14.5px] leading-[1.6] sm:text-[15px]"
+                      : "text-[15px] leading-[1.6]",
                   )}
                 />
-              ) : (
-                <p className="text-[13.5px] leading-6 text-muted-foreground/78">Only a rating was left for this track.</p>
-              )}
+              ) : null}
             </div>
           </>
         ) : (

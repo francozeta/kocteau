@@ -104,3 +104,15 @@ skeleton, one route outlet and a working Back action. Keep this route out of
 intent prefetch because the router can issue separate prefetch and navigation
 requests. Verify direct HTML still streams, older-page cursors work and failed
 requests reach the existing retry UI.
+
+## Inline reading
+
+Cover-led cards give more room to artwork and omit filler on rating-only
+entries. Actions retain their individual touch areas without a shared pill.
+The body uses its existing text and line budget. Show the toggle only for
+actual overflow. Keep the same button focused and avoid navigation or data
+requests during expansion. Collapse a long review after scrolling to its end
+and check that the excerpt remains visible below the header.
+
+Check 320px, 430px and desktop widths, rapid reversal, keyboard input,
+reduced motion, and resizing with both short and long reviews.

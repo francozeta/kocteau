@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 type ReviewCardBodyProps = {
@@ -14,16 +14,27 @@ export default function ReviewCardBody({
   className,
   clampLines,
 }: ReviewCardBodyProps) {
+  const bodyId = useId();
   const bodyRef = useRef<HTMLParagraphElement | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
   const isCollapsed = Boolean(clampLines && !expanded);
-  const likelyNeedsToggle = Boolean(
-    clampLines &&
-      body.trim().length >
-        (clampLines === 5 ? 420 : clampLines === 4 ? 280 : 220),
-  );
-  const canToggle = hasOverflow || likelyNeedsToggle;
+
+  function toggleBody() {
+    const node = bodyRef.current;
+    if (!node || !clampLines) return;
+
+    const { height, top } = node.getBoundingClientRect();
+    if (expanded && top < 0) node.scrollIntoView({ block: "start", behavior: "instant" });
+    node.getAnimations().forEach((animation) => animation.cancel());
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.animate(
+        [{ maxHeight: `${height}px` }, { maxHeight: expanded ? `${clampLines}lh` : `${node.scrollHeight}px` }],
+        { duration: 210, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      );
+    }
+    setExpanded(!expanded);
+  }
 
   useEffect(() => {
     if (!clampLines || expanded) {
@@ -37,7 +48,8 @@ export default function ReviewCardBody({
     }
 
     const syncOverflow = () => {
-      setHasOverflow(node.scrollHeight > node.clientHeight + 1);
+      const lineHeight = parseFloat(getComputedStyle(node).lineHeight);
+      setHasOverflow(node.scrollHeight > clampLines * lineHeight + 1);
     };
 
     syncOverflow();
@@ -53,26 +65,24 @@ export default function ReviewCardBody({
   return (
     <div className="space-y-1.5">
       <p
+        id={bodyId}
         ref={bodyRef}
-        className={cn(
-          className,
-          isCollapsed && clampLines === 3 && "line-clamp-3",
-          isCollapsed && clampLines === 4 && "line-clamp-4",
-          isCollapsed && clampLines === 5 && "line-clamp-5",
-        )}
+        className={cn(className, clampLines && "scroll-mt-24 overflow-hidden")}
+        style={isCollapsed ? { maxHeight: `${clampLines}lh` } : undefined}
       >
         {body}
       </p>
 
-      {canToggle ? (
+      {clampLines && (expanded || hasOverflow) ? (
         <button
+          aria-controls={bodyId}
           aria-expanded={expanded}
-          className="relative z-[2] inline-flex h-8 items-center rounded-[0.48rem] pr-2 text-[12.5px] font-medium text-muted-foreground/82 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="relative z-[2] inline-flex min-h-11 items-center rounded-[0.48rem] pr-2 text-[12.5px] font-medium text-muted-foreground/82 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
           data-prevent-review-link="true"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            setExpanded((current) => !current);
+            toggleBody();
           }}
           type="button"
         >
