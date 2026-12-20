@@ -66,6 +66,8 @@ function routeTransitionKey(pathname: string) {
     pathname === "/reviews" ||
     pathname.startsWith("/reviews/") ||
     pathname.startsWith("/tracks/") ||
+    pathname === "/library" ||
+    pathname.startsWith("/library/") ||
     pathname.startsWith("/u/")
   ) {
     return "/reviews";

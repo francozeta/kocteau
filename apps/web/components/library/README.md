@@ -15,3 +15,14 @@ music from bookmarked reviews. Follow [data boundaries](../../../../docs/core-ar
 
 Run library tests, lint, and the web build. Check songs/albums/artists/bookmarks,
 empty collections, save/remove rollback, signed-out access, and mobile overflow.
+
+## Navigation
+
+The hub checks identity and links to four private collections. Keep counts on
+the collection pages so opening the hub does not load music or bookmarks.
+Filter saved items in the database. Songs and albums also filter the inner
+entity join by type. Artists need both types and deduplicate by artist ID.
+
+Check Feed → Library → Songs → Back on a slow connection. The previous view
+should remain visible while the thin pending indicator runs. Check that a
+signed-out direct visit redirects to login with the original destination.

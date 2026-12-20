@@ -1,5 +1,12 @@
 # Current Project State
 
+## Library and Search candidate
+
+Stacked on profile navigation at `550e974`. The [Library hub](apps/web/components/library/README.md#navigation)
+now checks identity without loading collections. [Search](apps/web/components/discovery/README.md#search-navigation)
+shares seed reads within one render. Check signed-in back navigation and
+Search on mobile data before promotion. Production savings remain unmeasured.
+
 ## Profile navigation candidate
 
 Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares

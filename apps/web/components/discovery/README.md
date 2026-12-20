@@ -213,3 +213,10 @@ starter reuse, Back/Forward pool restoration, failure/retry behavior and a maxim
 of one canvas/header/input/action owner throughout rapid navigation. It creates
 no accounts or library/review writes. Provider-source and route tests separately
 cover canonical identity, bounded variation/fanout, cancellation and failures.
+
+## Search navigation
+
+Metadata and page rendering share a request-scoped seed lookup keyed by type
+and provider ID. A second request gets a fresh lookup through the existing
+provider policy. Keep the starter pool and query cache independent of this.
+Check that a cold seed yields the same title in metadata and the canvas.

@@ -115,6 +115,7 @@ function NavTab({
       </span>
       <span className="sr-only">{item.label}</span>
       {item.href === "/reviews" || item.href === "/" ? <ReadingLinkStatus /> : null}
+      {item.href === "/library" ? <ReadingLinkStatus label="Loading library" /> : null}
     </Link>
   );
 }

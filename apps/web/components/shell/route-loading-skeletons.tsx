@@ -45,19 +45,6 @@ function ListRowsSkeleton({ count = 3 }: { count?: number }) {
   );
 }
 
-function TileGridSkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-      {Array.from({ length: count }).map((_, index) => (
-        <div key={`route-tile-${index}`} className="space-y-2.5">
-          <Skeleton className="aspect-square rounded-[0.8rem] bg-muted-foreground/[0.1]" />
-          <SkeletonLine className="w-[74%]" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function LoadingSection({
   label,
   children,
@@ -83,15 +70,6 @@ export function SearchPageLoadingSkeleton() {
     <LoadingSection label="Loading search" className="max-w-5xl">
       <FeedSearchSkeleton />
       <ListRowsSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function LibraryPageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading library" className="max-w-5xl">
-      <PageHeadingSkeleton />
-      <TileGridSkeleton />
     </LoadingSection>
   );
 }
