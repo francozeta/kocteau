@@ -68,7 +68,7 @@ export default async function LibraryPage() {
                 <Icon className="size-5" weight="fill" />
               </span>
               <span className="text-sm font-medium text-foreground">{destination.label}</span>
-              <ReadingLinkStatus label={`Loading ${destination.label}`} />
+              <ReadingLinkStatus destination={destination.label} />
             </Link>
           );
         })}
