@@ -5,6 +5,7 @@
 The editorial cards and loading changes shipped in [#335](https://github.com/francozeta/kocteau/pull/335)
 at `444f62d`. The current candidate keeps focus while saving and replaces
 timer-driven pulses with press feedback. See [interaction checks](apps/web/components/reviews/README.md#action-feedback).
+The [mobile dock](apps/web/components/shell/README.md#mobile-sidebar-overlay) keeps both surfaces fixed through navigation, Search and scrolling.
 Check physical iOS input and account changes with a real session before promotion.
 
 ## Released navigation and review cards

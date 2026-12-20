@@ -63,8 +63,13 @@ query. Authorized staff can open `/studio/starter`, `/studio/health` and
 `/studio/curators` directly. Those pages enforce permissions at entry.
 The feed owns its centered menu via the header slot and releases it on exit.
 
-The feed and reviews dock collapses its active label during downward scrolling
-and restores it on upward travel or keyboard focus. The drawer and masked blur share one 320 ms curve. During
+The mobile dock stays at min(302px, viewport minus 2rem). Equal slots keep
+targets stable during scroll, navigation and profile hydration. Guests see both
+labels. Members have four icons with accessible names. Search uses the tab area
+and the 53px action on the right becomes the exit. Check both capsules and tab
+bounds frame by frame at 320px and 430px, including keyboard focus.
+
+The drawer and masked blur share one 320 ms curve. During
 a swipe, both follow the gesture directly. Keep the blur radius fixed and
 transitions reversible. The shell owns [notification delivery](../notifications/README.md#delivery). Check touch target sizes, reduced motion and swipe dismissal.
 

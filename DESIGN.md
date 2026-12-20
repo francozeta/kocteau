@@ -179,14 +179,14 @@ Avoid motion on:
 - Preserve the Feed shell's dimensions and dark background; desktop Search lives
   in its existing header. On mobile, keep two mounted dock surfaces: primary
   navigation (Home, Reviews, Library and Profile when authenticated) and a
-  separate right-side Search capsule. Opening Search contracts the left
-  navigation into a one-tap return to the canonical Feed route (`/`) and expands
-  that same right Search capsule into the input (or selected-music actions).
+  separate 53px right-side action. Search swaps tabs for the input or music
+  actions inside the left surface. The right button returns to Feed (Home
+  for guests). Neither surface scales or resizes on press, scroll or route change.
   All transitions must be interruptible/reversible; no third floating bar
   replaces the dock. The X inside Search clears the text, not the route.
   Review-detail comments may use an independent contextual shelf. The public
-  landing page (`/home`) does not mount the app dock. The active tab uses a surface and
-  label, while **all navigation icons retain regular/outline weight**.
+  landing page (`/home`) does not mount the app dock. The active tab uses a surface. Guests see both labels,
+  members have four equal icon targets, and **all navigation icons retain regular/outline weight**.
 - Floating covers, negative space, and restrained spatial disorder carry the
   personality. Do not replace the canvas with a dashboard or a visible graph.
 - While a canvas cover loads, an ASCII disc may softly change grain for a few
@@ -207,8 +207,8 @@ Avoid motion on:
   remains the current object. Review is the primary track action; sharing and
   saving remain quieter controls.
 - Mobile search scopes float above the dock as independent slim rounded
-  chips (28px visual surfaces inside 44px touch targets); the 53px original
-  right-hand 53px Search capsule becomes the Search field with a 45px inner
+  chips (28px visual surfaces inside 44px touch targets); the left
+  capsule holds the Search field with a 45px inner
   target and 4px concentric padding. Only the persistent dock surfaces own
   their backgrounds, radii and depth; do not nest extra shadowed input bars. The shared backdrop blur
   softens the top and bottom without obscuring artwork.
@@ -218,7 +218,7 @@ Avoid motion on:
   actions. Desktop retains its existing header and previous-canvas navigation.
 - The same mobile dock also morphs between Search input and selected-track
   actions: Review/Save with a Search icon, or Open/Share for albums and artists.
-  Only the inner controls change, with short interruptible opacity/scale
+  Only the inner controls change, with short interruptible opacity
   transitions. Leave the outer surface mounted across app route changes.
   Recovering search restores its scopes and input in place; hover alone must
   not switch the dock.
