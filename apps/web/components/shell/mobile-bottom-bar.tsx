@@ -274,6 +274,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
                     "bg-[var(--kocteau-dock-tab-active)] px-[11px] text-foreground/95 shadow-[var(--kocteau-dock-selected-shadow)] hover:bg-[var(--kocteau-dock-tab-active)] hover:text-foreground max-[350px]:px-[7px]",
                 )}
               >
+                <ReadingLinkStatus label="Loading profile" />
                 <span className="flex items-center gap-1.5 max-[350px]:gap-1">
                   <UserAvatar
                     avatarUrl={profile.avatar_url}

@@ -1,5 +1,12 @@
 # Current Project State
 
+## Profile navigation candidate
+
+Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares
+public profile and review reads across metadata and page rendering. Verify
+[Profile navigation](apps/web/components/profile/README.md#profile-navigation)
+on mobile data before promotion. Production timings are unmeasured.
+
 ## Reviews-only feed preview
 
 The authenticated feed removes starter reads and uses a centered view menu.

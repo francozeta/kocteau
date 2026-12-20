@@ -12,7 +12,8 @@ import { createPageMetadata, createProfileDescription } from "@/lib/metadata";
 import { getPublicCreatorPerk } from "@/lib/queries/creator-perks";
 import {
   getProfilePublicBundle,
-  getProfileViewerState,
+  getPublicProfileByUsername,
+  getProfilePageBundle,
   type ProfileReview,
 } from "@/lib/queries/profiles";
 import { getViewerFollowsProfile } from "@/lib/queries/profile-follows";
@@ -82,31 +83,21 @@ export default async function UserProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  const userIdPromise = getCurrentUserId();
-  const publicBundlePromise = getProfilePublicBundle(username);
-  const [userId, publicBundle] = await Promise.all([userIdPromise, publicBundlePromise]);
-
-  if (!publicBundle) {
-    notFound();
-  }
-
-  const { profile, pinnedReview, reviews } = publicBundle;
-  const isOwnProfile = userId === profile.id;
-  const reviewIds = [
-    ...(pinnedReview ? [pinnedReview.id] : []),
-    ...reviews.map((review) => review.id),
-  ];
-  const viewerStatePromise = getProfileViewerState(userId, reviewIds);
-  const followingPromise =
-    userId && !isOwnProfile
-      ? getViewerFollowsProfile(userId, profile.id)
-      : Promise.resolve(false);
-  const creatorPerkPromise = getPublicCreatorPerk(profile.id);
-  const [{ likedReviewIds, bookmarkedReviewIds }, isFollowing, creatorPerk] = await Promise.all([
-    viewerStatePromise,
-    followingPromise,
-    creatorPerkPromise,
+  const viewer = getCurrentUserId();
+  const identity = getPublicProfileByUsername(username);
+  // Perks and follow state need only the identity, never the review list.
+  const [userId, bundle, creatorPerk, isFollowing] = await Promise.all([
+    viewer,
+    getProfilePageBundle(username, viewer),
+    identity.then((profile) => profile && getPublicCreatorPerk(profile.id)),
+    Promise.all([viewer, identity]).then(([id, profile]) =>
+      id && profile && id !== profile.id ? getViewerFollowsProfile(id, profile.id) : false,
+    ),
   ]);
+  if (!bundle) notFound();
+
+  const { profile, pinnedReview, reviews, likedReviewIds, bookmarkedReviewIds } = bundle;
+  const isOwnProfile = userId === profile.id;
   const hydratedPinnedReview = pinnedReview
     ? applyViewerStateToReview(pinnedReview, likedReviewIds, bookmarkedReviewIds)
     : null;

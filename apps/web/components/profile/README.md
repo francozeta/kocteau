@@ -19,3 +19,21 @@ server/client boundaries follow [architecture](../../../../docs/core-architectur
 Run tests, lint, and the web build. Check owner/other-listener/signed-out states,
 nullable onboarding usernames, follow rollback, avatar crop/upload, curator
 applications, and mobile layout.
+
+## Profile navigation
+
+The shared reading layout retains the previous list until the profile is ready.
+Keep the profile link pending indicator and test Feed → Profile → Back. Direct
+entry uses the main loading boundary. On a missing profile the route calls
+`notFound()`. A failed read must remain retryable.
+
+Metadata and page rendering share the public identity and public review bundle
+within a React request. The existing tagged public caches remain in place.
+Start creator perks and follow checks after identity resolution, independently
+of the review list. Skip follow checks for guests and owners. Only the current
+viewer receives likes and bookmarks. Keep the recent activity projection on the
+server so the carousel receives only its displayed tiles.
+
+For a cold fixture, hold review reads and verify perks can start before release.
+Expect one identity and one review read across metadata and page rendering.
+Test owner, another listener, anonymous access and a missing username separately.

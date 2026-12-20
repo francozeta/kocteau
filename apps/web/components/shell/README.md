@@ -15,7 +15,7 @@
   canvas/header rather than crossfading two complete Search routes. Exiting
   Search components release shell portals immediately; portals are outside the
   fading route container and would otherwise overlap the next header.
-- Feed, Reviews, individual reviews and canonical tracks share one transition key.
+- Feed, Reviews, profiles, individual reviews and canonical tracks share one transition key.
   Keep a single live router outlet on this path so an exiting view cannot
   duplicate the incoming heading, editor or JSON-LD. The route marker keeps
   the actual pathname. Check review → track → Back in WebKit.

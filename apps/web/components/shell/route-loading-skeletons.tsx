@@ -148,19 +148,3 @@ export function TrackPageLoadingSkeleton() {
     </LoadingSection>
   );
 }
-
-export function ProfilePageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading profile" className="max-w-6xl gap-7">
-      <div aria-hidden="true" className="flex items-center gap-4">
-        <Skeleton className="size-20 shrink-0 rounded-full bg-muted-foreground/[0.11]" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <SkeletonLine className="h-7 w-[min(15rem,54%)] bg-muted-foreground/[0.16]" />
-          <SkeletonLine className="w-[min(22rem,72%)]" />
-        </div>
-      </div>
-      <TileGridSkeleton count={4} />
-      <ReviewCardSkeleton />
-    </LoadingSection>
-  );
-}

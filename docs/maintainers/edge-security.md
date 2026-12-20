@@ -11,6 +11,12 @@
 - Reject high-confidence secret/development endpoint probes at the WAF; narrowly rate-limit costly catalog lookups. No global country blocks or general CAPTCHA. Unverified bots can spoof browser headers; treat user agents as hints only.
 - Serve static assets before the Worker, cache only public data, bound external provider and database calls, and retain app-level write authorization. Never cache a transient upstream failure as authoritative absence.
 
+On the canonical host, a separate GET/HEAD rule blocks the three unused
+WordPress directory trees, exact phpinfo.php filenames and unpublished JS maps
+under the Next static chunks directory. Revisit before publishing source maps.
+Keep matches scoped to those paths. Avoid broad substring matches on listener
+profiles, music slugs or queries. Verify rule hits separately from Worker CPU.
+
 GET and HEAD requests for root PHP filenames or the wp-admin, wp-content and
 wp-includes directories return an empty, non-indexable 404 inside the Worker before
 routing. This saves rendering only. Keep nested files, authentication, API paths and

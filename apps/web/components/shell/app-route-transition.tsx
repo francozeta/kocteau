@@ -61,7 +61,13 @@ export function setAppRouteTransitionDirection(direction: Direction) {
 // Crossfading two live router outlets can mount the incoming document twice.
 function routeTransitionKey(pathname: string) {
   if (pathname === "/search" || pathname.startsWith("/search/")) return "/search";
-  if (pathname === "/" || pathname === "/reviews" || pathname.startsWith("/reviews/") || pathname.startsWith("/tracks/")) {
+  if (
+    pathname === "/" ||
+    pathname === "/reviews" ||
+    pathname.startsWith("/reviews/") ||
+    pathname.startsWith("/tracks/") ||
+    pathname.startsWith("/u/")
+  ) {
     return "/reviews";
   }
   return pathname;

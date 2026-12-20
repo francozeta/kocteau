@@ -1,5 +1,3 @@
-"use client";
-
 import { KocteauReviewsIcon } from "@/components/icons/kocteau-icons";
 import TrackCarousel from "@/components/music/track-carousel";
 import TrackTile from "@/components/music/track-tile";
