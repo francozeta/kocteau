@@ -86,7 +86,7 @@ export default function ReviewLikeButton({
         aria-busy={isPending}
         aria-label={state.liked ? "Unlike this review" : "Like this review"}
         className={cn(
-          "inline-flex min-h-8 items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96] disabled:pointer-events-none",
+          "inline-flex min-h-8 items-center tabular-nums gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96] disabled:pointer-events-none",
           state.liked && "text-foreground",
           animatePulse && "bg-foreground/[0.075]",
           isPending && "opacity-80",
@@ -101,9 +101,9 @@ export default function ReviewLikeButton({
             isPending && "scale-110",
           )}
         />
-        {visibleCount > 0 ? (
-          <span className={cn(animatePulse && "kocteau-like-count-pop")}>{visibleCount}</span>
-        ) : null}
+        <span className={cn("min-w-[3ch] text-start", animatePulse && "kocteau-like-count-pop")}>
+          {visibleCount > 0 ? visibleCount : null}
+        </span>
       </button>
     </>
   );

@@ -1,20 +1,32 @@
 # Current Project State
 
-## Library and Search candidate
+## Loading stability preview
+
+Extends the editorial cards candidate at `f863026`. See [review geometry](apps/web/components/reviews/README.md#layout-stability) and [shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
+Local Chromium measurements use synthetic data. Check real account transitions,
+provider artwork and iOS Safari before promotion.
+
+## Editorial review cards preview
+
+The navigation stack shipped in `1e483e2`. This preview changes [inline reading](apps/web/components/reviews/README.md#inline-reading)
+and shared review card presentation only. Check the authenticated feed on iOS
+and public reviews before promotion. No changes to ranking or data access.
+
+## Library and Search
 
 Stacked on profile navigation at `550e974`. The [Library hub](apps/web/components/library/README.md#navigation)
 now checks identity without loading collections. [Search](apps/web/components/discovery/README.md#search-navigation)
 shares seed reads within one render. Check signed-in back navigation and
-Search on mobile data before promotion. Production savings remain unmeasured.
+Search on mobile data. Production savings remain unmeasured.
 
-## Profile navigation candidate
+## Profile navigation
 
 Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares
 public profile and review reads across metadata and page rendering. Verify
 [Profile navigation](apps/web/components/profile/README.md#profile-navigation)
-on mobile data before promotion. Production timings are unmeasured.
+on mobile data. Production timings are unmeasured.
 
-## Reviews-only feed preview
+## Reviews-only feed
 
 The authenticated feed removes starter reads and uses a centered view menu.
 Verified identity controls signed-in navigation independently of profile availability.
@@ -24,7 +36,7 @@ dismiss the feed menu without opening the review underneath on iPhone.
 Check drawer reversal on iPhone and [notification recovery](apps/web/components/notifications/README.md#delivery) with an actual session.
 Verify [Feed to Reviews](apps/web/components/reviews/README.md#list-navigation) and Back on mobile data.
 Check first load, a missing profile, account switching, menu history, and retry on
-a slow connection in the protected preview before promotion. Real login and latency
+a slow connection . Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
 
 ## Public catalog stabilization — 2026-12-19

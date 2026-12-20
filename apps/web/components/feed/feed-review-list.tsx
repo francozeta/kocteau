@@ -335,7 +335,7 @@ export default function FeedReviewList({
   if (isPending) {
     return (
       <div aria-busy="true" aria-label="Loading feed">
-        <FeedReviewStackSkeleton />
+        <FeedReviewStackSkeleton signedIn={isAuthenticated} />
       </div>
     );
   }

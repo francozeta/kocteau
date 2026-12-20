@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KocteauChevronRightSmallIcon } from "@/components/icons/kocteau-icons";
 import { Button } from "@/components/ui/button";
 import { decodeEntityReviewCursor, getEntityReviewPageHref } from "@/lib/reviews/entity-pagination";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -278,9 +279,9 @@ export default async function TrackPage({
                 </Button>
               ) : null}
               {bundle.nextReviewCursor ? (
-                <Button asChild variant="ghost" className="ml-auto min-h-10">
-                  <Link href={getEntityReviewPageHref(canonicalPath, bundle.nextReviewCursor)} prefetch={false}>
-                    Older reviews
+                <Button asChild variant="ghost" className="ml-auto size-11 p-0">
+                  <Link href={getEntityReviewPageHref(canonicalPath, bundle.nextReviewCursor)} prefetch={false} rel="next" aria-label="Next page of reviews">
+                    <KocteauChevronRightSmallIcon aria-hidden="true" className="size-5" />
                   </Link>
                 </Button>
               ) : null}

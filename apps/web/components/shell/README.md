@@ -67,3 +67,12 @@ The feed and reviews dock collapses its active label during downward scrolling
 and restores it on upward travel or keyboard focus. The drawer and masked blur share one 320 ms curve. During
 a swipe, both follow the gesture directly. Keep the blur radius fixed and
 transitions reversible. The shell owns [notification delivery](../notifications/README.md#delivery). Check touch target sizes, reduced motion and swipe dismissal.
+
+## Loading geometry
+
+Search needs the same full-width and search-surface attributes while pending
+as the loaded canvas. The shell uses them to remove header padding. Individual
+reviews render one placeholder. Track discussion cards omit redundant artwork.
+Settings shares a server-rendered skeleton with a profile variant for the
+avatar and bio. Check both the viewport inset and the first action position
+on cold mobile navigation.
