@@ -6,15 +6,12 @@ import BrandLogo from "@/components/brand/brand-logo";
 import { setAppRouteTransitionDirection } from "@/components/shell/app-route-transition";
 import {
   KocteauChevronLeftSmallIcon,
-  KocteauHomeIcon,
-  KocteauLibraryIcon,
   KocteauMusicLinksIcon,
   KocteauProfileIcon,
-  KocteauReviewsIcon,
-  KocteauSearchIcon,
   ReviewGlyphIcon,
 } from "@/components/icons/kocteau-icons";
 import PrefetchLink from "@/components/shared/prefetch-link";
+import { isWithin, primaryNavigation } from "./primary-navigation";
 import { NavMain } from "@/components/shell/nav-main";
 import { Kbd } from "@/components/ui/kbd";
 import { NavUser } from "@/components/shell/nav-user";
@@ -117,7 +114,7 @@ export default function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname();
-  const isSettingsRoute = pathname.startsWith("/settings");
+  const isSettingsRoute = isWithin(pathname, "/settings");
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const previousPathnameRef = useRef(pathname);
 
@@ -146,36 +143,6 @@ export default function AppSidebar({
 
     previousPathnameRef.current = pathname;
   }, [isMobile, openMobile, pathname, setOpenMobile]);
-
-  const mainItems = [
-    {
-      title: "Feed",
-      url: isAuthenticated ? "/" : "/home",
-      icon: KocteauHomeIcon,
-      isActive: isAuthenticated ? pathname === "/" : pathname === "/home",
-    },
-    {
-      title: "Search",
-      url: "/search",
-      icon: KocteauSearchIcon,
-      isActive: pathname.startsWith("/search") || pathname.startsWith("/track"),
-    },
-    {
-      title: "Reviews",
-      url: "/reviews",
-      icon: KocteauReviewsIcon,
-      isActive: pathname.startsWith("/reviews") || pathname.startsWith("/review/"),
-    },
-  ];
-
-  if (isAuthenticated) {
-    mainItems.push({
-      title: "Library",
-      url: "/library",
-      icon: KocteauLibraryIcon,
-      isActive: pathname.startsWith("/library") || pathname.startsWith("/saved"),
-    });
-  }
 
   const settingsItems = [
     {
@@ -255,7 +222,7 @@ export default function AppSidebar({
 
         <SidebarContent className="min-w-0 max-w-full gap-1.5 px-1 pb-2.5 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:pb-1.5">
           <NavMain
-            items={isSettingsRoute ? settingsItems : mainItems}
+            items={isSettingsRoute ? settingsItems : primaryNavigation(pathname, isAuthenticated).sidebar}
             label={isSettingsRoute ? "Settings" : undefined}
             onNavigate={closeMobileSidebar}
           />

@@ -394,6 +394,7 @@
   --kocteau-dock-review-surface: #ffffff;
   --kocteau-dock-review-hover: #f5f4f2;
   --kocteau-dock-tab-hover: rgba(0, 0, 0, 0.045);
+  --kocteau-dock-current: oklch(0.66 0 0);
   --kocteau-dock-tab-active: #efeeec;
   --kocteau-dock-shadow:
     0 1px 2px -1px rgba(0, 0, 0, 0.07),
@@ -486,6 +487,7 @@
   --kocteau-dock-review-surface: var(--kocteau-surface-control);
   --kocteau-dock-review-hover: var(--kocteau-surface-control-hover);
   --kocteau-dock-tab-hover: rgba(255, 255, 255, 0.065);
+  --kocteau-dock-current: oklch(0.5 0 0);
   --kocteau-dock-tab-active:
     color-mix(in oklch, var(--kocteau-gray-3) 64%, var(--kocteau-gray-2));
   --kocteau-dock-shadow:

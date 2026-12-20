@@ -63,6 +63,12 @@ query. Authorized staff can open `/studio/starter`, `/studio/health` and
 `/studio/curators` directly. Those pages enforce permissions at entry.
 The feed owns its centered menu via the header slot and releases it on exit.
 
+Use [primary-navigation.ts](primary-navigation.ts) for shared destinations,
+icons and section matching. Feed is available to members and Home to guests.
+Catalog pages highlight Search, but only the Search route opens its input.
+Check that a username prefix never activates another profile and that pending
+links announce their own destination.
+
 The mobile dock stays at min(302px, viewport minus 2rem). Equal slots keep
 targets stable during scroll, navigation and profile hydration. Guests see both
 labels. Members have four icons with accessible names. Search uses the tab area
