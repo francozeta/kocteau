@@ -1204,60 +1204,6 @@
   }
 }
 
-@keyframes kocteau-like-pop {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(1.1);
-  }
-  65% {
-    transform: scale(0.98);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes kocteau-like-count-pop {
-  0% {
-    transform: translateY(0);
-    opacity: 0.84;
-  }
-  40% {
-    transform: translateY(-1px);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.kocteau-like-pop {
-  animation: kocteau-like-pop 200ms ease-out;
-}
-
-.kocteau-like-count-pop {
-  animation: kocteau-like-count-pop 200ms ease-out;
-}
-
-@keyframes kocteau-save-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.kocteau-save-pop {
-  animation: kocteau-save-pop 180ms ease-out;
-}
-
 @keyframes kocteau-review-glow {
   0% {
     transform: translateX(-130%) rotate(14deg);

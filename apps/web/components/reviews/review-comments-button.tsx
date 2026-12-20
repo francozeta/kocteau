@@ -6,7 +6,7 @@ import { KocteauCommentIcon } from "@/components/icons/kocteau-icons";
 import { useReviewCommentsCount } from "@/hooks/use-review-comments-count";
 import { trackAnalyticsEvent } from "@/lib/analytics/client";
 import { toastAuthRequired } from "@/lib/feedback";
-import { cn } from "@/lib/utils";
+import { reviewActionClass } from "@/components/reviews/review-layout";
 
 // Keep Vaul/Radix, the composer and comment panel out of the initial review
 // list bundle. Dynamic import from a Client Component enables code splitting.
@@ -102,10 +102,7 @@ export default function ReviewCommentsButton({
         onFocus={!inlineTarget && isAuthenticated ? preloadCommentsOverlay : undefined}
         aria-label={inlineTarget ? "Reply to this review" : open ? "Close comments" : "Open comments"}
         aria-expanded={inlineTarget ? undefined : open}
-        className={cn(
-          "inline-flex min-h-8 items-center tabular-nums gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96]",
-          open && "text-foreground",
-        )}
+        className={reviewActionClass}
       >
         <KocteauCommentIcon className="size-4" />
         <span className="min-w-[3ch] text-start">{commentsCount > 0 ? commentsCount : null}</span>

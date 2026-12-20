@@ -1,16 +1,18 @@
 # Current Project State
 
-## Loading stability preview
+## Review action preview
 
-Extends the editorial cards candidate at `f863026`. See [review geometry](apps/web/components/reviews/README.md#layout-stability) and [shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
-Local Chromium measurements use synthetic data. Check real account transitions,
-provider artwork and iOS Safari before promotion.
+The editorial cards and loading changes shipped in [#335](https://github.com/francozeta/kocteau/pull/335)
+at `444f62d`. The current candidate keeps focus while saving and replaces
+timer-driven pulses with press feedback. See [interaction checks](apps/web/components/reviews/README.md#action-feedback).
+Check physical iOS input and account changes with a real session before promotion.
 
-## Editorial review cards preview
+## Released navigation and review cards
 
-The navigation stack shipped in `1e483e2`. This preview changes [inline reading](apps/web/components/reviews/README.md#inline-reading)
-and shared review card presentation only. Check the authenticated feed on iOS
-and public reviews before promotion. No changes to ranking or data access.
+See [inline reading](apps/web/components/reviews/README.md#inline-reading),
+[review geometry](apps/web/components/reviews/README.md#layout-stability) and
+[shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
+Chromium measurements use synthetic data. Live provider timing remains unmeasured.
 
 ## Library and Search
 
