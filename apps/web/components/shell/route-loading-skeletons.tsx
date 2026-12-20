@@ -45,19 +45,6 @@ function ListRowsSkeleton({ count = 3 }: { count?: number }) {
   );
 }
 
-function TileGridSkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-      {Array.from({ length: count }).map((_, index) => (
-        <div key={`route-tile-${index}`} className="space-y-2.5">
-          <Skeleton className="aspect-square rounded-[0.8rem] bg-muted-foreground/[0.1]" />
-          <SkeletonLine className="w-[74%]" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function LoadingSection({
   label,
   children,
@@ -83,15 +70,6 @@ export function SearchPageLoadingSkeleton() {
     <LoadingSection label="Loading search" className="max-w-5xl">
       <FeedSearchSkeleton />
       <ListRowsSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function LibraryPageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading library" className="max-w-5xl">
-      <PageHeadingSkeleton />
-      <TileGridSkeleton />
     </LoadingSection>
   );
 }
@@ -144,22 +122,6 @@ export function TrackPageLoadingSkeleton() {
         <SkeletonLine className="col-span-full h-10 w-36 rounded-xl md:col-span-1 md:col-start-2 md:self-start" />
       </div>
       <SkeletonLine className="h-6 w-24" />
-      <ReviewCardSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function ProfilePageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading profile" className="max-w-6xl gap-7">
-      <div aria-hidden="true" className="flex items-center gap-4">
-        <Skeleton className="size-20 shrink-0 rounded-full bg-muted-foreground/[0.11]" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <SkeletonLine className="h-7 w-[min(15rem,54%)] bg-muted-foreground/[0.16]" />
-          <SkeletonLine className="w-[min(22rem,72%)]" />
-        </div>
-      </div>
-      <TileGridSkeleton count={4} />
       <ReviewCardSkeleton />
     </LoadingSection>
   );

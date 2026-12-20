@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import FeedLoadingSkeleton from "@/components/feed/feed-loading-skeletons";
 import AppShell from "@/components/shell/app-shell";
 import { getAppViewport } from "@/lib/document-viewport";
 
@@ -7,5 +8,10 @@ export async function generateViewport() {
 }
 
 export default function MainLayout({ children }: { children: ReactNode }) {
-  return <AppShell variant="feed">{children}</AppShell>;
+  // A shared boundary keeps the last committed list readable during navigation.
+  return (
+    <AppShell variant="feed">
+      <Suspense fallback={<FeedLoadingSkeleton />}>{children}</Suspense>
+    </AppShell>
+  );
 }

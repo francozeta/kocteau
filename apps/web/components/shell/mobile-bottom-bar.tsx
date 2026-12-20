@@ -1,11 +1,13 @@
 "use client";
 
-import type { ComponentType, CSSProperties, SVGProps } from "react";
+import { useEffect, useRef, type ComponentType, type CSSProperties, type SVGProps } from "react";
 import dynamic from "next/dynamic";
+import ReadingLinkStatus from "@/components/shell/reading-link-status";
 import Link from "@/components/shared/prefetch-link";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import {
+  KocteauProfileIcon,
   KocteauHomeIcon,
   KocteauLibraryIcon,
   KocteauReviewsIcon,
@@ -25,6 +27,7 @@ const ReviewCommentDock = dynamic(
 );
 
 type MobileBottomBarProps = {
+  isAuthenticated: boolean;
   profile: {
     id: string;
     username: string;
@@ -105,17 +108,19 @@ function NavTab({
           weight="regular"
         />
         {active ? (
-          <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
+          <span aria-hidden="true" className="kocteau-dock-label whitespace-nowrap text-[12px] font-medium leading-none">
             {item.label}
           </span>
         ) : null}
       </span>
       <span className="sr-only">{item.label}</span>
+      {item.href === "/reviews" || item.href === "/" ? <ReadingLinkStatus /> : null}
+      {item.href === "/library" ? <ReadingLinkStatus label="Loading library" /> : null}
     </Link>
   );
 }
 
-export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
+export default function MobileBottomBar({ profile, isAuthenticated }: MobileBottomBarProps) {
   const pathname = usePathname();
   const { detailHeader } = useRouteHeader();
   const isMobile = useIsMobile();
@@ -124,8 +129,32 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
   const isSearchRoute = pathname.startsWith("/search");
   // Search always exits to Feed for members, never to the previous route.
   // Signed-out visitors return to the public Home instead of the auth-gated Feed.
-  const returnRoute = profile ? "/" : "/home";
-  const returnLabel = profile ? "Feed" : "Home";
+  const returnRoute = isAuthenticated ? "/" : "/home";
+  const returnLabel = isAuthenticated ? "Feed" : "Home";
+
+  const dock = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = dock.current;
+    if (!node || !isMobile || reduceMotion || (pathname !== "/" && pathname !== "/reviews")) return;
+
+    // Accumulate travel in one direction. Ignore small movements and iOS bounce.
+    let anchor = Math.max(0, window.scrollY);
+    let compact = false;
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      anchor = compact ? Math.max(anchor, y) : Math.min(anchor, y);
+      const next = y > 64 && (compact ? anchor - y < 18 : y - anchor > 32);
+      if (next === compact) return;
+      compact = next;
+      anchor = y;
+      node.toggleAttribute("data-compact", compact);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      node.removeAttribute("data-compact");
+    };
+  }, [isMobile, pathname, reduceMotion]);
 
   // The public landing intentionally has no app dock.
   if (!isMobile || pathname === "/home") return null;
@@ -139,10 +168,10 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
 
   const navItems: NavItem[] = [
     {
-      href: profile ? "/" : "/home",
+      href: isAuthenticated ? "/" : "/home",
       label: "Home",
       icon: KocteauHomeIcon,
-      active: (current) => current === (profile ? "/" : "/home"),
+      active: (current) => current === (isAuthenticated ? "/" : "/home"),
     },
     {
       href: "/reviews",
@@ -153,7 +182,7 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
         current.startsWith("/reviews/") ||
         current.startsWith("/review/"),
     },
-    ...(profile
+    ...(isAuthenticated
       ? [
           {
             href: "/library",
@@ -194,6 +223,7 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
         </nav>
       ) : null}
       <nav
+        ref={dock}
         aria-label={isSearchRoute ? "Search and return navigation" : "Primary navigation"}
         className={cn(
           "fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 -translate-x-1/2 md:hidden",
@@ -229,6 +259,11 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
               <NavTab key={item.href} item={item} pathname={pathname} />
             ))}
 
+            {isAuthenticated && !profile ? (
+              <Link href="/settings/profile" aria-label="Profile settings" className="flex size-11 items-center justify-center rounded-full text-foreground/70">
+                <KocteauProfileIcon className="size-5" />
+              </Link>
+            ) : null}
             {profile ? (
               <Link
                 href={`/u/${profile.username}`}
@@ -240,6 +275,7 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
                     "bg-[var(--kocteau-dock-tab-active)] px-[11px] text-foreground/95 shadow-[var(--kocteau-dock-selected-shadow)] hover:bg-[var(--kocteau-dock-tab-active)] hover:text-foreground max-[350px]:px-[7px]",
                 )}
               >
+                <ReadingLinkStatus label="Loading profile" />
                 <span className="flex items-center gap-1.5 max-[350px]:gap-1">
                   <UserAvatar
                     avatarUrl={profile.avatar_url}
@@ -249,7 +285,7 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
                     sizes="28px"
                   />
                   {isProfileActive ? (
-                    <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
+                    <span aria-hidden="true" className="kocteau-dock-label whitespace-nowrap text-[12px] font-medium leading-none">
                       Profile
                     </span>
                   ) : null}

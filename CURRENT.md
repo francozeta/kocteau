@@ -1,5 +1,32 @@
 # Current Project State
 
+## Library and Search candidate
+
+Stacked on profile navigation at `550e974`. The [Library hub](apps/web/components/library/README.md#navigation)
+now checks identity without loading collections. [Search](apps/web/components/discovery/README.md#search-navigation)
+shares seed reads within one render. Check signed-in back navigation and
+Search on mobile data before promotion. Production savings remain unmeasured.
+
+## Profile navigation candidate
+
+Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares
+public profile and review reads across metadata and page rendering. Verify
+[Profile navigation](apps/web/components/profile/README.md#profile-navigation)
+on mobile data before promotion. Production timings are unmeasured.
+
+## Reviews-only feed preview
+
+The authenticated feed removes starter reads and uses a centered view menu.
+Verified identity controls signed-in navigation independently of profile availability.
+[PR #332](https://github.com/francozeta/kocteau/pull/332) keeps Studio checks
+on protected routes. The shared profile read omits roles. Verify outside taps
+dismiss the feed menu without opening the review underneath on iPhone.
+Check drawer reversal on iPhone and [notification recovery](apps/web/components/notifications/README.md#delivery) with an actual session.
+Verify [Feed to Reviews](apps/web/components/reviews/README.md#list-navigation) and Back on mobile data.
+Check first load, a missing profile, account switching, menu history, and retry on
+a slow connection in the protected preview before promotion. Real login and latency
+remain unverified. See [Feed](apps/web/components/feed/README.md).
+
 ## Public catalog stabilization — 2026-12-19
 
 [Track reviews first](./.plan/track-reviews-first.md) shipped in [#328](https://github.com/francozeta/kocteau/pull/328).

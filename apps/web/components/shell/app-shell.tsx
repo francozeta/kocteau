@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
+import { NotificationSync } from "@/hooks/use-notifications";
 import ReactQueryProvider from "@/app/providers/react-query-provider";
 import AppRouteTransition from "@/components/shell/app-route-transition";
 import AppSidebar from "@/components/shell/app-sidebar";
@@ -15,10 +16,6 @@ import {
   getCurrentUserId,
   getCurrentViewerProfile,
 } from "@/lib/auth/server";
-import {
-  getKocteauAdminAccess,
-  getStarterCuratorAccess,
-} from "@/lib/queries/curation";
 import { cn } from "@/lib/utils";
 
 type AppShellVariant = "feed" | "studio";
@@ -32,26 +29,11 @@ export default async function AppShell({
   children,
   variant = "feed",
 }: AppShellProps) {
-  const userIdPromise = getCurrentUserId();
-  const curationAccessPromise: Promise<[boolean, boolean]> = userIdPromise.then(
-    async (userId) => {
-      if (!userId) {
-        return [false, false];
-      }
-
-      return Promise.all([
-        getStarterCuratorAccess(),
-        getKocteauAdminAccess(),
-      ]);
-    },
-  );
-  const [userId, safeProfile, onboardingState, curationAccess] = await Promise.all([
-    userIdPromise,
+  const [userId, safeProfile, onboardingState] = await Promise.all([
+    getCurrentUserId(),
     getCurrentViewerProfile(),
     getCurrentOnboardingState(),
-    curationAccessPromise,
   ]);
-  const initialUnreadCount = 0;
 
   if (userId && onboardingState && !onboardingState.profileOnboarded) {
     redirect("/onboarding");
@@ -61,17 +43,17 @@ export default async function AppShell({
     redirect("/onboarding/taste");
   }
 
-  const [canAccessStudio, canManageCurators] = curationAccess;
+  const isAuthenticated = Boolean(userId);
   const isStudio = variant === "studio";
 
   const content = (
     <>
-      <GlobalShortcuts isAuthenticated={Boolean(safeProfile)} />
+      <GlobalShortcuts isAuthenticated={isAuthenticated} />
       <div
         data-kocteau-scroll-boundary
         className="kocteau-app-frame flex min-h-svh flex-1 flex-col lg:min-h-0 lg:h-full lg:overflow-hidden lg:rounded-[0.8rem]"
       >
-        <Header profile={safeProfile} />
+        <Header isAuthenticated={isAuthenticated} />
         <DesktopScrollBridge />
         <div className="kocteau-content-frame mx-auto flex min-h-0 w-full max-w-[82rem] flex-1 flex-col px-3.5 pt-[calc(env(safe-area-inset-top)+4rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)] has-[[data-kocteau-search-surface]]:!max-w-none has-[[data-kocteau-search-surface]]:!p-0 sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:pb-28 lg:max-w-none lg:overflow-hidden lg:px-7 lg:py-0 xl:px-8">
           {isStudio ? (
@@ -87,7 +69,7 @@ export default async function AppShell({
             <div
               className={cn(
                 "kocteau-main-grid mx-auto grid min-h-0 w-full flex-1 gap-5 lg:h-full lg:items-stretch lg:justify-center lg:grid-cols-[minmax(0,1fr)] lg:has-[[data-kocteau-full-width]]:!max-w-none xl:gap-6",
-                safeProfile
+                isAuthenticated
                   ? "lg:max-w-[64rem]"
                   : "lg:max-w-none lg:grid-cols-[minmax(0,1fr)]",
               )}
@@ -102,13 +84,14 @@ export default async function AppShell({
           )}
         </div>
       </div>
-      <MobileBottomBar profile={safeProfile} />
+      <MobileBottomBar isAuthenticated={isAuthenticated} profile={safeProfile} />
       <DeferredToaster />
     </>
   );
 
   return (
     <ReactQueryProvider accountId={userId}>
+      {safeProfile ? <NotificationSync userId={safeProfile.id} /> : null}
       <SidebarProvider
         defaultOpen={true}
         className="bg-[var(--kocteau-canvas)]"
@@ -119,17 +102,12 @@ export default async function AppShell({
           } as CSSProperties
         }
       >
-        <AppSidebar
-          profile={safeProfile}
-          unreadCount={initialUnreadCount}
-          canAccessStudio={canAccessStudio}
-          canManageCurators={canManageCurators}
-        />
+        <AppSidebar profile={safeProfile} isAuthenticated={isAuthenticated} />
         <SidebarInset
-          data-kocteau-document-canvas={safeProfile ? "app" : "shell"}
+          data-kocteau-document-canvas={isAuthenticated ? "app" : "shell"}
           className={cn(
             "kocteau-sidebar-inset min-h-svh overflow-x-clip lg:h-dvh lg:overflow-hidden lg:p-2.5",
-            safeProfile
+            isAuthenticated
               ? "bg-[var(--kocteau-canvas)]"
               : "bg-[var(--kocteau-shell)] lg:bg-[var(--kocteau-canvas)]",
           )}

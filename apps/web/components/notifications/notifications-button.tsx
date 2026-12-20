@@ -64,7 +64,6 @@ export default function NotificationsButton({
     initialNotifications,
     limit: 8,
     hasInitialNotificationsData: false,
-    subscribe: true,
     enableList: open,
   });
 

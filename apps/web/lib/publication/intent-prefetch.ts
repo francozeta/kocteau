@@ -2,6 +2,6 @@
  * Native router deduplication owns caching; no per-link timers or shadow cache.
  */
 export function isIntentPrefetchPath(path: string) {
-  return path === "/home" || path === "/reviews" || path === "/search" ||
+  return path === "/home" || path === "/search" ||
     path === "/docs" || path === "/help";
 }

@@ -33,17 +33,6 @@ import { shareUrl } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/ui/sidebar";
 
-type HeaderProfile = {
-  id: string;
-  username: string;
-  avatar_url: string | null;
-  display_name: string | null;
-  bio: string | null;
-  spotify_url: string | null;
-  apple_music_url: string | null;
-  deezer_url: string | null;
-};
-
 function HamburgerIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -64,15 +53,15 @@ function HamburgerIcon({ className }: { className?: string }) {
 }
 
 export default function Header({
-  profile,
+  isAuthenticated,
 }: {
-  profile: HeaderProfile | null;
+  isAuthenticated: boolean;
 }) {
   const { toggleSidebar } = useSidebar();
   const pathname = usePathname();
   const router = useRouter();
   const [detailActionsOpen, setDetailActionsOpen] = useState(false);
-  const { detailHeader } = useRouteHeader();
+  const { detailHeader, setFeedSlot } = useRouteHeader();
   const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+\/[^/]+$/.test(pathname);
   const isTrackDetailRoute =
     /^\/track\/[^/]+$/.test(pathname) ||
@@ -139,14 +128,12 @@ export default function Header({
 
     router.push(
       isProfileDetailRoute
-        ? profile
-          ? "/"
-          : "/"
+        ? "/"
         : isMobileReviewRoute
           ? "/reviews"
           : "/search",
     );
-  }, [isMobileReviewRoute, isProfileDetailRoute, profile, router]);
+  }, [isMobileReviewRoute, isProfileDetailRoute, router]);
 
   const handleShareDetail = useCallback(async () => {
     if (typeof window === "undefined") {
@@ -170,6 +157,7 @@ export default function Header({
   const standardHeader = (
     <header className={cn(
       "pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:pointer-events-auto md:static md:inset-auto md:top-auto md:z-10 md:flex-none md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)]",
+      pathname === "/" && "kocteau-feed-header md:relative md:shadow-none",
       isSearchRoute && "md:shadow-none",
       isMobileReviewRoute && "max-md:hidden",
       shouldUseContextualHeader && "max-md:hidden",
@@ -190,23 +178,27 @@ export default function Header({
           </Button>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 hidden -translate-y-1/2 md:block md:px-7 xl:px-8">
-          <div className={cn("mx-auto flex w-full max-w-[76rem] items-center", isSearchRoute && !profile && "pe-20")}>
-            {isSearchRoute ? (
-              <div className="flex w-full min-w-0 items-center gap-2">
-                <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto w-12 shrink-0 lg:w-24 lg:has-[[data-selected-music-card]]:w-52 xl:has-[[data-selected-music-card]]:w-60" />
-                <div data-kocteau-search-header-slot className="pointer-events-auto min-w-0 max-w-[21rem] flex-1" />
-                <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto hidden shrink-0 empty:hidden lg:block" />
-                <div data-kocteau-search-desktop-actions-slot className="pointer-events-auto shrink-0 empty:hidden" />
-                <div data-kocteau-search-desktop-options-slot className="pointer-events-auto shrink-0 lg:hidden" />
-              </div>
-            ) : (
-              <span className="truncate font-pixel text-[0.82rem] font-medium tracking-[-0.012em] text-foreground/92">
-                {standardHeaderTitle}
-              </span>
-            )}
+        {pathname === "/" ? (
+          <div ref={setFeedSlot} className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        ) : (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 hidden -translate-y-1/2 md:block md:px-7 xl:px-8">
+            <div className={cn("mx-auto flex w-full max-w-[76rem] items-center", isSearchRoute && !isAuthenticated && "pe-20")}>
+              {isSearchRoute ? (
+                <div className="flex w-full min-w-0 items-center gap-2">
+                  <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto w-12 shrink-0 lg:w-24 lg:has-[[data-selected-music-card]]:w-52 xl:has-[[data-selected-music-card]]:w-60" />
+                  <div data-kocteau-search-header-slot className="pointer-events-auto min-w-0 max-w-[21rem] flex-1" />
+                  <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto hidden shrink-0 empty:hidden lg:block" />
+                  <div data-kocteau-search-desktop-actions-slot className="pointer-events-auto shrink-0 empty:hidden" />
+                  <div data-kocteau-search-desktop-options-slot className="pointer-events-auto shrink-0 lg:hidden" />
+                </div>
+              ) : (
+                <span className="truncate font-pixel text-[0.82rem] font-medium tracking-[-0.012em] text-foreground/92">
+                  {standardHeaderTitle}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {isSearchRoute ? (
           <div
@@ -291,7 +283,7 @@ export default function Header({
             </div>
           ) : null}
 
-          {profile ? null : (
+          {isAuthenticated ? null : (
             <Button
               asChild
               variant={isSearchRoute ? "secondary" : "default"}

@@ -1,45 +1,16 @@
 "use client";
 
-import {
-  Suspense,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import FeedReviewCta from "@/components/feed/feed-review-cta";
-import FeedStarterLayer from "@/components/feed/feed-starter-layer";
-import FeedStarterShelf from "@/components/feed/feed-starter-shelf";
-import {
-  FeedRouteShelfSkeleton,
-  FeedStarterLayerSkeleton,
-  FeedReviewStackSkeleton,
-} from "@/components/feed/feed-loading-skeletons";
-import {
-  KocteauProfileIcon,
-  KocteauReviewsIcon,
-  KocteauSongIcon,
-} from "@/components/icons/kocteau-icons";
+import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
+import { Button } from "@/components/ui/button";
 import { FeedReviewCard } from "@/components/reviews/review-route-cards";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { trackAnalyticsEvent } from "@/lib/analytics/client";
 import type { FeedView } from "@/lib/feed-view";
-import type { StarterTrack } from "@/lib/starter";
 import {
   feedInfiniteQueryOptions,
   type FeedBundleQueryData,
-  type FeedBundleReview,
 } from "@/queries/feed";
 
 type FeedReviewListViewer = {
@@ -51,25 +22,11 @@ type FeedReviewListViewer = {
 
 type FeedReviewListProps = {
   view: FeedView;
-  initialPage?: FeedBundleQueryData;
+  initialPage?: FeedBundleQueryData | null;
   isAuthenticated: boolean;
   viewer: FeedReviewListViewer;
-  starterTracks?: StarterTrack[] | Promise<StarterTrack[]>;
-  showReviewCta?: boolean;
-  showStarterShelf?: boolean;
   enablePagination?: boolean;
 };
-
-const recommendationReasonLabels = {
-  entity_taste: "In your lane",
-  taste_match: "Taste match",
-  following: "From your follows",
-  familiar_entity: "Related pick",
-  author_affinity: "Similar listener",
-  popular_recent: "Popular now",
-} satisfies Partial<
-  Record<NonNullable<FeedBundleReview["recommendation_reason"]>, string>
->;
 
 const reviewReadThresholds = [
   { depth: 50, eventType: "review_read_50" },
@@ -77,140 +34,11 @@ const reviewReadThresholds = [
 ] as const;
 const minimumReadDwellMs = 1200;
 
-function getRecommendationEyebrow(review: FeedBundleReview, view: FeedView) {
-  if (view !== "for-you" || !review.recommendation_reason) {
-    return null;
-  }
-
-  if (review.recommendation_reason === "own_review") {
-    return null;
-  }
-
-  return recommendationReasonLabels[review.recommendation_reason] ?? null;
-}
-
-function FeedEmptyState({
-  view,
-  isAuthenticated,
-}: {
-  view: FeedView;
-  isAuthenticated: boolean;
-}) {
-  if (view === "for-you") {
-    return (
-      <Empty className="rounded-lg border-border/42 bg-card/40 px-6 py-10 md:border-border/34 md:bg-card/32">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <KocteauReviewsIcon className="size-4" />
-          </EmptyMedia>
-          <EmptyTitle>{isAuthenticated ? "No picks yet" : "Log in to tune For You"}</EmptyTitle>
-          <EmptyDescription>
-            {isAuthenticated
-              ? "Review, save, or follow a few listeners to warm up your feed."
-              : "Your tuned feed starts from taste signals and listening activity."}
-          </EmptyDescription>
-        </EmptyHeader>
-        {!isAuthenticated ? (
-          <Link
-            href="/login"
-            className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-3 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
-          >
-            Log in
-          </Link>
-        ) : null}
-      </Empty>
-    );
-  }
-
-  if (view === "following") {
-    return (
-      <Empty className="rounded-lg border-border/42 bg-card/40 px-6 py-10 md:border-border/34 md:bg-card/32">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <KocteauProfileIcon className="size-4" />
-          </EmptyMedia>
-          <EmptyTitle>{isAuthenticated ? "No following reviews yet" : "Log in to see Following"}</EmptyTitle>
-          <EmptyDescription>
-            {isAuthenticated
-              ? "Follow more listeners and their reviews will show up here."
-              : "Your following feed is built from people you follow."}
-          </EmptyDescription>
-        </EmptyHeader>
-        {!isAuthenticated ? (
-          <Link
-            href="/login"
-            className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-3 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
-          >
-            Log in
-          </Link>
-        ) : null}
-      </Empty>
-    );
-  }
-
-  return (
-    <Empty className="rounded-lg border-border/42 bg-card/40 px-6 py-10 md:border-border/34 md:bg-card/32">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KocteauSongIcon className="size-4" />
-        </EmptyMedia>
-        <EmptyTitle>No reviews yet</EmptyTitle>
-        <EmptyDescription>Start with a review.</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-}
-
-function FeedStarterContent({
-  tracks,
-  reviewedKeys,
-  mode,
-  isAuthenticated,
-  emptyFallback = null,
-  className,
-}: {
-  tracks: StarterTrack[] | Promise<StarterTrack[]>;
-  reviewedKeys: Set<string>;
-  mode: "layer" | "shelf";
-  isAuthenticated: boolean;
-  emptyFallback?: ReactNode;
-  className?: string;
-}) {
-  const resolvedTracks = Array.isArray(tracks) ? tracks : use(tracks);
-  const visibleTracks = resolvedTracks.filter(
-    (track) =>
-      !reviewedKeys.has(`${track.provider}:${track.type}:${track.provider_id}`),
-  );
-
-  if (visibleTracks.length === 0) {
-    return emptyFallback;
-  }
-
-  return mode === "layer" ? (
-    <div className={className}>
-      <FeedStarterLayer
-        tracks={visibleTracks}
-        isAuthenticated={isAuthenticated}
-      />
-    </div>
-  ) : (
-    <FeedStarterShelf
-      tracks={visibleTracks}
-      isAuthenticated={isAuthenticated}
-      variant={isAuthenticated ? "personalized" : "editorial"}
-      className={className}
-    />
-  );
-}
-
 export default function FeedReviewList({
   view,
   initialPage,
   isAuthenticated,
   viewer,
-  starterTracks = [],
-  showReviewCta = true,
-  showStarterShelf = true,
   enablePagination = true,
 }: FeedReviewListProps) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -218,7 +46,10 @@ export default function FeedReviewList({
   const reviewNodeRefs = useRef(new Map<string, HTMLDivElement>());
   const trackedReadThresholdsRef = useRef(new Set<string>());
   const reviewVisibleSinceRef = useRef(new Map<string, number>());
+  const [retried, setRetried] = useState(false);
+  const paused = initialPage === null && !retried;
   const feedQuery = useInfiniteQuery({
+    enabled: !paused,
     ...feedInfiniteQueryOptions(view),
     ...(initialPage
       ? {
@@ -245,21 +76,6 @@ export default function FeedReviewList({
       }),
     );
   }, [data?.pages]);
-  const reviewedStarterKeys = useMemo(() => {
-    const keys = new Set<string>();
-
-    reviews.forEach((review) => {
-      const entity = review.entities;
-
-      if (!entity?.provider || !entity.provider_id || !entity.type) {
-        return;
-      }
-
-      keys.add(`${entity.provider}:${entity.type}:${entity.provider_id}`);
-    });
-
-    return keys;
-  }, [reviews]);
   const forYouReadAnalyticsReviews = useMemo(
     () =>
       reviews.map((review, position) => ({
@@ -287,65 +103,53 @@ export default function FeedReviewList({
       return;
     }
 
-    let cancelled = false;
-    void Promise.resolve(starterTracks).then((resolvedStarters) => {
-      if (cancelled) return;
-      const starterCount = resolvedStarters.filter(
-        (track) => !reviewedStarterKeys.has(
-          `${track.provider}:${track.type}:${track.provider_id}`,
-        ),
-      ).length;
-      let reviewPositionOffset = 0;
+    let reviewPositionOffset = 0;
 
-      (data?.pages ?? []).forEach((page, pageIndex) => {
-        const reviewIds = page.feed.map((review) => review.id);
-        const pageStartPosition = reviewPositionOffset;
-        reviewPositionOffset += page.feed.length;
+    (data?.pages ?? []).forEach((page, pageIndex) => {
+      const reviewIds = page.feed.map((review) => review.id);
+      const pageStartPosition = reviewPositionOffset;
+      reviewPositionOffset += page.feed.length;
 
-        if (reviewIds.length === 0) {
-          return;
-        }
+      if (reviewIds.length === 0) {
+        return;
+      }
 
-        const pageKey = `${view}:${pageIndex}:${reviewIds.join(",")}`;
+      const pageKey = `${view}:${pageIndex}:${reviewIds.join(",")}`;
 
-        if (trackedPageKeysRef.current.has(pageKey)) {
-          return;
-        }
+      if (trackedPageKeysRef.current.has(pageKey)) {
+        return;
+      }
 
-        trackedPageKeysRef.current.add(pageKey);
+      trackedPageKeysRef.current.add(pageKey);
+      trackAnalyticsEvent({
+        eventType: "feed_loaded",
+        source: "feed:for-you",
+        metadata: {
+          view,
+          page_index: pageIndex,
+          review_count: reviewIds.length,
+          starter_count: 0,
+          review_ids: reviewIds,
+          has_cursor: Boolean(page.nextCursor),
+          has_next_page: Boolean(page.nextCursor),
+        },
+      });
+
+      page.feed.forEach((review, reviewIndex) => {
         trackAnalyticsEvent({
-          eventType: "feed_loaded",
+          eventType: "review_impression",
           source: "feed:for-you",
           metadata: {
-            view,
+            review_id: review.id,
+            entity_id: review.entities?.id ?? null,
+            reason: review.recommendation_reason ?? null,
             page_index: pageIndex,
-            review_count: reviewIds.length,
-            starter_count: starterCount,
-            review_ids: reviewIds,
-            has_cursor: Boolean(page.nextCursor),
-            has_next_page: Boolean(page.nextCursor),
+            position: pageStartPosition + reviewIndex,
           },
-        });
-
-        page.feed.forEach((review, reviewIndex) => {
-          trackAnalyticsEvent({
-            eventType: "review_impression",
-            source: "feed:for-you",
-            metadata: {
-              review_id: review.id,
-              entity_id: review.entities?.id ?? null,
-              reason: review.recommendation_reason ?? null,
-              page_index: pageIndex,
-              position: pageStartPosition + reviewIndex,
-            },
-          });
         });
       });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [data?.pages, isAuthenticated, reviewedStarterKeys, starterTracks, view]);
+  }, [data?.pages, isAuthenticated, view]);
 
   useEffect(() => {
     if (
@@ -516,15 +320,17 @@ export default function FeedReviewList({
     };
   }, [enablePagination, fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  const showStarterLayer =
-    view === "for-you" && isAuthenticated && reviews.length < 4;
-  const shouldShowStarterShelf =
-    showStarterShelf &&
-    reviews.length > 0 &&
-    ((isAuthenticated && view === "for-you") ||
-      (!isAuthenticated && view === "latest"));
-  const shouldShowReviewCta =
-    showReviewCta && (view === "for-you" || view === "latest");
+  if (!data && (paused || feedQuery.isError)) {
+    return (
+      <div role="alert" className="flex items-center justify-center gap-3 py-12 text-sm">
+        Reviews unavailable
+        <Button variant="outline" size="sm" onClick={() => {
+          if (paused) setRetried(true);
+          else void feedQuery.refetch();
+        }}>Try again</Button>
+      </div>
+    );
+  }
 
   if (isPending) {
     return (
@@ -535,50 +341,11 @@ export default function FeedReviewList({
   }
 
   if (reviews.length === 0) {
-    if (showStarterLayer) {
-      return (
-        <Suspense fallback={<FeedStarterLayerSkeleton />}>
-          <FeedStarterContent
-            tracks={starterTracks}
-            reviewedKeys={reviewedStarterKeys}
-            mode="layer"
-            className={
-              reviews.length > 0 && shouldShowStarterShelf
-                ? "hidden lg:block"
-                : undefined
-            }
-            isAuthenticated={isAuthenticated}
-            emptyFallback={
-              reviews.length === 0 ? (
-                <FeedEmptyState view={view} isAuthenticated={isAuthenticated} />
-              ) : null
-            }
-          />
-        </Suspense>
-      );
-    }
-
-    return <FeedEmptyState view={view} isAuthenticated={isAuthenticated} />;
+    return <p className="py-12 text-center text-sm text-muted-foreground">No reviews yet</p>;
   }
 
   return (
     <div className="space-y-3.5">
-      {shouldShowReviewCta ? (
-        <FeedReviewCta isAuthenticated={isAuthenticated} />
-      ) : null}
-
-      {shouldShowStarterShelf ? (
-        <Suspense fallback={<FeedRouteShelfSkeleton />}>
-          <FeedStarterContent
-            tracks={starterTracks}
-            reviewedKeys={reviewedStarterKeys}
-            mode="shelf"
-            className="lg:hidden"
-            isAuthenticated={isAuthenticated}
-          />
-        </Suspense>
-      ) : null}
-
       {reviews.map((review, index) => {
         const author = review.author;
 
@@ -591,7 +358,6 @@ export default function FeedReviewList({
               showInteractionBar={isAuthenticated}
               isAuthenticated={isAuthenticated}
               canManage={Boolean(viewer?.id && author?.id === viewer.id)}
-              recommendationEyebrow={getRecommendationEyebrow(review, view)}
               imagePriority={index === 0}
               analyticsSource={view === "for-you" ? "feed:for-you" : null}
               viewer={viewer}
@@ -599,35 +365,6 @@ export default function FeedReviewList({
           </div>
         );
       })}
-
-      {showStarterLayer ? (
-        <Suspense
-          fallback={
-            <div
-              className={shouldShowStarterShelf ? "hidden lg:block" : undefined}
-            >
-              <FeedStarterLayerSkeleton />
-            </div>
-          }
-        >
-          <FeedStarterContent
-            tracks={starterTracks}
-            reviewedKeys={reviewedStarterKeys}
-            mode="layer"
-            className={
-              reviews.length > 0 && shouldShowStarterShelf
-                ? "hidden lg:block"
-                : undefined
-            }
-            isAuthenticated={isAuthenticated}
-            emptyFallback={
-              reviews.length === 0 ? (
-                <FeedEmptyState view={view} isAuthenticated={isAuthenticated} />
-              ) : null
-            }
-          />
-        </Suspense>
-      ) : null}
 
       {!enablePagination ? null : hasNextPage ? (
         <div
@@ -638,19 +375,7 @@ export default function FeedReviewList({
             <Spinner className="size-4 text-muted-foreground/70" />
           ) : null}
         </div>
-      ) : (
-        <p className="py-3 text-center text-xs text-muted-foreground/46">
-          created by{" "}
-          <Link
-            href="https://francozeta.vercel.app/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-muted-foreground/62 underline underline-offset-4 transition-colors hover:text-muted-foreground/82"
-          >
-            francozeta
-          </Link>
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }

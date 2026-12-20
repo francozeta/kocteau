@@ -18,7 +18,7 @@ export default async function LibraryAlbumsPage() {
 
   if (!userId) redirect("/login?next=%2Flibrary%2Falbums");
 
-  const { albums } = await getViewerEntityLibraryItems(userId);
+  const { albums } = await getViewerEntityLibraryItems(userId, "album");
   const items = albums.flatMap((item) =>
     item.entity
       ? [

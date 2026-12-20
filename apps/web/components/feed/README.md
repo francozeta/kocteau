@@ -4,7 +4,8 @@
 
 - Canonical route: `app/(main)/page.tsx` (`/` with session); `/feed` retains only a compatibility redirect. Composition: `authenticated-feed-surface.tsx`.
 - Views and lists: `feed-view-tabs.tsx`, `feed-review-list.tsx`.
-- Discovery: `feed-starter-layer.tsx`, `feed-starter-shelf.tsx`, `feed-in-rotation-shelf.tsx`.
+- The current view opens a centered menu in the shell header. The trigger expands the header blur behind the options. Keep the menu transparent. A full-screen transparent layer below the options catches outside taps.
+- Open the menu over a review and tap its link or the dock. Only the menu should close. Check unchanged URL, view and scroll, focus return, a deliberate second tap, Escape, reduced motion and Back.
 - Reads: `lib/queries/feed.ts`; client state: `queries/feed.ts`.
 
 ## Preserve
@@ -16,7 +17,7 @@ Starter picks are editorial prompts. Ranking and signal contracts live in
 ## Check
 
 Run tests, lint, and the web build. Check For You/Following/Trending, pagination,
-empty and sparse feeds, optimistic review actions, and mobile rail placement.
+empty and sparse feeds, optimistic review actions, and mobile header placement.
 Record an aggregate baseline before changing ranking.
 
 Public list reads and HTTP failure handling follow the
@@ -25,20 +26,12 @@ read errors offer manual retry; a cached successful list survives failed refresh
 
 ## Primary Rendering
 
-The route starts its private starter promise alongside the feed read, but waits
-only for reviews, viewer profile and viewer flags before returning the surface.
-Only the editorial shelf/layer consumes that promise, inside Suspense. All slots
-share the same promise; none starts another starter request. Review impressions
-retain their resolved starter count without blocking review rendering.
-
-Shelf skeletons reserve the same responsive card and heading geometry. Empty or
-unavailable picks may remove the optional section; they must not remove reviews.
-The initial primary read still uses the route's explicit recovery boundary.
-
-Run `node tests/load/verify-primary-render.mjs` from `apps/web` for isolated
-Next/WebKit checks. Supply `KOCTEAU_PLAYWRIGHT_MODULE` when Playwright is installed
-outside the workspace. The [verification record](../../../../.plan/primary-render.md)
-owns the pinned comparison and the distinction from production latency.
+The authenticated feed requests reviews only. Do not mount a starter shelf or
+request starter picks. Keep the signed-in shell when profile data is unavailable.
+A failed initial read offers manual retry without starting a second request on mount.
+Test the three menu options, Back and an empty result on a narrow viewport. The
+historical primary-render fixture predates the move from /feed to / and is not
+an acceptance test for this screen.
 
 ## Authenticated read bundle
 

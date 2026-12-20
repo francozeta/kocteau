@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
@@ -90,7 +91,7 @@ function getActiveProfileAuthor(row: ActiveProfileRow) {
   return row.author;
 }
 
-export async function getPublicProfileByUsername(username: string) {
+export const getPublicProfileByUsername = cache(async (username: string) => {
   return getOrCreateLoader(
     publicProfileLoaders,
     ["public-profile-recovery-v2", username],
@@ -128,7 +129,7 @@ export async function getPublicProfileByUsername(username: string) {
         },
       ),
   )();
-}
+});
 
 export async function getReviewsForProfile(authorId: string): Promise<ProfileReviewBundle> {
   return getOrCreateLoader(
@@ -262,7 +263,8 @@ export async function getRecentlyActiveProfiles(limit = 6): Promise<ActiveProfil
   )().catch(() => [] as ActiveProfile[]);
 }
 
-export async function getProfilePublicBundle(username: string) {
+// Share public work between metadata and the page within one render.
+export const getProfilePublicBundle = cache(async (username: string) => {
   const profile = await getPublicProfileByUsername(username);
 
   if (!profile) {
@@ -280,7 +282,7 @@ export async function getProfilePublicBundle(username: string) {
     pinnedReview,
     reviews,
   };
-}
+});
 
 export async function getProfileViewerState(
   viewerId: string | null | undefined,
@@ -302,9 +304,9 @@ export async function getProfileViewerState(
 
 export async function getProfilePageBundle(
   username: string,
-  viewerId?: string | null,
+  viewer: Promise<string | null>,
 ) {
-  const publicBundle = await getProfilePublicBundle(username);
+  const [publicBundle, viewerId] = await Promise.all([getProfilePublicBundle(username), viewer]);
 
   if (!publicBundle) {
     return null;

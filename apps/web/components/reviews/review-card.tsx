@@ -218,7 +218,7 @@ export function ReviewCardEntityCover({
     <EntityCoverImage
       src={entity.cover_url}
       alt={entity.title}
-      sizes="(max-width: 639px) 104px, (max-width: 1023px) 144px, 156px"
+      sizes="(max-width: 639px) 120px, (max-width: 1023px) 144px, 156px"
       priority={priority}
       quality={86}
       variant="card"
@@ -328,7 +328,7 @@ export default function ReviewCard({
               </p>
             ) : null}
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               {showAuthor ? (
                 <>
                   <UserAvatar
@@ -336,19 +336,19 @@ export default function ReviewCard({
                     displayName={author?.display_name ?? null}
                     username={author?.username ?? null}
                     size="sm"
-                    sizes="24px"
-                    className="size-6"
+                    sizes="20px"
+                    className="size-5"
                   />
 
                   {slots?.authorName ?? (
-                    <span className="text-[13px] font-medium text-foreground">{authorLabel}</span>
+                    <span className="text-xs font-medium text-foreground">{authorLabel}</span>
                   )}
 
                   <span className="text-muted-foreground/50">•</span>
                 </>
               ) : null}
 
-              <span>{formatDate(review.created_at)}</span>
+              <time dateTime={review.created_at} className="text-muted-foreground/85">{formatDate(review.created_at)}</time>
               {review.is_pinned ? (
                 <Badge variant="outline" className="h-5 rounded-md border-border/40 px-1.5 text-[10px]">
                   Pinned
@@ -375,8 +375,8 @@ export default function ReviewCard({
           <>
             <div
               className={cn(
-                "grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[7.25rem_minmax(0,1fr)] lg:grid-cols-[7.75rem_minmax(0,1fr)] lg:gap-4",
-                featured && "grid-cols-[6.25rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8.5rem_minmax(0,1fr)]",
+                "grid grid-cols-[clamp(6rem,27vw,7.25rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4",
+                featured && "grid-cols-[clamp(6.5rem,29vw,7.5rem)_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[9.75rem_minmax(0,1fr)]",
               )}
             >
               <div className="min-w-0">

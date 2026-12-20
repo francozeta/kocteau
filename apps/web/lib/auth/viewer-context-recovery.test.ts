@@ -17,6 +17,7 @@ const responses: Array<{ data: Row | null; error: {code: string; message: string
 const calls: Array<{ selection: string; signal: AbortSignal | null }> = [];
 const postgrest = {
   select(selection: string) {
+    assert.doesNotMatch(selection, /profile_roles/);
     const call = { selection, signal: null as AbortSignal | null };
     calls.push(call);
     return {

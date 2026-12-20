@@ -15,10 +15,14 @@
   canvas/header rather than crossfading two complete Search routes. Exiting
   Search components release shell portals immediately; portals are outside the
   fading route container and would otherwise overlap the next header.
-- Reviews, individual reviews and canonical tracks share one transition key.
+- Feed, Reviews, profiles, individual reviews and canonical tracks share one transition key.
   Keep a single live router outlet on this path so an exiting view cannot
   duplicate the incoming heading, editor or JSON-LD. The route marker keeps
   the actual pathname. Check review → track → Back in WebKit.
+- The main layout owns a stable Suspense boundary. Keep loading fallbacks for
+  review details below the index. A route-keyed loading boundary at either
+  list would replace the current reading position with skeletons.
+  [Reviews](../reviews/README.md#list-navigation) owns the navigation checks.
 - The deferred composer mounts on the review event or `compose=1` URL state.
 - Omit `initialSelection` when no event selection exists so the dialog reads URL
   state. Explicit `null` switches off URL initialization.
@@ -39,7 +43,7 @@ restoration, desktop scrolling, mobile bottom navigation, and loading dimensions
 
 Mobile navigation uses the existing `AppSidebar` in a controlled Base UI Drawer.
 It slides over the page; the header, Search canvas and bottom dock do not move.
-Keep the original navigation links, visual tokens, and desktop sidebar.
+Keep desktop and mobile destinations in sync.
 
 - The drawer handles backdrop dismissal, focus trap/return, Escape and swipe
   dismissal. Route changes continue to close the sidebar in `AppSidebar`.
@@ -48,3 +52,18 @@ Keep the original navigation links, visual tokens, and desktop sidebar.
 - Validate iPhone Safari/Brave, rapid reversals, outside tap, keyboard/VoiceOver,
   safe areas, landscape, Search WebGL, dock and desktop before merging.
 - The previous underlay experiment remains recorded in PR #299.
+
+## Feed session
+
+Use the verified account ID for signed-in navigation. The optional profile supplies
+the avatar and public link. While unavailable, route the account control to profile
+settings. Feed, Search, Reviews and signed-in Library share one list. Activity
+lives in the account menu. Keep Studio off the listener navigation and profile
+query. Authorized staff can open `/studio/starter`, `/studio/health` and
+`/studio/curators` directly. Those pages enforce permissions at entry.
+The feed owns its centered menu via the header slot and releases it on exit.
+
+The feed and reviews dock collapses its active label during downward scrolling
+and restores it on upward travel or keyboard focus. The drawer and masked blur share one 320 ms curve. During
+a swipe, both follow the gesture directly. Keep the blur radius fixed and
+transitions reversible. The shell owns [notification delivery](../notifications/README.md#delivery). Check touch target sizes, reduced motion and swipe dismissal.
