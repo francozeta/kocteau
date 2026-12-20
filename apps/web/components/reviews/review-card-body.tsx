@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 type ReviewCardBodyProps = {
   body: string;
+  footer?: ReactNode;
   className?: string;
   clampLines?: 3 | 4 | 5;
 };
 
 export default function ReviewCardBody({
   body,
+  footer,
   className,
   clampLines,
 }: ReviewCardBodyProps) {
@@ -18,6 +20,7 @@ export default function ReviewCardBody({
   const bodyRef = useRef<HTMLParagraphElement | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const canToggle = Boolean(clampLines && (expanded || hasOverflow));
   const isCollapsed = Boolean(clampLines && !expanded);
 
   function toggleBody() {
@@ -63,7 +66,7 @@ export default function ReviewCardBody({
   }, [body, clampLines, expanded]);
 
   return (
-    <div className="space-y-1.5">
+    <div>
       <p
         id={bodyId}
         ref={bodyRef}
@@ -73,21 +76,29 @@ export default function ReviewCardBody({
         {body}
       </p>
 
-      {clampLines && (expanded || hasOverflow) ? (
-        <button
-          aria-controls={bodyId}
-          aria-expanded={expanded}
-          className="relative z-[2] inline-flex min-h-11 items-center rounded-[0.48rem] pr-2 text-[12.5px] font-medium text-muted-foreground/82 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+      {footer || canToggle ? (
+        <div
           data-prevent-review-link="true"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleBody();
-          }}
-          type="button"
+          className="relative z-[2] flex flex-wrap items-center justify-between gap-x-3 pt-4"
         >
-          {expanded ? "Show less" : "Read more"}
-        </button>
+          {footer}
+          {canToggle ? (
+            <button
+              aria-controls={bodyId}
+              aria-expanded={expanded}
+              className="relative z-[2] inline-flex min-h-11 items-center rounded-[0.48rem] pr-2 text-[12.5px] font-medium text-muted-foreground/82 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+              data-prevent-review-link="true"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                toggleBody();
+              }}
+              type="button"
+            >
+              {expanded ? "Show less" : "Read more"}
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

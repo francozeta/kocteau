@@ -116,3 +116,19 @@ and check that the excerpt remains visible below the header.
 
 Check 320px, 430px and desktop widths, rapid reversal, keyboard input,
 reduced motion, and resizing with both short and long reviews.
+
+## Layout stability
+
+Use the same cover grid for content and placeholders. Model typical excerpts
+rather than fixing the height of real reviews. A short take, a wrapped title
+or an unabridged review may change the final height. The measured overflow
+toggle shares the existing action row. Like and comment labels reserve three
+tabular digits, with room to grow for larger values. Pagination keeps its
+canonical cursor link and accessible name on the next-page chevron.
+
+For a regression check, throttle a cold direct visit to Reviews and hold the
+list until the skeleton paints. At 430px with a one-line title and four-line
+balanced excerpt, compare the first article height before and after hydration.
+Repeat at 1366px with a three-line excerpt. Expand and collapse, simulate a
+like from 9 to 10, then follow the next-page link. Check for movement of the
+adjacent controls independently of CLS, which excludes recent input.

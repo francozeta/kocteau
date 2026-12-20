@@ -103,12 +103,12 @@ export default function ReviewCommentsButton({
         aria-label={inlineTarget ? "Reply to this review" : open ? "Close comments" : "Open comments"}
         aria-expanded={inlineTarget ? undefined : open}
         className={cn(
-          "inline-flex min-h-8 items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96]",
+          "inline-flex min-h-8 items-center tabular-nums gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96]",
           open && "text-foreground",
         )}
       >
         <KocteauCommentIcon className="size-4" />
-        {commentsCount > 0 ? <span>{commentsCount}</span> : null}
+        <span className="min-w-[3ch] text-start">{commentsCount > 0 ? commentsCount : null}</span>
       </button>
       {hasOpened && !inlineTarget ? (
         <ReviewCommentsOverlay

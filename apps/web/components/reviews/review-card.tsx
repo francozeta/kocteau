@@ -3,6 +3,7 @@ import Link from "@/components/shared/prefetch-link";
 import { Badge } from "@/components/ui/badge";
 import EntityCoverImage from "@/components/music/entity-cover-image";
 import { KocteauReviewsIcon } from "@/components/icons/kocteau-icons";
+import { reviewCoverGrid } from "@/components/reviews/review-layout";
 import ReviewCardBody from "@/components/reviews/review-card-body";
 import UserAvatar from "@/components/profile/user-avatar";
 import { cn } from "@/lib/utils";
@@ -374,10 +375,7 @@ export default function ReviewCard({
         {isCoverLedEntity ? (
           <>
             <div
-              className={cn(
-                "grid grid-cols-[clamp(6rem,29vw,7.5rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[8.75rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4",
-                featured && "grid-cols-[clamp(6.5rem,31vw,7.5rem)_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[9.75rem_minmax(0,1fr)]",
-              )}
+              className={reviewCoverGrid(featured)}
             >
               <div className="min-w-0">
                 {slots?.entityCover ?? <ReviewCardEntityCover entity={entity} priority={featured} />}
@@ -415,6 +413,7 @@ export default function ReviewCard({
               {review.body ? (
                 <ReviewCardBody
                   body={review.body}
+                  footer={footer}
                   clampLines={bodyClampLines}
                   className={cn(
                     "font-sans text-pretty text-foreground/84",
@@ -439,6 +438,7 @@ export default function ReviewCard({
             {review.body ? (
               <ReviewCardBody
                 body={review.body}
+                footer={footer}
                 clampLines={bodyClampLines}
                 className="font-sans text-[14.45px] leading-[1.6] text-pretty text-foreground/84"
               />
@@ -448,7 +448,7 @@ export default function ReviewCard({
           </>
         )}
 
-        {footer ? (
+        {footer && !review.body ? (
           <div
             data-prevent-review-link="true"
             className="relative z-[2] flex w-full items-center gap-3 pt-0.5"

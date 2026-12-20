@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { KocteauChevronRightSmallIcon } from "@/components/icons/kocteau-icons";
 import { notFound } from "next/navigation";
 import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
@@ -104,7 +105,15 @@ async function PublicReviewsList({ cursor }: { cursor: string | null }) {
         <nav aria-label="Review pages" className="flex items-center justify-between gap-4 pt-4 text-sm">
           {cursor ? <Link href="/reviews" prefetch={false} className="text-muted-foreground hover:text-foreground">Latest reviews</Link> : <span />}
           {publicBundle.nextCursor ? (
-            <Link href={`/reviews?after=${encodeURIComponent(publicBundle.nextCursor)}`} prefetch={false} className="font-medium hover:underline">Older reviews</Link>
+            <Link
+              href={`/reviews?after=${encodeURIComponent(publicBundle.nextCursor)}`}
+              prefetch={false}
+              aria-label="Next page of reviews"
+              rel="next"
+              className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2"
+            >
+              <KocteauChevronRightSmallIcon aria-hidden="true" className="size-5" />
+            </Link>
           ) : null}
         </nav>
       </div>
@@ -129,7 +138,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         <Suspense
           fallback={
             <div aria-busy="true" aria-label="Loading music reviews">
-              <FeedReviewStackSkeleton />
+              <FeedReviewStackSkeleton featured />
             </div>
           }
         >

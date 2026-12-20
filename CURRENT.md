@@ -1,5 +1,11 @@
 # Current Project State
 
+## Loading stability preview
+
+Extends the editorial cards candidate at `f863026`. See [review geometry](apps/web/components/reviews/README.md#layout-stability) and [shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
+Local Chromium measurements use synthetic data. Check real account transitions,
+provider artwork and iOS Safari before promotion.
+
 ## Editorial review cards preview
 
 The navigation stack shipped in `1e483e2`. This preview changes [inline reading](apps/web/components/reviews/README.md#inline-reading)
