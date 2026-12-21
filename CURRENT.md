@@ -4,7 +4,9 @@
 
 PR #336 includes #337. Keep the existing reading layout and test Back from
 profiles, Search and Reviews. Track reviews retain their anchor and structured
-ratings without a visible summary. Guest replies load automatically after hydration. Check the [deployment identity](docs/maintainers/release.md#deployment-identity) before closing the rollout.
+ratings without a visible summary. Guest replies load automatically after hydration. Production received `aa6dc07`. The [deployment identity](docs/maintainers/release.md#deployment-identity)
+returned 404. Use Workers CI metadata and route the file directly to static assets.
+Check that the suffix matches the deployed commit and that the endpoint bypasses the app.
 
 ## Public indexability
 
