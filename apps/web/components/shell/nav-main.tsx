@@ -54,8 +54,7 @@ export function NavMain({
                 >
                   <item.icon weight="regular" />
                   <span className="kocteau-sidebar-label">{item.title}</span>
-                  {item.url === "/reviews" || item.url === "/" ? <ReadingLinkStatus /> : null}
-                  {item.url === "/library" ? <ReadingLinkStatus label="Loading library" /> : null}
+                  <ReadingLinkStatus destination={item.title} />
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

@@ -1,3 +1,7 @@
 /publication-demo/*
   X-Robots-Tag: noindex, nofollow, noarchive
   X-Content-Type-Options: nosniff
+
+/version.txt
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive

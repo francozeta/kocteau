@@ -1,3 +1,4 @@
+import { reviewStack } from "@/components/reviews/review-layout";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KocteauChevronRightSmallIcon } from "@/components/icons/kocteau-icons";
@@ -235,20 +236,9 @@ export default async function TrackPage({
           shouldOpenViewerEditor={shouldOpenViewerEditor}
         />
 
-        <div id="reviews" role="region" className="space-y-4 scroll-mt-6" aria-labelledby="track-reviews-title">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="track-reviews-title" className="text-base font-semibold">
-              <span className="sr-only">Track </span>Reviews{" "}
-              <span className="font-normal tabular-nums text-muted-foreground">{bundle.reviewSummary.reviewCount}</span>
-            </h2>
-            {averageRating != null && (
-              <span className="text-sm tabular-nums text-muted-foreground">
-                <span className="sr-only">Average rating </span>{averageRating.toFixed(1)} / 5
-              </span>
-            )}
-          </div>
+        <div id="reviews" role="region" className="scroll-mt-6" aria-label="Track reviews">
           {trackReviews.length > 0 ? (
-            <div className="space-y-4">
+            <div className={reviewStack}>
               {trackReviews.map((review) => {
                 const author = review.author;
 

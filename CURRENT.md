@@ -1,16 +1,46 @@
 # Current Project State
 
-## Loading stability preview
+## Combined release
 
-Extends the editorial cards candidate at `f863026`. See [review geometry](apps/web/components/reviews/README.md#layout-stability) and [shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
-Local Chromium measurements use synthetic data. Check real account transitions,
-provider artwork and iOS Safari before promotion.
+PR #336 includes #337. Keep the existing reading layout and test Back from
+profiles, Search and Reviews. Track reviews retain their anchor and structured
+ratings without a visible summary. Guest replies load automatically after hydration. Check the [deployment identity](docs/maintainers/release.md#deployment-identity) before closing the rollout.
 
-## Editorial review cards preview
+## Public indexability
 
-The navigation stack shipped in `1e483e2`. This preview changes [inline reading](apps/web/components/reviews/README.md#inline-reading)
-and shared review card presentation only. Check the authenticated feed on iOS
-and public reviews before promotion. No changes to ranking or data access.
+The [www redirect](docs/maintainers/edge-security.md) is live. Guest replies and
+sitemap changes ship alongside a build-scoped [document cache](docs/maintainers/edge-security.md#public-documents). Verify [reply links](apps/web/components/reviews/README.md)
+at mobile and desktop widths before promotion. After deployment, inspect the
+Memory review again in Search Console. The cause of its soft 404 remains unconfirmed.
+
+## Session recovery preview
+
+PR #336 now checks the browser account on history restoration, without a
+polling timer. See [session recovery](apps/web/components/shell/README.md#session-recovery).
+Verify actual sign-in on the same preview hostname. Production and preview
+do not share a session.
+
+## Reading layout preview
+
+PR #336 shares [reading geometry](apps/web/components/reviews/README.md#layout-stability)
+across Feed, Reviews and profiles. Profiles show each review once, pinned first.
+Check long usernames, review expansion, Back and owner actions on a phone.
+
+## Review action preview
+
+The editorial cards and loading changes shipped in [#335](https://github.com/francozeta/kocteau/pull/335)
+at `444f62d`. The current candidate keeps focus while saving and replaces
+timer-driven pulses with press feedback. See [interaction checks](apps/web/components/reviews/README.md#action-feedback).
+The [mobile dock](apps/web/components/shell/README.md#mobile-sidebar-overlay) keeps both surfaces fixed through navigation, Search and scrolling.
+The sidebar and mobile dock now share destination labels and route matching.
+Check physical iOS input and account changes with a real session before promotion.
+
+## Released navigation and review cards
+
+See [inline reading](apps/web/components/reviews/README.md#inline-reading),
+[review geometry](apps/web/components/reviews/README.md#layout-stability) and
+[shell fallbacks](apps/web/components/shell/README.md#loading-geometry).
+Chromium measurements use synthetic data. Live provider timing remains unmeasured.
 
 ## Library and Search
 
@@ -21,10 +51,11 @@ Search on mobile data. Production savings remain unmeasured.
 
 ## Profile navigation
 
-Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares
-public profile and review reads across metadata and page rendering. Verify
 [Profile navigation](apps/web/components/profile/README.md#profile-navigation)
-on mobile data. Production timings are unmeasured.
+uses one public read for identity, badge and reviews. With mocked 180 ms
+transport and ten rows, cold public reads fell from three to one, warm from
+one to zero. The anonymous live query returned ten reviews for Kocteau.
+Check end-to-end latency on mobile data and signed-in actions in preview.
 
 ## Reviews-only feed
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewColumn } from "@/components/reviews/review-layout";
 import { useCallback, useEffect, useState } from "react";
 import FeedReviewList from "@/components/feed/feed-review-list";
 import FeedViewTabs from "@/components/feed/feed-view-tabs";
@@ -52,15 +53,15 @@ export default function AuthenticatedFeedSurface({
       window.history.pushState(null, "", getFeedViewHref(nextView));
       setActiveView(nextView);
 
-      document
-        .querySelector<HTMLElement>("[data-kocteau-scroll-main]")
-        ?.scrollTo({ top: 0, behavior: "instant" });
+      const main = document.querySelector<HTMLElement>("[data-kocteau-scroll-main]");
+      const scroller = main && getComputedStyle(main).overflowY === "auto" ? main : window;
+      scroller.scrollTo({ top: 0, behavior: "instant" });
     },
     [activeView],
   );
 
   return (
-    <section data-feed-view={activeView} className="w-full max-w-5xl space-y-5 sm:space-y-6 lg:max-w-none lg:space-y-5">
+    <section data-feed-view={activeView} className={reviewColumn}>
       {present && feedSlot ? createPortal(
         <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />,
         feedSlot,

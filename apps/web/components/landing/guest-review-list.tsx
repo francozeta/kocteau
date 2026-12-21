@@ -1,3 +1,4 @@
+import { reviewStack } from "@/components/reviews/review-layout";
 import Link from "@/components/shared/prefetch-link";
 
 import ReviewCard, {
@@ -17,7 +18,7 @@ type GuestReviewListProps = {
 
 export default function GuestReviewList({ reviews }: GuestReviewListProps) {
   return (
-    <div className="space-y-3.5">
+    <div className={reviewStack}>
       {reviews.map((review, index) => {
         const entity = review.entities;
         const author = review.author;

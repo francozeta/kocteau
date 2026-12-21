@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import type { Ref } from "react";
 import { KocteauLikeIcon } from "@/components/icons/kocteau-icons";
 import { useReviewLike } from "@/hooks/use-review-like";
-import { toastActionError, toastAuthRequired } from "@/lib/feedback";
-import { cn } from "@/lib/utils";
+import { useReviewAction } from "@/components/reviews/use-review-action";
+import { reviewActionClass } from "@/components/reviews/review-layout";
 
 type ReviewLikeButtonProps = {
   reviewId: string;
@@ -24,8 +24,6 @@ export default function ReviewLikeButton({
   buttonRef,
   analyticsSource = null,
 }: ReviewLikeButtonProps) {
-  const [animatePulse, setAnimatePulse] = useState(false);
-  const pulseTimeoutRef = useRef<number | null>(null);
   const initialState = useMemo(
     () => ({
       count: Math.max(initialCount, initialLiked ? 1 : 0),
@@ -40,71 +38,26 @@ export default function ReviewLikeButton({
   });
   const visibleCount = Math.max(state.count, state.liked ? 1 : 0);
 
-  useEffect(() => {
-    return () => {
-      if (pulseTimeoutRef.current) {
-        window.clearTimeout(pulseTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  function triggerPulse() {
-    if (pulseTimeoutRef.current) {
-      window.clearTimeout(pulseTimeoutRef.current);
-    }
-
-    setAnimatePulse(true);
-    pulseTimeoutRef.current = window.setTimeout(() => {
-      setAnimatePulse(false);
-      pulseTimeoutRef.current = null;
-    }, 200);
-  }
-
-  async function handleClick() {
-    if (!isAuthenticated) {
-      toastAuthRequired("like");
-      return;
-    }
-
-    triggerPulse();
-
-    try {
-      await toggleLike();
-    } catch (error) {
-      toastActionError(error, "We couldn't update your like right now.");
-    }
-  }
+  const handleClick = useReviewAction("like", isAuthenticated, toggleLike);
 
   return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={handleClick}
-        disabled={isPending}
-        aria-pressed={state.liked}
-        aria-busy={isPending}
-        aria-label={state.liked ? "Unlike this review" : "Like this review"}
-        className={cn(
-          "inline-flex min-h-8 items-center tabular-nums gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96] disabled:pointer-events-none",
-          state.liked && "text-foreground",
-          animatePulse && "bg-foreground/[0.075]",
-          isPending && "opacity-80",
-        )}
-      >
-        <KocteauLikeIcon
-          weight={state.liked ? "fill" : "regular"}
-          className={cn(
-            "size-4 transition-colors duration-150",
-            state.liked ? "text-foreground" : "text-muted-foreground",
-            animatePulse && "kocteau-like-pop",
-            isPending && "scale-110",
-          )}
-        />
-        <span className={cn("min-w-[3ch] text-start", animatePulse && "kocteau-like-count-pop")}>
-          {visibleCount > 0 ? visibleCount : null}
-        </span>
-      </button>
-    </>
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={handleClick}
+      aria-disabled={isPending}
+      aria-pressed={state.liked}
+      aria-busy={isPending}
+      aria-label={state.liked ? "Unlike this review" : "Like this review"}
+      className={reviewActionClass}
+    >
+      <KocteauLikeIcon
+        weight={state.liked ? "fill" : "regular"}
+        className="size-4"
+      />
+      <span className="min-w-[3ch] text-start">
+        {visibleCount > 0 ? visibleCount : null}
+      </span>
+    </button>
   );
 }

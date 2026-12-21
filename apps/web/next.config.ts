@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
 const configWithMdx = withMDX(nextConfig);
 
 const sentryOptions = {
+  telemetry: false,
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 

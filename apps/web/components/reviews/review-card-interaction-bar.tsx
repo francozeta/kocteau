@@ -39,7 +39,7 @@ export default function ReviewCardInteractionBar({
   viewer = null,
 }: ReviewCardInteractionBarProps) {
   return (
-    <div className="inline-flex items-center gap-1 [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:justify-center">
+    <div className="inline-flex items-center gap-1">
       <ReviewLikeButton
         reviewId={reviewId}
         initialCount={likesCount}

@@ -65,10 +65,22 @@ const bundle = await build({
             else notify(accountId, event);
           };
           export function supabaseBrowser() { return { auth: {
+            async getSession() {
+              window.restoreChecks = (window.restoreChecks || 0) + 1;
+              const id = localStorage.getItem("fixture:account");
+              const session = id ? { user: { id } } : null;
+              if (window.delayRestore) await new Promise(resolve => { window.finishRestore = resolve; });
+              return { data: { session }, error: null };
+            },
             onAuthStateChange(callback) {
               callbacks.add(callback);
               window.fixtureAuthReady = true;
-              queueMicrotask(() => { if (callbacks.has(callback)) notify(localStorage.getItem('fixture:account'), 'INITIAL_SESSION'); });
+              queueMicrotask(() => {
+                if (!callbacks.has(callback)) return;
+                const account = localStorage.getItem('fixture:account');
+                if (location.search.includes('serverAccount=guest')) notify(account, 'SIGNED_IN');
+                notify(account, 'INITIAL_SESSION');
+              });
               return {data: {subscription: {unsubscribe() {callbacks.delete(callback)}}}};
             }
           }}};
@@ -121,6 +133,23 @@ try {
   await page.evaluate(() => window.emitAuth("listener-a", "TOKEN_REFRESHED"));
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(() => sessionStorage.getItem("fixture:documents")), documents);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    window.dispatchEvent(new Event("focus"));
+  });
+  assert.equal(await page.evaluate(() => window.restoreChecks ?? 0), 0);
+  await page.evaluate(() => {
+    // A late restore result must not overwrite a newer auth event.
+    localStorage.removeItem("fixture:account");
+    window.delayRestore = true;
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    window.emitAuth("listener-a", "TOKEN_REFRESHED");
+    window.finishRestore();
+    window.delayRestore = false;
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.restoreChecks), 1);
+  assert.equal(page.url(), target);
   await page.evaluate(() => window.startRead());
   await Promise.all([
     page.waitForEvent("load"),
@@ -131,9 +160,27 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("fixture:aborted")), "yes");
   assert.equal(Number(await page.evaluate(() => sessionStorage.getItem("fixture:documents"))), Number(documents) + 1);
 
+  // Simulate an account switch while the document was frozen.
+  await page.waitForFunction(() => window.fixtureAuthReady === true);
+  await page.evaluate(() => {
+    localStorage.setItem("fixture:account", "listener-c");
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await page.waitForSelector('[data-account="listener-c"]');
+  assert.equal(page.url(), target);
+  await page.waitForFunction(() => window.fixtureAuthReady === true);
+  await page.evaluate(() => {
+    localStorage.removeItem("fixture:account");
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await page.waitForURL(baseUrl + "/login");
+  await page.waitForSelector('[data-account="guest"]');
+  await page.evaluate(() => localStorage.setItem("fixture:account", "listener-c"));
+  await page.goto(target);
+  await page.waitForFunction(() => window.fixtureAuthReady === true);
   const otherTab = await context.newPage();
   await otherTab.goto(baseUrl);
-  await otherTab.waitForSelector('[data-account="listener-b"]');
+  await otherTab.waitForSelector('[data-account="listener-c"]');
   await Promise.all([
     page.waitForURL(baseUrl + "/login"),
     otherTab.evaluate(() => window.emitAuth(null, "SIGNED_OUT", true)),
@@ -154,7 +201,7 @@ try {
   assert.equal(await mismatchPage.locator("#public-home").textContent(), "Public home");
   assert.equal(await mismatchPage.evaluate(() => sessionStorage.getItem("fixture:documents")), "2");
   await mismatch.close();
-  console.log(JSON.stringify({ browser: engine === chromium ? "chromium" : "webkit", checks: ["same-account token refresh", "account replacement", "abort pending read", "single navigation", "URL preservation", "cross-tab sign-out", "guest cache", "draft storage", "bounded initial mismatch"] }));
+  console.log(JSON.stringify({ browser: engine === chromium ? "chromium" : "webkit", checks: ["same-account token refresh", "account replacement", "abort pending read", "single navigation", "URL preservation", "cross-tab sign-out", "guest cache", "draft storage", "bounded initial mismatch", "restored account switch", "restored sign-out", "stale restore ignored"] }));
 } finally {
   await browser.close();
   server.closeAllConnections();

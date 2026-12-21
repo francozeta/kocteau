@@ -45,8 +45,7 @@ export function slugifyForUrl(value: string | null | undefined) {
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-");
+    .replace(/^-+|-+$/g, "");
 
   return slug || fallbackSlug;
 }
@@ -96,6 +95,14 @@ export function preserveCanonicalQuery(
   }
   if (path.startsWith("/tracks/") && query.musicMap === "full") params.set("musicMap", "full");
   return params.size ? `${path}?${params}` : path;
+}
+
+export function buildProfilePath(username: string) {
+  return `/u/${encodeURIComponent(username)}`;
+}
+
+export function buildArtistCanonicalPath(artist: { id: string; name: string }) {
+  return buildEntityCanonicalPath({ id: artist.id, type: "artist", title: artist.name });
 }
 
 export function buildEntityCanonicalPath(entity: SeoEntityRouteInput) {

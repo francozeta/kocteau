@@ -1,3 +1,4 @@
+import { readingHeading, reviewColumn, reviewStack } from "@/components/reviews/review-layout";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -81,7 +82,7 @@ async function PublicReviewsList({ cursor }: { cursor: string | null }) {
   return (
     <>
       <JsonLd data={buildReviewsPageJsonLd(structuredEntries)} id="reviews-structured-data" />
-      <div className="space-y-4">
+      <div className={reviewStack}>
         {reviews.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">No public reviews yet.</p>
         ) : null}
@@ -97,7 +98,7 @@ async function PublicReviewsList({ cursor }: { cursor: string | null }) {
               author={author}
               isAuthenticated={Boolean(userId)}
               canManage={Boolean(userId && author?.id === userId)}
-              featured={index === 0}
+              imagePriority={index === 0}
               showInteractionBar
             />
           );
@@ -129,8 +130,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   // boundary retain the previous page until the chronological list is ready.
   const list = <PublicReviewsList cursor={cursor} />;
   return (
-    <section className="w-full max-w-3xl space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0">
-      <h1 className="font-heading text-3xl font-medium tracking-normal">
+    <section className={`${reviewColumn} space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0`}>
+      <h1 className={readingHeading}>
         Music reviews
       </h1>
 
@@ -138,7 +139,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         <Suspense
           fallback={
             <div aria-busy="true" aria-label="Loading music reviews">
-              <FeedReviewStackSkeleton featured />
+              <FeedReviewStackSkeleton />
             </div>
           }
         >

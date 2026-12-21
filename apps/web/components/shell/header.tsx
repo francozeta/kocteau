@@ -286,12 +286,8 @@ export default function Header({
           {isAuthenticated ? null : (
             <Button
               asChild
-              variant={isSearchRoute ? "secondary" : "default"}
               size="sm"
-              className={cn(
-                "pointer-events-auto h-8 rounded-full px-2.5 text-[12px] font-medium shadow-none transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] sm:px-3 sm:text-[13px]",
-                isSearchRoute && "border-0 bg-[var(--kocteau-surface-control)] text-foreground/80 hover:bg-[var(--kocteau-surface-control-hover)] hover:text-foreground",
-              )}
+              className="pointer-events-auto h-8 rounded-full px-2.5 text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]"
             >
               <Link href="/login">
                 Log in
@@ -307,7 +303,7 @@ export default function Header({
     return (
       <>
         <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:hidden">
-          <ProgressiveMobileHeaderBlur />
+          <ProgressiveMobileHeaderBlur compact={isProfileDetailRoute} />
 
           <div className="relative z-10 flex h-11 items-center justify-between gap-3">
             <button

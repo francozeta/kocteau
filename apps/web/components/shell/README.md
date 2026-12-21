@@ -27,6 +27,27 @@
 - Omit `initialSelection` when no event selection exists so the dialog reads URL
   state. Explicit `null` switches off URL initialization.
 
+## Reading position
+
+Mobile keeps native history restoration. On desktop the scrollable pane lives
+outside the router outlet. Where the Navigation API is available, keep up to
+32 positions by history entry in memory. Leave fragment links alone. On Back
+or Forward allow a streamed list up to two seconds to regain its height,
+stopping immediately on user input. Check Reviews → profile → Back and
+Reviews → Search → Back, including repeated visits to the same URL.
+
+## Session recovery
+
+The landing CTA and account provider use [one observer](../../lib/auth/browser-account.ts).
+Use SDK events for startup and normal foreground changes. A persisted
+`pageshow` checks for account changes missed while frozen. Ignore reads
+superseded by newer events. Keep authorization on the server. The proxy
+forwards cache prevention headers on refresh, including profile routes.
+
+Run `node tests/load/verify-account-cache.mjs` from the web app with Playwright.
+The fixture simulates restore events. Check physical iOS Back, resume, session
+renewal and cross-tab sign-out on the same origin before release.
+
 ## Preserve
 
 Keep shell geometry stable and review/discovery actions reachable. Preserve lazy
@@ -63,8 +84,19 @@ query. Authorized staff can open `/studio/starter`, `/studio/health` and
 `/studio/curators` directly. Those pages enforce permissions at entry.
 The feed owns its centered menu via the header slot and releases it on exit.
 
-The feed and reviews dock collapses its active label during downward scrolling
-and restores it on upward travel or keyboard focus. The drawer and masked blur share one 320 ms curve. During
+Use [primary-navigation.ts](primary-navigation.ts) for shared destinations,
+icons and section matching. Feed is available to members and Home to guests.
+Catalog pages highlight Search, but only the Search route opens its input.
+Check that a username prefix never activates another profile and that pending
+links announce their own destination.
+
+The mobile dock stays at min(302px, viewport minus 2rem). Equal slots keep
+targets stable during scroll, navigation and profile hydration. Guests see both
+labels. Members have four icons with accessible names. Search uses the tab area
+and the 53px action on the right becomes the exit. Check both capsules and tab
+bounds frame by frame at 320px and 430px, including keyboard focus.
+
+The drawer and masked blur share one 320 ms curve. During
 a swipe, both follow the gesture directly. Keep the blur radius fixed and
 transitions reversible. The shell owns [notification delivery](../notifications/README.md#delivery). Check touch target sizes, reduced motion and swipe dismissal.
 

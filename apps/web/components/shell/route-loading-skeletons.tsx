@@ -118,10 +118,7 @@ export function TrackPageLoadingSkeleton() {
         </div>
         <SkeletonLine className="col-span-full h-10 w-36 rounded-xl md:col-span-1 md:col-start-2 md:h-11 md:self-start" />
       </div>
-      <div className="space-y-4">
-        <SkeletonLine className="h-6 w-24" />
-        <ReviewCardSkeleton variant="discussion" />
-      </div>
+      <ReviewCardSkeleton variant="discussion" />
     </LoadingSection>
   );
 }

@@ -72,10 +72,6 @@ export function reviewCommentsQueryOptions(reviewId: string) {
         },
       });
 
-      if (response.status === 503) {
-        return [] as ReviewComment[];
-      }
-
       const payload = (await response.json().catch(() => null)) as
         | { error?: string; comments?: ReviewComment[] }
         | null;

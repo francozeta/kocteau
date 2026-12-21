@@ -176,8 +176,9 @@ try {
         assert.doesNotMatch(JSON.stringify(initialQueries), /entity_preference_tags/);
         assert.equal(await page.locator("#music-map, #track-routes-title").count(), 0);
         assert.equal(await page.locator('#reviews article[id^="review-"]').count(), 2);
-        assert.match(await page.locator("#track-reviews-title").innerText(), /Reviews\s*2/);
-        assert.ok(await page.locator("#reviews").getByText(/4\.0 \/ 5/).isVisible());
+        assert.equal(await page.getByRole("region", { name: "Track reviews" }).count(), 1);
+        assert.equal(await page.locator("#track-reviews-title").count(), 0);
+        assert.equal(await page.locator("#reviews").getByText(/4\.0 \/ 5/).count(), 0);
         await checkMobileBack();
         if (width === 390 && !authenticated) {
           await page.goto(origin + "/reviews", { waitUntil: "networkidle" });
@@ -187,7 +188,7 @@ try {
           const top = await link.evaluate(el => el.getBoundingClientRect().top);
           await link.click();
           await page.waitForURL("**" + trackPath);
-          await page.locator("#track-reviews-title").waitFor();
+          await page.locator("#reviews").waitFor();
           await page.goBack();
           await page.waitForURL(origin + "/reviews");
           await page.waitForLoadState("networkidle");

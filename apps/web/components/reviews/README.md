@@ -21,6 +21,12 @@ continuation UI. The structured breadcrumb ends at the review's own canonical
 URL. Existing shell navigation supplies Search and reviews links without adding
 new catalog reads or visible page copy for SEO.
 
+Guest detail renders the review without waiting for replies. After hydration,
+load replies automatically for a positive count or a direct `#comment-…` link.
+A zero count skips the anonymous list request. Reuse the account-scoped query
+for five minutes and collect inactive lists after fifteen. Keep failures
+distinct from empty lists. Never persist ownership flags in browser storage.
+
 ## Preserve
 
 Track identity, reviewer, rating, and take come before engagement. Rating-only
@@ -119,6 +125,11 @@ reduced motion, and resizing with both short and long reviews.
 
 ## Layout stability
 
+[review-layout.ts](review-layout.ts) owns the 48rem reading column, heading,
+list gap, cover grid and card padding. Feed, Reviews and profiles use the same
+four-line excerpt policy. Image priority does not change the first cover size.
+Keep list spacing on the parent, including saved and track review lists.
+Check 104, 120 and 144px covers at 320, 430 and 1366px respectively.
 Use the same cover grid for content and placeholders. Model typical excerpts
 rather than fixing the height of real reviews. A short take, a wrapped title
 or an unabridged review may change the final height. The measured overflow
@@ -132,3 +143,14 @@ balanced excerpt, compare the first article height before and after hydration.
 Repeat at 1366px with a three-line excerpt. Expand and collapse, simulate a
 like from 9 to 10, then follow the next-page link. Check for movement of the
 adjacent controls independently of CLS, which excludes recent input.
+
+## Action feedback
+
+Like and Save keep focus while a mutation is pending. Block repeat activation
+in the handler and expose the busy and disabled states to assistive technology.
+The optimistic icon and count show the result. The button keeps its hit area
+during a press. Reduced motion skips the glyph transition.
+
+Check with a delayed response, a second activation, a failed write and a
+keyboard retry. Verify that the count and icon roll back together, that the
+neighboring controls stay put at 9 → 10, and that Tab reaches the next action.

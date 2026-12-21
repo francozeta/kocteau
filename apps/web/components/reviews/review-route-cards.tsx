@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewListDisplay } from "./review-layout";
 import type { ComponentPropsWithoutRef } from "react";
 import type { EditReviewDialogSeed } from "@/components/reviews/edit-review-dialog";
 import ReviewCard, {
@@ -59,30 +60,11 @@ type ReviewCardRouteProps = {
 };
 
 type FeedReviewCardProps = ReviewCardRouteProps & {
-  featured?: boolean;
   imagePriority?: boolean;
   showInteractionBar?: boolean;
   recommendationEyebrow?: string | null;
   analyticsSource?: string | null;
 };
-
-type ProfileReviewCardProps = ReviewCardRouteProps & {
-  featured?: boolean;
-};
-
-function buildFeedReviewCardDisplay(
-  featured = false,
-  eyebrow?: string | null,
-  imagePriority = false,
-): ReviewCardDisplayOptions {
-  return {
-    featured,
-    imagePriority,
-    bodyClampLines: 4,
-    entityMode: "cover",
-    eyebrow: eyebrow ?? undefined,
-  };
-}
 
 function buildTrackReviewCardDisplay(): ReviewCardDisplayOptions {
   return {
@@ -207,7 +189,7 @@ function RoutedReviewCard({
 }: RoutedReviewCardProps) {
   const { entityMode = "full" } = display ?? {};
   const entityHeadingLevel = display?.entityHeadingLevel;
-  const entityPriority = Boolean(display?.featured || display?.imagePriority);
+  const entityPriority = Boolean(display?.imagePriority);
   const copyTone = getReviewCardCopyTone(review);
   const {
     showHeaderActions = true,
@@ -310,7 +292,6 @@ export function FeedReviewCard({
   author = null,
   isAuthenticated = false,
   canManage = false,
-  featured = false,
   imagePriority = false,
   showInteractionBar = true,
   recommendationEyebrow = null,
@@ -322,7 +303,7 @@ export function FeedReviewCard({
       review={review}
       entity={entity}
       author={author}
-      display={buildFeedReviewCardDisplay(featured, recommendationEyebrow, imagePriority)}
+      display={reviewListDisplay(imagePriority, recommendationEyebrow)}
       behavior={{ showInteractionBar }}
       permissions={{ isAuthenticated, canManage }}
       analyticsSource={analyticsSource}
@@ -345,27 +326,6 @@ export function TrackReviewCard({
       entity={entity}
       author={author}
       display={buildTrackReviewCardDisplay()}
-      permissions={{ isAuthenticated, canManage }}
-      viewer={viewer}
-    />
-  );
-}
-
-export function ProfileReviewCard({
-  review,
-  entity,
-  author = null,
-  isAuthenticated = false,
-  canManage = false,
-  featured = false,
-  viewer = null,
-}: ProfileReviewCardProps) {
-  return (
-    <RoutedReviewCard
-      review={review}
-      entity={entity}
-      author={author}
-      display={buildFeedReviewCardDisplay(featured)}
       permissions={{ isAuthenticated, canManage }}
       viewer={viewer}
     />

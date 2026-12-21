@@ -2,22 +2,21 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import ProfilePageHeader from "@/components/profile/profile-page-header";
-import ProfileRecentReviewsSection from "@/components/profile/profile-recent-reviews-section";
+import { reviewColumn, reviewStack } from "@/components/reviews/review-layout";
 import type { ReviewCardAuthor } from "@/components/reviews/review-card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { ProfileReviewCard } from "@/components/reviews/review-route-cards-server";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { FeedReviewCard } from "@/components/reviews/review-route-cards-server";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { getV0ReferralUrl } from "@/lib/creator-perks";
 import { createPageMetadata, createProfileDescription } from "@/lib/metadata";
-import { getPublicCreatorPerk } from "@/lib/queries/creator-perks";
 import {
   getProfilePublicBundle,
-  getPublicProfileByUsername,
-  getProfilePageBundle,
+  getProfileViewerState,
   type ProfileReview,
 } from "@/lib/queries/profiles";
 import { getViewerFollowsProfile } from "@/lib/queries/profile-follows";
 import { isPublicReviewIndexable } from "@/lib/reviews/public-content";
+import { buildProfilePath } from "@/lib/seo-routes";
 import { buildProfilePageJsonLd } from "@/lib/structured-data";
 
 function applyViewerStateToReview(
@@ -46,7 +45,7 @@ export async function generateMetadata({
   } catch {
     return createPageMetadata({
       title: "Profile temporarily unavailable",
-      path: `/u/${username}`,
+      path: buildProfilePath(username),
       noIndex: true,
     });
   }
@@ -71,7 +70,7 @@ export async function generateMetadata({
       profile.display_name,
       profile.bio,
     ),
-    path: `/u/${profile.username}`,
+    path: buildProfilePath(profile.username),
     image: `/api/og/profile/${profile.username}`,
     noIndex: !hasIndexableReview,
   });
@@ -83,29 +82,17 @@ export default async function UserProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  const viewer = getCurrentUserId();
-  const identity = getPublicProfileByUsername(username);
-  // Perks and follow state need only the identity, never the review list.
-  const [userId, bundle, creatorPerk, isFollowing] = await Promise.all([
-    viewer,
-    getProfilePageBundle(username, viewer),
-    identity.then((profile) => profile && getPublicCreatorPerk(profile.id)),
-    Promise.all([viewer, identity]).then(([id, profile]) =>
-      id && profile && id !== profile.id ? getViewerFollowsProfile(id, profile.id) : false,
-    ),
-  ]);
+  const [userId, bundle] = await Promise.all([getCurrentUserId(), getProfilePublicBundle(username)]);
   if (!bundle) notFound();
 
-  const { profile, pinnedReview, reviews, likedReviewIds, bookmarkedReviewIds } = bundle;
+  const { profile, pinnedReview, reviews, creatorPerk } = bundle;
   const isOwnProfile = userId === profile.id;
-  const hydratedPinnedReview = pinnedReview
-    ? applyViewerStateToReview(pinnedReview, likedReviewIds, bookmarkedReviewIds)
-    : null;
-  const hydratedReviews = reviews.map((review) =>
-    applyViewerStateToReview(review, likedReviewIds, bookmarkedReviewIds),
-  );
-
-  const totalReviews = hydratedReviews.length + (hydratedPinnedReview ? 1 : 0);
+  const orderedReviews = pinnedReview ? [pinnedReview, ...reviews] : reviews;
+  const [{ likedReviewIds, bookmarkedReviewIds }, isFollowing] = await Promise.all([
+    getProfileViewerState(userId, orderedReviews.map(({ id }) => id)),
+    userId && !isOwnProfile ? getViewerFollowsProfile(userId, profile.id) : false,
+  ]);
+  const totalReviews = orderedReviews.length;
   const memberSince = new Date(profile.created_at).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -118,7 +105,7 @@ export default async function UserProfilePage({
   };
 
   return (
-    <div className="w-full space-y-4 sm:space-y-5">
+    <div className={`${reviewColumn} space-y-4 sm:space-y-5`}>
       <JsonLd
         data={buildProfilePageJsonLd({
           profile,
@@ -154,66 +141,27 @@ export default async function UserProfilePage({
         }
       />
 
-      <div className="space-y-5">
-        {hydratedPinnedReview ? (
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground/92">
-                Pinned
-              </h2>
-            </div>
-            <ProfileReviewCard
-              review={{
-                ...hydratedPinnedReview,
-              }}
-              entity={hydratedPinnedReview.entities}
+      {totalReviews ? (
+        <section aria-label="Reviews" className={reviewStack}>
+          {orderedReviews.map((review, index) => (
+            <FeedReviewCard
+              key={review.id}
+              review={applyViewerStateToReview(review, likedReviewIds, bookmarkedReviewIds)}
+              entity={review.entities}
               author={profileAuthor}
-              featured
+              imagePriority={index === 0}
               isAuthenticated={Boolean(userId)}
               canManage={isOwnProfile}
             />
-          </section>
-        ) : null}
-
-        {hydratedReviews.length > 0 ? (
-          <section className="space-y-4">
-            <ProfileRecentReviewsSection reviews={hydratedReviews} />
-
-            <div className="space-y-4 pt-2">
-              <div>
-                <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">
-                  Reviews
-                </h2>
-              </div>
-              <div className="space-y-4">
-                {hydratedReviews.map((review) => (
-                  <ProfileReviewCard
-                    key={review.id}
-                    review={{
-                      ...review,
-                    }}
-                    entity={review.entities}
-                    author={profileAuthor}
-                    isAuthenticated={Boolean(userId)}
-                    canManage={isOwnProfile}
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : !hydratedPinnedReview ? (
-            <Empty className="rounded-[1.65rem] border-border/32 bg-card/24 px-6 py-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] md:border-border/20 md:bg-card/18">
-              <EmptyHeader>
-                <EmptyTitle>No reviews yet</EmptyTitle>
-                <EmptyDescription>
-                  {isOwnProfile
-                    ? "When you review tracks, they'll show up here."
-                    : "This listener hasn't published any reviews yet."}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-        ) : null}
-      </div>
+          ))}
+        </section>
+      ) : (
+        <Empty className="py-10">
+          <EmptyHeader>
+            <EmptyTitle>No reviews yet</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      )}
     </div>
   );
 }

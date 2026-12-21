@@ -4,11 +4,11 @@ import type { CSSProperties } from "react";
 // Keep the effect behind header controls so search portals, actions and back buttons stay sharp.
 const BLUR_STRENGTHS = [1, 2, 4, 7] as const;
 
-export default function ProgressiveMobileHeaderBlur({ canvas = "app" }: { canvas?: "app" | "landing" }) {
+export default function ProgressiveMobileHeaderBlur({ canvas = "app", compact = false }: { canvas?: "app" | "landing"; compact?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(100%+3.25rem)] overflow-hidden md:hidden ${canvas === "landing" ? "kocteau-mobile-header-blur-landing" : ""}`}
+      className={`pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden md:hidden ${compact ? "h-[calc(100%+0.625rem)]" : "h-[calc(100%+3.25rem)]"} ${canvas === "landing" ? "kocteau-mobile-header-blur-landing" : ""}`}
     >
       {BLUR_STRENGTHS.map((blur, index) => (
         <div

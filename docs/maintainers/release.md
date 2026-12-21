@@ -10,6 +10,14 @@ This keeps release control with the maintainer while avoiding manual version and
 
 The release surface is `apps/web`. A native mobile app is outside the current workspace.
 
+## Deployment identity
+
+Workers Builds emits a static `/version.txt` from the web package version and
+the first 12 characters of `CF_WORKERS_COMMIT_SHA`. Check this against the
+deployed commit, including after a rollback. The suffix distinguishes builds
+between releases. Only Release Please advances the shared semantic version.
+Without a valid commit the asset is omitted. Never expose environment dumps.
+
 ## How It Works
 
 1. Contributors open PRs with clear titles.

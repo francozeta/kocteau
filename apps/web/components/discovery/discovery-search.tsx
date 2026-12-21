@@ -341,7 +341,7 @@ export default function DiscoverySearch({
         aria-hidden={!showActions}
         inert={!showActions}
         initial={false}
-        animate={{ opacity: showActions ? 1 : 0, scale: showActions ? 1 : 0.97 }}
+        animate={{ opacity: showActions ? 1 : 0 }}
         transition={contentTransition}
         className={cn(
           "absolute inset-0 flex items-center gap-1.5",
@@ -357,7 +357,7 @@ export default function DiscoverySearch({
             setIsFocused(true);
             requestAnimationFrame(() => inputRef.current?.focus());
           }}
-          className="flex size-[45px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-tab-active)] text-foreground transition-[background-color,transform] duration-150 hover:bg-[var(--kocteau-dock-tab-hover)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
+          className="flex size-[45px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-tab-active)] text-foreground transition-colors duration-150 hover:bg-[var(--kocteau-dock-tab-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
         >
           <KocteauSearchIcon className="size-[1.125rem]" />
         </button>
@@ -366,7 +366,7 @@ export default function DiscoverySearch({
         aria-hidden={showActions}
         inert={showActions}
         initial={false}
-        animate={{ opacity: showActions ? 0 : 1, scale: showActions ? 1.03 : 1 }}
+        animate={{ opacity: showActions ? 0 : 1 }}
         transition={contentTransition}
         className={cn("absolute inset-0", showActions && "pointer-events-none")}
       >

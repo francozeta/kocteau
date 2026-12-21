@@ -394,14 +394,13 @@
   --kocteau-dock-review-surface: #ffffff;
   --kocteau-dock-review-hover: #f5f4f2;
   --kocteau-dock-tab-hover: rgba(0, 0, 0, 0.045);
+  --kocteau-dock-current: oklch(0.66 0 0);
   --kocteau-dock-tab-active: #efeeec;
   --kocteau-dock-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.055),
     0 1px 2px -1px rgba(0, 0, 0, 0.07),
     0 3px 7px rgba(0, 0, 0, 0.052),
     0 12px 28px rgba(0, 0, 0, 0.065);
   --kocteau-dock-selected-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.035),
     0 1px 2px rgba(0, 0, 0, 0.035);
   --kocteau-radius-card: 0.82rem;
   --kocteau-radius-control: 0.68rem;
@@ -488,19 +487,15 @@
   --kocteau-dock-review-surface: var(--kocteau-surface-control);
   --kocteau-dock-review-hover: var(--kocteau-surface-control-hover);
   --kocteau-dock-tab-hover: rgba(255, 255, 255, 0.065);
+  --kocteau-dock-current: oklch(0.5 0 0);
   --kocteau-dock-tab-active:
     color-mix(in oklch, var(--kocteau-gray-3) 64%, var(--kocteau-gray-2));
   --kocteau-dock-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.044),
-    0 0 0 1px rgba(0, 0, 0, 0.17),
     0 2px 2px rgba(0, 0, 0, 0.12),
     0 4px 6px rgba(0, 0, 0, 0.14),
     0 10px 17px rgba(0, 0, 0, 0.14),
     0 20px 32px rgba(0, 0, 0, 0.12);
   --kocteau-dock-selected-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.038),
     0 1px 2px rgba(0, 0, 0, 0.14);
   --kocteau-radius-card: 0.74rem;
   --kocteau-radius-control: 0.62rem;
@@ -890,53 +885,9 @@
     pointer-events: none;
   }
 
-  .kocteau-review-card {
-    border: 1px solid var(--kocteau-line-soft);
-    background: var(--kocteau-surface-raised);
-    box-shadow: none;
-    transition-duration: 200ms;
-    transition-property: background-color, border-color;
-    transition-timing-function: var(--kocteau-ease);
-  }
-
-  .kocteau-review-card:hover {
-    border-color: var(--kocteau-line);
-    background: var(--kocteau-surface-raised-hover);
-  }
-
   .kocteau-review-card [data-prevent-review-link="true"] {
     position: relative;
     z-index: 2;
-  }
-
-  .kocteau-review-card-featured {
-    background: var(--kocteau-surface-featured);
-  }
-
-  .kocteau-review-card-featured:hover {
-    background: var(--kocteau-surface-featured-hover);
-  }
-
-  .kocteau-review-card-editorial {
-    border: 0;
-    border-radius: 0 !important;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .kocteau-review-card-editorial:hover {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial.kocteau-review-card-featured,
-  .kocteau-review-card-editorial.kocteau-review-card-featured:hover {
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item {
-    margin-top: clamp(1.75rem, 5vw, 2.5rem) !important;
   }
 
   .kocteau-review-card-list-item {
@@ -1204,60 +1155,6 @@
   }
 }
 
-@keyframes kocteau-like-pop {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(1.1);
-  }
-  65% {
-    transform: scale(0.98);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes kocteau-like-count-pop {
-  0% {
-    transform: translateY(0);
-    opacity: 0.84;
-  }
-  40% {
-    transform: translateY(-1px);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.kocteau-like-pop {
-  animation: kocteau-like-pop 200ms ease-out;
-}
-
-.kocteau-like-count-pop {
-  animation: kocteau-like-count-pop 200ms ease-out;
-}
-
-@keyframes kocteau-save-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.kocteau-save-pop {
-  animation: kocteau-save-pop 180ms ease-out;
-}
-
 @keyframes kocteau-review-glow {
   0% {
     transform: translateX(-130%) rotate(14deg);
@@ -1484,22 +1381,6 @@
     -webkit-backdrop-filter: blur(var(--bottom-blur));
     backdrop-filter: blur(var(--bottom-blur));
   }
-}
-
-/* Keep every dock target in place vertically while the active label recedes. */
-.kocteau-dock-label {
-  overflow: hidden;
-  max-width: 5rem;
-  transition: max-width 230ms var(--kocteau-ease), opacity 150ms ease-out;
-}
-
-nav[data-compact]:not(:has(:focus-visible)) .kocteau-dock-label {
-  max-width: 0;
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kocteau-dock-label { transition: none; }
 }
 
 /* Mobile navigation overlays the unchanged page, header and bottom dock. */
