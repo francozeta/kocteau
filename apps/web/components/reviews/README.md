@@ -119,6 +119,11 @@ reduced motion, and resizing with both short and long reviews.
 
 ## Layout stability
 
+[review-layout.ts](review-layout.ts) owns the 48rem reading column, heading,
+list gap, cover grid and card padding. Feed, Reviews and profiles use the same
+four-line excerpt policy. Image priority does not change the first cover size.
+Keep list spacing on the parent, including saved and track review lists.
+Check 104, 120 and 144px covers at 320, 430 and 1366px respectively.
 Use the same cover grid for content and placeholders. Model typical excerpts
 rather than fixing the height of real reviews. A short take, a wrapped title
 or an unabridged review may change the final height. The measured overflow

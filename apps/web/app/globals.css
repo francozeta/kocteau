@@ -885,53 +885,9 @@
     pointer-events: none;
   }
 
-  .kocteau-review-card {
-    border: 1px solid var(--kocteau-line-soft);
-    background: var(--kocteau-surface-raised);
-    box-shadow: none;
-    transition-duration: 200ms;
-    transition-property: background-color, border-color;
-    transition-timing-function: var(--kocteau-ease);
-  }
-
-  .kocteau-review-card:hover {
-    border-color: var(--kocteau-line);
-    background: var(--kocteau-surface-raised-hover);
-  }
-
   .kocteau-review-card [data-prevent-review-link="true"] {
     position: relative;
     z-index: 2;
-  }
-
-  .kocteau-review-card-featured {
-    background: var(--kocteau-surface-featured);
-  }
-
-  .kocteau-review-card-featured:hover {
-    background: var(--kocteau-surface-featured-hover);
-  }
-
-  .kocteau-review-card-editorial {
-    border: 0;
-    border-radius: 0 !important;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .kocteau-review-card-editorial:hover {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial.kocteau-review-card-featured,
-  .kocteau-review-card-editorial.kocteau-review-card-featured:hover {
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item {
-    margin-top: clamp(1.75rem, 5vw, 2.5rem) !important;
   }
 
   .kocteau-review-card-list-item {

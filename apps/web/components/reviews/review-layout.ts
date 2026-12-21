@@ -1,10 +1,14 @@
-import { cn } from "@/lib/utils";
+// The reading column and card geometry are shared by all lists and their fallbacks.
+export const reviewColumn = "mx-auto w-full max-w-3xl";
+export const readingHeading = "font-heading text-2xl font-medium tracking-normal text-foreground sm:text-3xl";
+export const reviewStack = "flex flex-col gap-[clamp(1.75rem,5vw,2.5rem)]";
+export const reviewContent = "space-y-3.5 py-3.5 sm:py-4";
+export const reviewCoverGrid =
+  "grid grid-cols-[clamp(6.5rem,31vw,7.5rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4";
+export const reviewCover = "aspect-square w-full rounded-xl";
 
-export function reviewCoverGrid(featured = false) {
-  return cn(
-    "grid grid-cols-[clamp(6rem,29vw,7.5rem)_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[8.75rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-4",
-    featured && "grid-cols-[clamp(6.5rem,31vw,7.5rem)_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[9.75rem_minmax(0,1fr)]",
-  );
+export function reviewListDisplay(imagePriority = false, eyebrow?: string | null) {
+  return { imagePriority, bodyClampLines: 4, entityMode: "cover", eyebrow: eyebrow ?? undefined } as const;
 }
 
 // Keep the hit area steady. Only the glyph responds to pressure.

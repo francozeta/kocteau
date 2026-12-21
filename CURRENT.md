@@ -1,5 +1,11 @@
 # Current Project State
 
+## Reading layout preview
+
+PR #336 shares [reading geometry](apps/web/components/reviews/README.md#layout-stability)
+across Feed, Reviews and profiles. Profiles show each review once, pinned first.
+Check long usernames, review expansion, Back and owner actions on a phone.
+
 ## Review action preview
 
 The editorial cards and loading changes shipped in [#335](https://github.com/francozeta/kocteau/pull/335)

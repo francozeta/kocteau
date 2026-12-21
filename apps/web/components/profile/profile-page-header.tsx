@@ -1,5 +1,6 @@
 "use client";
 
+import { readingHeading } from "@/components/reviews/review-layout";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import type { IconType } from "react-icons";
@@ -187,7 +188,7 @@ function ProfilePageHeaderState({
           <div className="min-w-0 flex-1 space-y-3">
             <div className="space-y-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h1 className="truncate text-[1.3rem] font-semibold tracking-tight text-foreground sm:text-[1.45rem] md:text-[1.6rem]">
+                <h1 className={cn(readingHeading, "min-w-0 [overflow-wrap:anywhere]")}>
                   {usernameLabel}
                 </h1>
                 {localProfile.is_official ? (
@@ -197,12 +198,12 @@ function ProfilePageHeaderState({
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] sm:text-sm">
                 <div className="inline-flex items-baseline gap-1.5">
-                  <span className="font-semibold text-foreground">{totalReviews}</span>
+                  <span className="font-medium tabular-nums text-foreground">{totalReviews}</span>
                   <span className="text-muted-foreground">{reviewLabel}</span>
                 </div>
 
                 <div className="inline-flex items-baseline gap-1.5">
-                  <span className="font-semibold text-foreground">Joined</span>
+                  <span className="font-medium text-foreground">Joined</span>
                   <span className="text-muted-foreground">{memberSince}</span>
                 </div>
               </div>

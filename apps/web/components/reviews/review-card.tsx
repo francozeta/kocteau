@@ -1,9 +1,8 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import Link from "@/components/shared/prefetch-link";
-import { Badge } from "@/components/ui/badge";
 import EntityCoverImage from "@/components/music/entity-cover-image";
 import { KocteauReviewsIcon } from "@/components/icons/kocteau-icons";
-import { reviewCoverGrid } from "@/components/reviews/review-layout";
+import { reviewContent, reviewCover, reviewCoverGrid } from "@/components/reviews/review-layout";
 import ReviewCardBody from "@/components/reviews/review-card-body";
 import UserAvatar from "@/components/profile/user-avatar";
 import { cn } from "@/lib/utils";
@@ -48,7 +47,6 @@ export type ReviewCardDisplayOptions = {
   entityMode?: "full" | "inline" | "cover";
   entityHeadingLevel?: 1 | 2 | 3;
   eyebrow?: string;
-  featured?: boolean;
   imagePriority?: boolean;
   bodyClampLines?: 3 | 4 | 5;
 };
@@ -219,12 +217,13 @@ export function ReviewCardEntityCover({
     <EntityCoverImage
       src={entity.cover_url}
       alt={entity.title}
-      sizes="(max-width: 639px) 120px, (max-width: 1023px) 144px, 156px"
+      sizes="(max-width: 639px) clamp(104px, 31vw, 120px), 144px"
       priority={priority}
       quality={86}
       variant="card"
       className={cn(
-        "aspect-square w-full rounded-[0.78rem] border border-white/[0.055] bg-muted/16 shadow-none",
+        reviewCover,
+        "bg-muted/16 shadow-none",
         className,
       )}
       iconClassName="size-8"
@@ -266,7 +265,7 @@ function ReviewRatingStars({ rating, className }: { rating: number; className?: 
           );
         })}
       </span>
-      <span className="text-[11px] font-medium leading-none text-muted-foreground/86 sm:text-[11.5px] md:text-xs">
+      <span className="text-[11px] font-medium tabular-nums leading-none text-muted-foreground/86 sm:text-[11.5px] md:text-xs">
         {rating.toFixed(1)}
       </span>
     </div>
@@ -290,7 +289,7 @@ export default function ReviewCard({
     entityMode = "full",
     entityHeadingLevel,
     eyebrow,
-    featured = false,
+    imagePriority = false,
     bodyClampLines,
   } = display ?? {};
   const { className, ...articleProps } = rootProps ?? {};
@@ -306,9 +305,8 @@ export default function ReviewCard({
     <article
       {...articleProps}
       className={cn(
-        "kocteau-review-card kocteau-review-card-editorial relative isolate overflow-hidden rounded-[var(--kocteau-radius-card)]",
+        "kocteau-review-card kocteau-review-card-editorial relative isolate overflow-hidden",
         reviewHref && "cursor-pointer",
-        featured && "kocteau-review-card-featured",
         className,
       )}
     >
@@ -320,7 +318,7 @@ export default function ReviewCard({
         />
       ) : null}
 
-      <div className="space-y-3.5 py-3.5 sm:py-4">
+      <div className={reviewContent}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-2">
             {eyebrow ? (
@@ -349,11 +347,9 @@ export default function ReviewCard({
                 </>
               ) : null}
 
-              <time dateTime={review.created_at} className="text-[11px] text-muted-foreground">{formatDate(review.created_at)}</time>
+              <time dateTime={review.created_at} className="text-[11px] tabular-nums text-muted-foreground">{formatDate(review.created_at)}</time>
               {review.is_pinned ? (
-                <Badge variant="outline" className="h-5 rounded-md border-border/40 px-1.5 text-[10px]">
-                  Pinned
-                </Badge>
+                <span className="text-[11px] font-medium text-muted-foreground">Pinned</span>
               ) : null}
             </div>
           </div>
@@ -375,10 +371,10 @@ export default function ReviewCard({
         {isCoverLedEntity ? (
           <>
             <div
-              className={reviewCoverGrid(featured)}
+              className={reviewCoverGrid}
             >
               <div className="min-w-0">
-                {slots?.entityCover ?? <ReviewCardEntityCover entity={entity} priority={featured} />}
+                {slots?.entityCover ?? <ReviewCardEntityCover entity={entity} priority={imagePriority} />}
               </div>
 
               <div className="flex min-w-0 items-center justify-start self-center">

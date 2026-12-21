@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewStack } from "@/components/reviews/review-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
@@ -345,7 +346,7 @@ export default function FeedReviewList({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className={reviewStack}>
       {reviews.map((review, index) => {
         const author = review.author;
 

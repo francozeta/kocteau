@@ -2,7 +2,7 @@
 
 ## Entry Points
 
-- Public profile composition: `profile-page-header.tsx`, `profile-recent-reviews-section.tsx`.
+- Public profile composition: `profile-page-header.tsx`, [profile route](../../app/%28main%29/u/%5Busername%5D/page.tsx).
 - Editing: `profile-editor-form.tsx`; avatar upload/crop components stay together.
 - Curator applications: `curator-application-client.tsx`.
 - Follow action: `follow-profile-button.tsx`, `hooks/use-profile-follow.ts`.
@@ -31,8 +31,9 @@ Metadata and page rendering share the public identity and public review bundle
 within a React request. The existing tagged public caches remain in place.
 Start creator perks and follow checks after identity resolution, independently
 of the review list. Skip follow checks for guests and owners. Only the current
-viewer receives likes and bookmarks. Keep the recent activity projection on the
-server so the carousel receives only its displayed tiles.
+viewer receives likes and bookmarks. Render one server list with the pinned review first. The public bundle
+already excludes its ID from subsequent rows. Preserve the inline pin label,
+owner permissions and direct music links without a duplicate activity carousel.
 
 For a cold fixture, hold review reads and verify perks can start before release.
 Expect one identity and one review read across metadata and page rendering.

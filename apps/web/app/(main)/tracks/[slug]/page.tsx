@@ -1,3 +1,4 @@
+import { reviewStack } from "@/components/reviews/review-layout";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KocteauChevronRightSmallIcon } from "@/components/icons/kocteau-icons";
@@ -248,7 +249,7 @@ export default async function TrackPage({
             )}
           </div>
           {trackReviews.length > 0 ? (
-            <div className="space-y-4">
+            <div className={reviewStack}>
               {trackReviews.map((review) => {
                 const author = review.author;
 
