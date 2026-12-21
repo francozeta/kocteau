@@ -5,6 +5,7 @@
 ## Desired state
 
 - The canonical custom domain is the sole public production entrypoint. The production workers.dev hostname is disabled; native/version preview URLs remain enabled only with a verified Access policy.
+- Keep `www.kocteau.com` as an explicit proxied redirect-only host. A Single Redirect sends HTTP and HTTPS to `https://kocteau.com` with status 308 and the original path and query. Check a nested path with a query after DNS changes. Other subdomains must remain independent.
 - Cloudflare Access protects all previews for authorized account members, with a 24-hour session. Separate scoped service credentials are optional for approved automated checks. Never commit credentials or bypass Access for convenience.
 - Keep application OTP/passkeys, Supabase authorization and RLS independent of infrastructure Access. A private preview does not authorize database writes or access to another user's data.
 - Preserve public HTML, canonical URLs, sitemap and published Markdown. Restrict verified crawlers to published documents; block interactive catalog expansion, not public canonical pages.

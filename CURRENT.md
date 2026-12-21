@@ -1,5 +1,12 @@
 # Current Project State
 
+## Public indexability candidate
+
+The [www redirect](docs/maintainers/edge-security.md) is live. Guest replies and
+sitemap changes are pending review. Verify [reply links](apps/web/components/reviews/README.md)
+at mobile and desktop widths before promotion. After deployment, inspect the
+Memory review again in Search Console. The cause of its soft 404 remains unconfirmed.
+
 ## Loading stability preview
 
 Extends the editorial cards candidate at `f863026`. See [review geometry](apps/web/components/reviews/README.md#layout-stability) and [shell fallbacks](apps/web/components/shell/README.md#loading-geometry).

@@ -4,7 +4,7 @@ import type { PublicProfile } from "@/lib/queries/profiles";
 import type { ReviewPageReview } from "@/lib/queries/reviews";
 import { getMetadataBase } from "@/lib/metadata";
 import { isPublicReviewIndexable } from "@/lib/reviews/public-content";
-import { buildEntityCanonicalPath, buildReviewCanonicalPath } from "@/lib/seo-routes";
+import { buildEntityCanonicalPath, buildProfilePath, buildReviewCanonicalPath } from "@/lib/seo-routes";
 
 type FeedStructuredDataEntry = {
   reviewId: FeedReview["id"];
@@ -95,7 +95,7 @@ function buildReviewNode(entry: StructuredReviewEntry) {
     author: {
       "@type": "Person",
       name: authorName(entry.author),
-      url: absoluteUrl(`/u/${entry.author.username}`),
+      url: absoluteUrl(buildProfilePath(entry.author.username)),
     },
     itemReviewed: {
       "@type": itemReviewedType,
@@ -467,7 +467,7 @@ export function buildProfilePageJsonLd({
   profile: PublicProfile;
   reviewCount: number;
 }) {
-  const url = absoluteUrl(`/u/${profile.username}`);
+  const url = absoluteUrl(buildProfilePath(profile.username));
   const sameAs = [
     profile.spotify_url,
     profile.apple_music_url,
