@@ -4,26 +4,12 @@ import CatalogEntityPage from "@/components/music/catalog-entity-page";
 import { getArtistPageData } from "@/lib/catalog/page-data";
 import { createPageMetadata } from "@/lib/metadata";
 import { getArtistPageByRouteId } from "@/lib/queries/artists";
-import { buildEntityCanonicalPath, parseSeoRouteSegment } from "@/lib/seo-routes";
+import { buildArtistCanonicalPath, parseSeoRouteSegment } from "@/lib/seo-routes";
 
 type ArtistRouteParams = { slug: string };
 
 function routePath({ slug }: ArtistRouteParams) {
   return `/artists/${slug}`;
-}
-
-function getCanonicalPath(artist: Awaited<ReturnType<typeof getArtistPageByRouteId>>) {
-  if (!artist) {
-    return null;
-  }
-
-  return buildEntityCanonicalPath({
-    id: artist.id,
-    provider: artist.provider,
-    provider_id: artist.provider_id,
-    type: "artist",
-    title: artist.name,
-  });
 }
 
 export async function generateMetadata({
@@ -44,7 +30,7 @@ export async function generateMetadata({
   return createPageMetadata({
     title: artist.name,
     description: `Tracks, releases, and listener context for ${artist.name}.`,
-    path: getCanonicalPath(artist) ?? routePath(routeParams),
+    path: buildArtistCanonicalPath(artist),
     image: artist.image_url,
   });
 }
@@ -67,11 +53,8 @@ export default async function ArtistPage({
     notFound();
   }
 
-  const canonicalPath = getCanonicalPath(artist);
+  const canonicalPath = buildArtistCanonicalPath(artist);
 
-  if (!canonicalPath) {
-    notFound();
-  }
 
   if (canonicalPath !== routePath(routeParams)) {
     permanentRedirect(canonicalPath);

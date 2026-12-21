@@ -5,6 +5,7 @@
 ## Desired state
 
 - The canonical custom domain is the sole public production entrypoint. The production workers.dev hostname is disabled; native/version preview URLs remain enabled only with a verified Access policy.
+- Keep `www.kocteau.com` as an explicit proxied redirect-only host. A Single Redirect sends HTTP and HTTPS to `https://kocteau.com` with status 308 and the original path and query. Check a nested path with a query after DNS changes. Other subdomains must remain independent.
 - Cloudflare Access protects all previews for authorized account members, with a 24-hour session. Separate scoped service credentials are optional for approved automated checks. Never commit credentials or bypass Access for convenience.
 - Keep application OTP/passkeys, Supabase authorization and RLS independent of infrastructure Access. A private preview does not authorize database writes or access to another user's data.
 - Preserve public HTML, canonical URLs, sitemap and published Markdown. Restrict verified crawlers to published documents; block interactive catalog expansion, not public canonical pages.
@@ -84,3 +85,19 @@ Review comparable windows if CPU p99 exceeds 500 ms, wall p99 exceeds 4 s, new e
 - [Preview resource isolation](https://developers.cloudflare.com/workers/previews/resources/)
 - [Custom WAF rules](https://developers.cloudflare.com/waf/custom-rules/)
 - [Rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+
+## Public documents
+
+After rate limiting, the Worker may reuse anonymous GETs on the canonical host
+for the docs and help catalogs, their pages, raw Markdown and both llms.txt
+indexes. The internal copy expires after five minutes and uses a fresh key per
+build. Cache errors fall back to rendering. Only a hit skips the framework.
+Check repeated anonymous GETs after promotion. Preview hosts bypass this cache.
+
+Keep reviews, profiles, catalog entities and sitemaps out until withdrawal and
+visibility changes invalidate every public copy. Session, query, RSC, range
+and conditional requests bypass the cache. Keep Markdown noindex intact.
+
+New preview builds watch web and package changes, root package and lock files
+and the manual preview marker. Markdown-only changes are excluded. Check the
+preview commit against the pull request before review. Production remains manual.
