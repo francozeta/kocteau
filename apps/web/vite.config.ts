@@ -30,6 +30,7 @@ function reportClientChunks(): Plugin {
 }
 
 export default defineConfig({
+  define: { __DOCUMENT_VERSION__: JSON.stringify(crypto.randomUUID()) },
   plugins: [
     {
       name: "kocteau-review-demo",

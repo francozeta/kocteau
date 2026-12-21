@@ -3,7 +3,7 @@
 ## Public indexability candidate
 
 The [www redirect](docs/maintainers/edge-security.md) is live. Guest replies and
-sitemap changes are pending review. Verify [reply links](apps/web/components/reviews/README.md)
+sitemap changes are pending review alongside a build-scoped [document cache](docs/maintainers/edge-security.md#public-documents). Verify [reply links](apps/web/components/reviews/README.md)
 at mobile and desktop widths before promotion. After deployment, inspect the
 Memory review again in Search Console. The cause of its soft 404 remains unconfirmed.
 
