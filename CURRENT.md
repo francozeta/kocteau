@@ -31,10 +31,11 @@ Search on mobile data. Production savings remain unmeasured.
 
 ## Profile navigation
 
-Based on the approved feed candidate `fb41d0b`. The isolated cold fixture shares
-public profile and review reads across metadata and page rendering. Verify
 [Profile navigation](apps/web/components/profile/README.md#profile-navigation)
-on mobile data. Production timings are unmeasured.
+uses one public read for identity, badge and reviews. With mocked 180 ms
+transport and ten rows, cold public reads fell from three to one, warm from
+one to zero. The anonymous live query returned ten reviews for Kocteau.
+Check end-to-end latency on mobile data and signed-in actions in preview.
 
 ## Reviews-only feed
 

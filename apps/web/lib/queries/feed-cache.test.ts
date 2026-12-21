@@ -37,6 +37,7 @@ const modules = new Map([
   ["@/lib/queries/viewer", "viewer"], ["@/lib/analytics/server", "analytics"],
 ]);
 let feed: typeof import("./feed");
+let profiles: typeof import("./profiles");
 
 before(async () => {
   Object.defineProperty(globalThis, "AsyncLocalStorage", { value: AsyncLocalStorage, configurable: true });
@@ -66,7 +67,10 @@ before(async () => {
       };
     },
   });
-  try { feed = await import("./feed"); } finally { hooks.deregister(); }
+  try {
+    feed = await import("./feed");
+    profiles = await import("./profiles");
+  } finally { hooks.deregister(); }
 });
 after(() => {
   Reflect.deleteProperty(globalThis, stubKey);
@@ -142,4 +146,36 @@ test("public feed requests preserve bounded hydration and separate page sizes", 
   assert.equal(requests[0].searchParams.get("limit"), "29");
   assert.match(requests[0].searchParams.get("select") ?? "", /reviews_author_id_fkey/);
   assert.equal(requests[0].searchParams.get("order"), "created_at.desc,id.desc");
+});
+
+test("public profile embeds ordered reviews and badge in one cacheable read", async () => {
+  rows = [{
+    id: "author", username: "listener",
+    reviews: [{ ...review, is_pinned: true }, { ...review, id: "second" }],
+    perks: [{ unlocked_at: "2026-10-23" }],
+  }];
+  const bundle = await profiles.getProfilePublicBundle("listener");
+  assert.equal(bundle?.pinnedReview?.id, review.id);
+  assert.deepEqual(bundle?.reviews.map(row => row.id), ["second"]);
+  assert.equal(bundle?.creatorPerk?.unlocked_at, "2026-10-23");
+  assert.deepEqual(await profiles.getProfilePublicBundle("listener"), bundle);
+  assert.equal(requests.length, 1);
+  const { pathname, searchParams } = requests[0];
+  assert.equal(pathname, "/rest/v1/profiles");
+  assert.equal(searchParams.get("reviews.order"), "is_pinned.desc,created_at.desc");
+  assert.equal(searchParams.get("perks.perk_key"), "eq.first_reviewer_v0_builder");
+  assert.doesNotMatch(searchParams.get("select") ?? "", /!inner|viewer_|first_review_id/);
+});
+
+test("profile failures remain retryable and an empty profile is distinct from a missing one", async () => {
+  failOrigin();
+  await assert.rejects(profiles.getProfilePublicBundle("empty"));
+  assert.equal(entries.size, 0);
+  status = 200;
+  rows = [{ id: "empty", username: "empty", reviews: [], perks: [] }];
+  const bundle = await profiles.getProfilePublicBundle("empty");
+  assert.deepEqual(bundle?.reviews, []);
+  assert.equal(bundle?.creatorPerk, null);
+  rows = [];
+  assert.equal(await profiles.getProfilePublicBundle("missing"), null);
 });

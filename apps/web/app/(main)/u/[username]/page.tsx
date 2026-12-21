@@ -9,11 +9,9 @@ import { FeedReviewCard } from "@/components/reviews/review-route-cards-server";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { getV0ReferralUrl } from "@/lib/creator-perks";
 import { createPageMetadata, createProfileDescription } from "@/lib/metadata";
-import { getPublicCreatorPerk } from "@/lib/queries/creator-perks";
 import {
   getProfilePublicBundle,
-  getPublicProfileByUsername,
-  getProfilePageBundle,
+  getProfileViewerState,
   type ProfileReview,
 } from "@/lib/queries/profiles";
 import { getViewerFollowsProfile } from "@/lib/queries/profile-follows";
@@ -83,22 +81,16 @@ export default async function UserProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  const viewer = getCurrentUserId();
-  const identity = getPublicProfileByUsername(username);
-  // Perks and follow state need only the identity, never the review list.
-  const [userId, bundle, creatorPerk, isFollowing] = await Promise.all([
-    viewer,
-    getProfilePageBundle(username, viewer),
-    identity.then((profile) => profile && getPublicCreatorPerk(profile.id)),
-    Promise.all([viewer, identity]).then(([id, profile]) =>
-      id && profile && id !== profile.id ? getViewerFollowsProfile(id, profile.id) : false,
-    ),
-  ]);
+  const [userId, bundle] = await Promise.all([getCurrentUserId(), getProfilePublicBundle(username)]);
   if (!bundle) notFound();
 
-  const { profile, pinnedReview, reviews, likedReviewIds, bookmarkedReviewIds } = bundle;
+  const { profile, pinnedReview, reviews, creatorPerk } = bundle;
   const isOwnProfile = userId === profile.id;
   const orderedReviews = pinnedReview ? [pinnedReview, ...reviews] : reviews;
+  const [{ likedReviewIds, bookmarkedReviewIds }, isFollowing] = await Promise.all([
+    getProfileViewerState(userId, orderedReviews.map(({ id }) => id)),
+    userId && !isOwnProfile ? getViewerFollowsProfile(userId, profile.id) : false,
+  ]);
   const totalReviews = orderedReviews.length;
   const memberSince = new Date(profile.created_at).toLocaleDateString("en-US", {
     year: "numeric",
