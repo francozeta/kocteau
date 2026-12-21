@@ -13,7 +13,7 @@ The release surface is `apps/web`. A native mobile app is outside the current wo
 ## Deployment identity
 
 Workers Builds emits a static `/version.txt` from the web package version and
-the first 12 characters of `CF_WORKERS_COMMIT_SHA`. Check this against the
+the first 12 characters of `WORKERS_CI_COMMIT_SHA`. Check this against the
 deployed commit, including after a rollback. The suffix distinguishes builds
 between releases. Only Release Please advances the shared semantic version.
 Without a valid commit the asset is omitted. Never expose environment dumps.

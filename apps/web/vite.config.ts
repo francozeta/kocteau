@@ -38,7 +38,7 @@ export default defineConfig({
       apply: "build",
       generateBundle() {
         if (this.environment.name !== "client") return;
-        const sha = process.env.CF_WORKERS_COMMIT_SHA;
+        const sha = process.env.WORKERS_CI_COMMIT_SHA;
         if (sha && /^[a-f0-9]{40}$/i.test(sha)) {
           this.emitFile({
             type: "asset",
