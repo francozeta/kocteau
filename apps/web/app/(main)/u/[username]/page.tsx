@@ -16,6 +16,7 @@ import {
 } from "@/lib/queries/profiles";
 import { getViewerFollowsProfile } from "@/lib/queries/profile-follows";
 import { isPublicReviewIndexable } from "@/lib/reviews/public-content";
+import { buildProfilePath } from "@/lib/seo-routes";
 import { buildProfilePageJsonLd } from "@/lib/structured-data";
 
 function applyViewerStateToReview(
@@ -44,7 +45,7 @@ export async function generateMetadata({
   } catch {
     return createPageMetadata({
       title: "Profile temporarily unavailable",
-      path: `/u/${username}`,
+      path: buildProfilePath(username),
       noIndex: true,
     });
   }
@@ -69,7 +70,7 @@ export async function generateMetadata({
       profile.display_name,
       profile.bio,
     ),
-    path: `/u/${profile.username}`,
+    path: buildProfilePath(profile.username),
     image: `/api/og/profile/${profile.username}`,
     noIndex: !hasIndexableReview,
   });

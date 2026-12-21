@@ -130,7 +130,6 @@ export default async function ReviewPage({
     getReviewViewerState(userId, routeReview.id),
   ]);
 
-
   const review = {
     ...routeReview,
     viewer_has_liked: viewerState.liked,
@@ -170,6 +169,7 @@ export default async function ReviewPage({
       />
 
       <ReviewCommentsPanel
+        key={review.id}
         reviewId={review.id}
         initialCount={review.comments_count}
         isAuthenticated={Boolean(userId)}
@@ -185,6 +185,7 @@ export default async function ReviewPage({
         }
         variant="inline"
         replyTarget={author?.username ?? null}
+        returnPath={canonicalPath}
         anchorId="review-replies"
         composerId="review-reply-composer"
       />

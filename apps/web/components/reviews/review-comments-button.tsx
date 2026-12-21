@@ -58,6 +58,8 @@ export default function ReviewCommentsButton({
   function handleTriggerClick() {
     if (inlineTarget) {
       const target = document.getElementById(inlineTarget.targetId);
+      const replies = target?.querySelector("details");
+      if (replies) replies.open = true;
       target?.scrollIntoView({
         behavior: "smooth",
         block: "center",

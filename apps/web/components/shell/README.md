@@ -27,6 +27,15 @@
 - Omit `initialSelection` when no event selection exists so the dialog reads URL
   state. Explicit `null` switches off URL initialization.
 
+## Reading position
+
+Mobile keeps native history restoration. On desktop the scrollable pane lives
+outside the router outlet. Where the Navigation API is available, keep up to
+32 positions by history entry in memory. Leave fragment links alone. On Back
+or Forward allow a streamed list up to two seconds to regain its height,
+stopping immediately on user input. Check Reviews → profile → Back and
+Reviews → Search → Back, including repeated visits to the same URL.
+
 ## Session recovery
 
 The landing CTA and account provider use [one observer](../../lib/auth/browser-account.ts).

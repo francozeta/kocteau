@@ -53,9 +53,9 @@ export default function AuthenticatedFeedSurface({
       window.history.pushState(null, "", getFeedViewHref(nextView));
       setActiveView(nextView);
 
-      document
-        .querySelector<HTMLElement>("[data-kocteau-scroll-main]")
-        ?.scrollTo({ top: 0, behavior: "instant" });
+      const main = document.querySelector<HTMLElement>("[data-kocteau-scroll-main]");
+      const scroller = main && getComputedStyle(main).overflowY === "auto" ? main : window;
+      scroller.scrollTo({ top: 0, behavior: "instant" });
     },
     [activeView],
   );

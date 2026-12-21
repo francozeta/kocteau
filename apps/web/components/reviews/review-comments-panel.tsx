@@ -35,6 +35,7 @@ type ReviewCommentsPanelProps = {
   hideForm?: boolean;
   autoFocusComposer?: boolean;
   replyTarget?: string | null;
+  returnPath?: string;
   anchorId?: string;
   composerId?: string;
 };
@@ -55,9 +56,14 @@ export default function ReviewCommentsPanel({
   hideForm = false,
   autoFocusComposer = false,
   replyTarget = null,
+  returnPath,
   anchorId,
   composerId,
 }: ReviewCommentsPanelProps) {
+  const isInline = variant === "inline";
+  const deferReplies = isInline && !isAuthenticated;
+  const [expanded, setExpanded] = useState(false);
+  const replies = useRef<HTMLDetailsElement>(null);
   const [body, setBody] = useState("");
   const [composerIsMultiline, setComposerIsMultiline] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -73,7 +79,7 @@ export default function ReviewCommentsPanel({
   } = useReviewComments({
     reviewId,
     initialCount,
-    enabled: true,
+    enabled: !deferReplies || expanded,
     viewer: viewer
       ? {
           id: viewer.id,
@@ -85,7 +91,6 @@ export default function ReviewCommentsPanel({
   });
 
   const trimmedBody = useMemo(() => body.trim(), [body]);
-  const isInline = variant === "inline";
   const shouldReduceMotion = useReducedMotion();
   const replyPlaceholder = replyTarget ? `Reply to @${replyTarget}...` : "Reply to this review...";
 
@@ -136,6 +141,25 @@ export default function ReviewCommentsPanel({
       observer.disconnect();
     };
   }, [body, isAuthenticated]);
+
+  useEffect(() => {
+    if (!deferReplies) return;
+    function openLinkedReplies() {
+      const hash = window.location.hash;
+      if (replies.current && (hash === `#${anchorId}` || hash.startsWith("#comment-"))) {
+        replies.current.open = true;
+      }
+    }
+    openLinkedReplies();
+    window.addEventListener("hashchange", openLinkedReplies);
+    return () => window.removeEventListener("hashchange", openLinkedReplies);
+  }, [anchorId, deferReplies]);
+
+  useEffect(() => {
+    if (!deferReplies || !expanded || !comments.length) return;
+    const id = window.location.hash.slice(1);
+    if (id.startsWith("comment-")) document.getElementById(id)?.scrollIntoView();
+  }, [comments.length, deferReplies, expanded]);
 
   async function handleSubmit() {
     if (!trimmedBody) {
@@ -370,7 +394,7 @@ export default function ReviewCommentsPanel({
         ) : null}
       </div>
       <div className="flex gap-2">
-        <Link href={`/login?next=${encodeURIComponent(`/review/${reviewId}`)}`}>
+        <Link href={`/login?next=${encodeURIComponent(returnPath ?? `/review/${reviewId}`)}`}>
           <Button size="sm" className={cn(isInline && "h-8 rounded-full px-4")}>Log in</Button>
         </Link>
         {!isInline ? (
@@ -392,7 +416,14 @@ export default function ReviewCommentsPanel({
         className="space-y-3 px-1"
       >
         {!hideForm ? <div className="hidden md:block">{form}</div> : null}
-        {commentsList}
+        {deferReplies ? (
+          <details ref={replies} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+            <summary className="cursor-pointer py-3 text-sm text-muted-foreground">
+              Replies{initialCount > 0 ? ` (${initialCount})` : ""}
+            </summary>
+            {expanded ? commentsList : null}
+          </details>
+        ) : commentsList}
       </section>
     );
   }
