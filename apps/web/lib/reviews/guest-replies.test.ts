@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReviewCommentsPanel from "../../components/reviews/review-comments-panel.tsx";
 
-test("guest review HTML keeps replies optional and returns to the canonical after login", () => {
+test("guest review HTML reserves space for automatic replies and returns to the canonical after login", () => {
   const client = new QueryClient();
   const returnPath = "/reviews/memory-alex-g-7fec26b875ef";
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client },
@@ -15,7 +15,8 @@ test("guest review HTML keeps replies optional and returns to the canonical afte
     }),
   ));
   client.clear();
-  assert.match(html, /<details>/);
+  assert.doesNotMatch(html, /<details|<summary/);
+  assert.match(html, /Review replies/);
   assert.ok(html.includes(`/login?next=${encodeURIComponent(returnPath)}`));
   assert.doesNotMatch(html, /No replies yet|temporarily unavailable/);
 });

@@ -21,10 +21,11 @@ continuation UI. The structured breadcrumb ends at the review's own canonical
 URL. Existing shell navigation supplies Search and reviews links without adding
 new catalog reads or visible page copy for SEO.
 
-Guest review detail loads replies on disclosure, the reply action, or a direct
-`#review-replies` or `#comment-…` link. Check that the first anonymous render
-makes no comments request and that the selected comment appears after loading.
-Keep signed-in replies and dialog behavior independent of this disclosure.
+Guest detail renders the review without waiting for replies. After hydration,
+load replies automatically for a positive count or a direct `#comment-…` link.
+A zero count skips the anonymous list request. Reuse the account-scoped query
+for five minutes and collect inactive lists after fifteen. Keep failures
+distinct from empty lists. Never persist ownership flags in browser storage.
 
 ## Preserve
 

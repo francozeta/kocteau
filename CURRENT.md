@@ -1,15 +1,15 @@
 # Current Project State
 
-## Combined preview
+## Combined release
 
 PR #336 includes #337. Keep the existing reading layout and test Back from
 profiles, Search and Reviews. Track reviews retain their anchor and structured
-ratings without a visible summary. Promotion awaits preview approval.
+ratings without a visible summary. Guest replies load automatically after hydration. Check the [deployment identity](docs/maintainers/release.md#deployment-identity) before closing the rollout.
 
-## Public indexability candidate
+## Public indexability
 
 The [www redirect](docs/maintainers/edge-security.md) is live. Guest replies and
-sitemap changes are pending review alongside a build-scoped [document cache](docs/maintainers/edge-security.md#public-documents). Verify [reply links](apps/web/components/reviews/README.md)
+sitemap changes ship alongside a build-scoped [document cache](docs/maintainers/edge-security.md#public-documents). Verify [reply links](apps/web/components/reviews/README.md)
 at mobile and desktop widths before promotion. After deployment, inspect the
 Memory review again in Search Console. The cause of its soft 404 remains unconfirmed.
 

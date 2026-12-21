@@ -61,9 +61,7 @@ export default function ReviewCommentsPanel({
   composerId,
 }: ReviewCommentsPanelProps) {
   const isInline = variant === "inline";
-  const deferReplies = isInline && !isAuthenticated;
-  const [expanded, setExpanded] = useState(false);
-  const replies = useRef<HTMLDetailsElement>(null);
+  const [linkedReply, setLinkedReply] = useState("");
   const [body, setBody] = useState("");
   const [composerIsMultiline, setComposerIsMultiline] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -79,7 +77,7 @@ export default function ReviewCommentsPanel({
   } = useReviewComments({
     reviewId,
     initialCount,
-    enabled: !deferReplies || expanded,
+    enabled: !isInline || isAuthenticated || initialCount > 0 || Boolean(linkedReply),
     viewer: viewer
       ? {
           id: viewer.id,
@@ -143,23 +141,21 @@ export default function ReviewCommentsPanel({
   }, [body, isAuthenticated]);
 
   useEffect(() => {
-    if (!deferReplies) return;
-    function openLinkedReplies() {
-      const hash = window.location.hash;
-      if (replies.current && (hash === `#${anchorId}` || hash.startsWith("#comment-"))) {
-        replies.current.open = true;
-      }
+    if (!isInline) return;
+    function followReply() {
+      const id = window.location.hash.slice(1);
+      setLinkedReply(id.startsWith("comment-") ? id : "");
     }
-    openLinkedReplies();
-    window.addEventListener("hashchange", openLinkedReplies);
-    return () => window.removeEventListener("hashchange", openLinkedReplies);
-  }, [anchorId, deferReplies]);
+    followReply();
+    window.addEventListener("hashchange", followReply);
+    return () => window.removeEventListener("hashchange", followReply);
+  }, [isInline]);
 
+  const hasLinkedReply = Boolean(linkedReply) &&
+    comments.some((comment) => `comment-${comment.id}` === linkedReply);
   useEffect(() => {
-    if (!deferReplies || !expanded || !comments.length) return;
-    const id = window.location.hash.slice(1);
-    if (id.startsWith("comment-")) document.getElementById(id)?.scrollIntoView();
-  }, [comments.length, deferReplies, expanded]);
+    if (hasLinkedReply) document.getElementById(linkedReply)?.scrollIntoView({ block: "center" });
+  }, [hasLinkedReply, linkedReply]);
 
   async function handleSubmit() {
     if (!trimmedBody) {
@@ -416,14 +412,7 @@ export default function ReviewCommentsPanel({
         className="space-y-3 px-1"
       >
         {!hideForm ? <div className="hidden md:block">{form}</div> : null}
-        {deferReplies ? (
-          <details ref={replies} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-            <summary className="cursor-pointer py-3 text-sm text-muted-foreground">
-              Replies{initialCount > 0 ? ` (${initialCount})` : ""}
-            </summary>
-            {expanded ? commentsList : null}
-          </details>
-        ) : commentsList}
+        {commentsList}
       </section>
     );
   }

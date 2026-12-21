@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { version } from "./package.json";
 import { reviewDemoAssets } from "./scripts/review-demo";
 import vinext from "vinext";
 import { kvDataAdapter } from "@vinext/cloudflare/cache/kv-data-adapter";
@@ -33,10 +34,18 @@ export default defineConfig({
   define: { __DOCUMENT_VERSION__: JSON.stringify(crypto.randomUUID()) },
   plugins: [
     {
-      name: "kocteau-review-demo",
+      name: "kocteau-public-assets",
       apply: "build",
       generateBundle() {
         if (this.environment.name !== "client") return;
+        const sha = process.env.CF_WORKERS_COMMIT_SHA;
+        if (sha && /^[a-f0-9]{40}$/i.test(sha)) {
+          this.emitFile({
+            type: "asset",
+            fileName: "version.txt",
+            source: `${version}+git.${sha.slice(0, 12)}\n`,
+          });
+        }
         for (const asset of reviewDemoAssets(process.env.NEXT_PUBLIC_SITE_URL)) {
           this.emitFile({ type: "asset", ...asset });
         }
