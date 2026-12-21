@@ -1,5 +1,12 @@
 # Current Project State
 
+## Session recovery preview
+
+PR #336 now checks the browser account on history restoration, without a
+polling timer. See [session recovery](apps/web/components/shell/README.md#session-recovery).
+Verify actual sign-in on the same preview hostname. Production and preview
+do not share a session.
+
 ## Reading layout preview
 
 PR #336 shares [reading geometry](apps/web/components/reviews/README.md#layout-stability)

@@ -12,24 +12,22 @@ export default function LandingSessionAction() {
   useEffect(() => {
     let alive = true;
     let unsubscribe: (() => void) | undefined;
-    // The server-rendered login link is immediately usable. Auth hydration
-    // need not block the public hero.
-    const timer = setTimeout(() => {
-      void import("@/lib/supabase/client").then(({ supabaseBrowser }) => {
-        if (!alive) return;
-        const auth = supabaseBrowser().auth;
-        const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
-          if (alive) setAuthenticated(Boolean(session?.user));
-        });
-        unsubscribe = () => subscription.unsubscribe();
-        void auth.getSession().then(({ data }) => {
-          if (alive) setAuthenticated(Boolean(data.session?.user));
-        }).catch(() => {});
+    function connect() {
+      void import("@/lib/auth/browser-account").then(({ observeBrowserAccount }) => {
+        if (alive) unsubscribe = observeBrowserAccount((id) => setAuthenticated(Boolean(id)));
       }).catch(() => {});
-    }, 1000);
+    }
+    // A cookie only schedules hydration. Never infer an account from its value.
+    let timer: number | undefined;
+    try {
+      if (/(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie)) connect();
+      else timer = window.setTimeout(connect, 1000);
+    } catch {
+      connect();
+    }
     return () => {
       alive = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       unsubscribe?.();
     };
   }, []);
@@ -39,7 +37,7 @@ export default function LandingSessionAction() {
       href={authenticated ? "/" : "/login"}
       className={cn(
         buttonVariants({ variant: "default", size: "sm" }),
-        "h-8 rounded-full border-0 px-2.5 font-circular text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]",
+        "h-8 min-w-[5rem] rounded-full border-0 px-2.5 font-circular text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]",
       )}
     >
       {authenticated ? "Open app" : "Log in"}

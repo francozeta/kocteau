@@ -42,7 +42,7 @@ function rewritePublicHome(request: NextRequest, response: NextResponse) {
     request: { headers: request.headers },
   });
   copyResponseCookies(response, rewritten);
-  if (request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"))) {
+  if (response.cookies.getAll().length || request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"))) {
     rewritten.headers.set("Cache-Control", "private, no-store");
   }
   return rewritten;
@@ -96,12 +96,14 @@ export async function proxy(request: NextRequest) {
       global: { fetch: measureSessionFetch },
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll: (cookiesToSet) => {
+        setAll: (cookiesToSet, headers) => {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
 
           response = NextResponse.next({ request });
+          // Supabase marks refresh responses private, including non-Feed routes.
+          for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
 
           cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);

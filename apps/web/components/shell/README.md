@@ -27,6 +27,18 @@
 - Omit `initialSelection` when no event selection exists so the dialog reads URL
   state. Explicit `null` switches off URL initialization.
 
+## Session recovery
+
+The landing CTA and account provider use [one observer](../../lib/auth/browser-account.ts).
+Use SDK events for startup and normal foreground changes. A persisted
+`pageshow` checks for account changes missed while frozen. Ignore reads
+superseded by newer events. Keep authorization on the server. The proxy
+forwards cache prevention headers on refresh, including profile routes.
+
+Run `node tests/load/verify-account-cache.mjs` from the web app with Playwright.
+The fixture simulates restore events. Check physical iOS Back, resume, session
+renewal and cross-tab sign-out on the same origin before release.
+
 ## Preserve
 
 Keep shell geometry stable and review/discovery actions reachable. Preserve lazy

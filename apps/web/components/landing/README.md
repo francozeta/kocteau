@@ -30,6 +30,13 @@ The overarching motion contract remains [DESIGN.md](../../../../DESIGN.md).
 Run lint and the web build. Check `/home` for both auth states, anonymous root 200 + canonical, signed-in `/` Feed with noindex/private cache, mobile
 overflow, keyboard focus, reduced motion, and the documentation footer link.
 
+## Returning listeners
+
+A session cookie name, including chunked names, starts the browser listener
+immediately. It never authenticates a visitor. Only the SDK event changes the
+CTA. Guests still get a working server-rendered login link and defer the SDK.
+Do not add a second initial session read or personalize the cached document.
+
 ## Data Boundaries
 
 The introduction renders independently of public review and starter reads.
