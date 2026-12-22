@@ -5,3 +5,5 @@
 # Local Cloudflare secrets
 .dev.vars
 .dev.vars.*
+
+/design-dist/
