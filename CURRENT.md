@@ -4,8 +4,7 @@
 
 The [isolated design catalog](apps/web/design/README.md) imports real primitives
 and global styles. It builds as a separate static asset bundle without data
-requests. The prototype is not deployed and does not change product UI. Review
-the catalog before enabling a `/design/` static-assets route.
+requests. The candidate remains independent of product UI; [PR #339](https://github.com/francozeta/kocteau/pull/339) owns the review. The catalog uses dedicated static documentation pages, grouped variants, and a shared code disclosure. Review the isolated preview before enabling a production `/design/` route.
 
 ## Combined release
 
