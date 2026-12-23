@@ -10,6 +10,14 @@ Check that the suffix matches the deployed commit and that the endpoint bypasses
 
 ## Public indexability
 
+[Brand identity candidate](.plan/brand-identity-indexability.md): link the
+existing portfolio Person and case study to Kocteau's site graph; brand-first
+landing title, no hero or canonical changes. Live sitemap: 119 unique URLs;
+Memory review 200/self-canonical. Unknown compact review 200/noindex remains
+a separate streamed not-found investigation. Search Console selected
+canonical and coverage remain unverified; 20 focused source tests passed.
+Do not claim indexed or promote until preview verification.
+
 The [www redirect](docs/maintainers/edge-security.md) is live. Guest replies and
 sitemap changes ship alongside a build-scoped [document cache](docs/maintainers/edge-security.md#public-documents). Verify [reply links](apps/web/components/reviews/README.md)
 at mobile and desktop widths before promotion. After deployment, inspect the
@@ -204,8 +212,8 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 Complete the focused Home reliability PR and its preview/failure recovery gates.
 Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence and consider the compact editorial FAQ
-below the approved landing experience. Evaluate MMR with human listening feedback
+indexability/Search Console evidence, preserving the no-FAQ decision.
+Evaluate MMR with human listening feedback
 before changing default recommendation ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,

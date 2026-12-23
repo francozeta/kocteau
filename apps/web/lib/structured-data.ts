@@ -2,7 +2,7 @@ import type { FeedReview } from "@/lib/queries/feed";
 import type { EntityPage } from "@/lib/queries/entities";
 import type { PublicProfile } from "@/lib/queries/profiles";
 import type { ReviewPageReview } from "@/lib/queries/reviews";
-import { getMetadataBase } from "@/lib/metadata";
+import { getMetadataBase, HOME_PAGE_TITLE } from "@/lib/metadata";
 import { isPublicReviewIndexable } from "@/lib/reviews/public-content";
 import { buildEntityCanonicalPath, buildProfilePath, buildReviewCanonicalPath } from "@/lib/seo-routes";
 
@@ -139,6 +139,12 @@ export function buildSiteGraphJsonLd() {
         alternateName: ["Kocteau music reviews", "Kocteau reviews"],
         url: siteUrl,
         logo: absoluteUrl("/logo.svg"),
+        founder: {
+          "@type": "Person",
+          "@id": "https://francozeta.com/#franco-zeta",
+          name: "Franco Zeta",
+          url: "https://francozeta.com/",
+        },
         description:
           "Kocteau is a music review and discovery app for ratings, listening notes, saved reviews, and public taste profiles.",
       },
@@ -169,7 +175,7 @@ export function buildHomePageJsonLd() {
         "@type": "WebPage",
         "@id": `${homeUrl}#webpage`,
         url: homeUrl,
-        name: "Music reviews from real listeners",
+        name: HOME_PAGE_TITLE,
         description:
           "Keep a record of what music leaves behind. Read track reviews, save listening notes, and discover music through people whose taste you trust.",
         isPartOf: {
@@ -186,6 +192,15 @@ export function buildHomePageJsonLd() {
         url: siteUrl,
         applicationCategory: "MultimediaApplication",
         operatingSystem: "Web",
+        publisher: {
+          "@id": `${siteUrl}#organization`,
+        },
+        subjectOf: {
+          "@type": "CreativeWork",
+          "@id": "https://francozeta.com/work/kocteau#case-study",
+          name: "Kocteau",
+          url: "https://francozeta.com/work/kocteau",
+        },
         description:
           "A music review and taste discovery app for ratings, listening notes, saved reviews, and public taste profiles.",
       },

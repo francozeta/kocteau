@@ -24,6 +24,7 @@ const footerGroups = [
       { label: "Apply to curate", href: "/curators" },
       { label: "GitHub", href: "https://github.com/francozeta/kocteau" },
       { label: "Discord", href: "https://discord.gg/FgrNjkPa8" },
+      { label: "Built by Franco Zeta", href: "https://francozeta.com/" },
     ],
   },
   {
