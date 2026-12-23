@@ -101,3 +101,19 @@ test("probe shortcut leaves writes and other namespaces to their existing handle
   }
   assert.equal(await enforceEdgeReadPolicy(new Request("https://kocteau.com/a.php", { method: "POST" }), env), null);
 });
+
+test("retired docs return a cheap real HTTP 404 without touching the rate limiter", async () => {
+  const { env, calls } = fixture();
+  for (const method of ["GET", "HEAD"]) {
+    for (const path of ["/docs", "/docs/current", "/docs/current/raw", "/docs/llms.txt", "/docs?x=1"]) {
+      const result = await enforceEdgeReadPolicy(new Request("https://kocteau.com" + path, {
+        method, headers: { "CF-Connecting-IP": "192.0.2.1", cookie: "sb-test=x" },
+      }), env);
+      assert.equal(result?.status, 404, path);
+      assert.equal(result?.body, null);
+      assert.equal(result?.headers.get("Cache-Control"), "no-store");
+      assert.equal(result?.headers.get("X-Robots-Tag"), "noindex");
+    }
+  }
+  assert.equal(calls.length, 0);
+});

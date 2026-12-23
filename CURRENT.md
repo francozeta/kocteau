@@ -10,6 +10,12 @@ Check that the suffix matches the deployed commit and that the endpoint bypasses
 
 ## Public indexability
 
+Retire the public contributor documentation surface by product decision (December 23).
+Keep repository Markdown, product Help/legal pages and changelog. The candidate removes
+all docs routes, footer, sitemap and text-index references; the Worker rejects the
+retired path before application reads. Local: 27 focused tests and 34 repository
+Markdown sources checked, without generated output. Verify preview before promotion.
+
 [Brand identity candidate](.plan/brand-identity-indexability.md): link the
 existing portfolio Person and case study to Kocteau's site graph; brand-first
 landing title, no hero or canonical changes. Live sitemap: 119 unique URLs;

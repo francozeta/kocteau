@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
 import { measureSessionFetch } from "@/lib/runtime/catalog-measurement";
-import { deniedPublicRead } from "@/lib/publication/traffic-policy";
+import { deniedPublicRead, isRetiredDocumentationPath } from "@/lib/publication/traffic-policy";
 
 function isMetadataRequest(pathname: string) {
   return (
@@ -52,7 +52,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const pathname = request.nextUrl.pathname;
 
-  if (isMetadataRequest(pathname)) {
+  if (isMetadataRequest(pathname) && !isRetiredDocumentationPath(pathname)) {
     return response;
   }
 
@@ -132,6 +132,7 @@ export const config = {
     // Include root RSC prefetches: guests must not preload a private Feed
     // redirect that differs from the public document response.
     { source: "/" },
+    { source: "/docs/:path*" },
     { source: "/tracks/:slug", has: [{ type: "query", key: "musicMap", value: "full" }] },
     {
       source:

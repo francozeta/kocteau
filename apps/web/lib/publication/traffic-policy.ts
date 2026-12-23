@@ -12,8 +12,13 @@ function isTrackMusicMap(pathname: string) {
   return /^\/api\/tracks\/[^/]+\/music-map\/?$/.test(pathname);
 }
 
+export function isRetiredDocumentationPath(pathname: string): boolean {
+  return /^\/docs(?:\/|$)/.test(pathname);
+}
+
 export function classifyPublicRead(method: string, pathname: string): PublicReadClass | null {
   if (method !== "GET" && method !== "HEAD") return null;
+  if (isRetiredDocumentationPath(pathname)) return "missing";
   // No PHP entrypoints or WordPress trees. Leave nested filenames to app routes.
   if (/^\/(?:wp-(?:admin|includes|content)(?:\/|$)|[^/]+\.php$)/i.test(pathname)) return "missing";
   if (isTrackMusicMap(pathname)) return "expensive";
@@ -24,7 +29,7 @@ export function classifyPublicRead(method: string, pathname: string): PublicRead
     return "expensive";
   }
   if (/^\/api\/(?:feed|starter\/rail|profiles\/active|tracks\/recent|reviews\/[^/]+\/(?:bundle|comments))(?:\/|$)/.test(path)) return "documents";
-  if (path === "/" || /^\/(?:home|feed|search|tracks|albums|artists|reviews|review|track|u|docs|help)(?:\/|$)/.test(path) || /^\/(?:sitemap\.xml|robots\.txt|llms\.txt)$/.test(path)) {
+  if (path === "/" || /^\/(?:home|feed|search|tracks|albums|artists|reviews|review|track|u|help)(?:\/|$)/.test(path) || /^\/(?:sitemap\.xml|robots\.txt|llms\.txt)$/.test(path)) {
     return "documents";
   }
   return null;
@@ -67,6 +72,7 @@ export function deniedPublicRead(request: Request): 404 | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const path = url.pathname;
+  if (isRetiredDocumentationPath(path)) return 404;
   if (/^\/publication\/reviews(?:\/|$)/.test(path) && (!isPublicationPreview(url.hostname) || !parseReviewDocumentPath(path) || url.search)) return 404;
   if (/^\/publication-demo(?:\/|$)/.test(path) && !isPublicationPreview(url.hostname)) return 404;
   if (malformedProviderPath(path) || malformedPublicDocumentPath(path)) return 404;

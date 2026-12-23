@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { unstable_cache } from "next/cache";
-import { documentation } from "@/lib/docs";
 import { HELP_LAST_UPDATED, helpRoutes } from "@/lib/help";
 import { getMetadataBase } from "@/lib/metadata";
 import { buildPublicSitemap } from "@/lib/public-sitemap";
@@ -69,7 +68,6 @@ async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     base: getMetadataBase(),
     help: helpRoutes.map((route) => route.href),
     helpUpdated: new Date(HELP_LAST_UPDATED),
-    docs: documentation.map((page) => page.href),
     profiles: profilesResult.data,
     reviews: reviewsResult.data,
     albums: albumsResult.data,
@@ -77,7 +75,7 @@ async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   });
 }
 
-const getCachedSitemap = unstable_cache(buildSitemap, ["public-sitemap-v6"], {
+const getCachedSitemap = unstable_cache(buildSitemap, ["public-sitemap-v7"], {
   revalidate: 60 * 60,
 });
 

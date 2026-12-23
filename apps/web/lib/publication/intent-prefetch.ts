@@ -3,5 +3,5 @@
  */
 export function isIntentPrefetchPath(path: string) {
   return path === "/home" || path === "/search" ||
-    path === "/docs" || path === "/help";
+    path === "/help";
 }

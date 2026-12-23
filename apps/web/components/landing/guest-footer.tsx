@@ -13,7 +13,6 @@ const footerGroups = [
     links: [
       { label: "Help", href: "/help" },
       { label: "Changelog", href: "/help/changelog" },
-      { label: "Documentation", href: "/docs" },
       { label: "Accessibility", href: "/help/accessibility" },
     ],
   },

@@ -82,8 +82,8 @@ git diff --check
 `pnpm check` validates documentation, runs unit tests, workspace lint, and the web build with TypeScript
 validation. Database and authenticated flows need their own verification.
 
-The public documentation route is `/docs`; it builds from the repository Markdown.
-See [documentation maintenance](./docs/documentation.md) for preview and indexing.
+Contributor documentation stays in the repository, not on the product site.
+See [documentation maintenance](./docs/documentation.md) for link checks.
 
 ## Contributing And Operations
 

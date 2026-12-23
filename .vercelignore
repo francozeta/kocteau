@@ -15,7 +15,7 @@ Workspace
 *.tsbuildinfo
 **/*.tsbuildinfo
 
-# Keep documentation link targets available during the build.
+# Keep repository documentation link targets available for validation.
 .agents/*
 !.agents/README.md
 .plan/*

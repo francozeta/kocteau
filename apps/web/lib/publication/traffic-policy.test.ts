@@ -9,7 +9,7 @@ test("limits costly public reads, not auth callbacks, writes or static assets", 
   for (const path of ["/api/search", "/api/deezer/search", "/api/discovery/map", "/api/og/track/abc", "/tracks/music-abcdef123456/opengraph-image"]) {
     assert.equal(classifyPublicRead("GET", path), "expensive", path);
   }
-  for (const path of ["/", "/home", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/u/franco", "/sitemap.xml", "/search", "/docs/architecture", "/api/feed", "/api/starter/rail", "/api/profiles/active", "/api/tracks/recent", "/api/reviews/abc/bundle", "/api/reviews/abc/comments"]) {
+  for (const path of ["/", "/home", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/u/franco", "/sitemap.xml", "/search", "/help/terms", "/api/feed", "/api/starter/rail", "/api/profiles/active", "/api/tracks/recent", "/api/reviews/abc/bundle", "/api/reviews/abc/comments"]) {
     assert.equal(classifyPublicRead("HEAD", path), "documents", path);
   }
   for (const path of ["/auth/callback", "/login", "/_next/static/chunks/a.js", "/logo.svg", "/api/notifications", "/api/searching", "/studio/health"]) {
@@ -33,7 +33,7 @@ test("crawlers cannot trigger interactive provider work, but canonical content s
     for (const path of ["/search", "/search/track/x/12", "/track/deezer/12", "/album/deezer/12", "/artist/deezer/12", "/api/search", "/api/deezer/search", "/api/discovery/map"]) {
       for (const method of ["GET", "HEAD"]) assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers, method})), 404, path);
     }
-    for (const path of ["/", "/reviews", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/albums/music-abcdef123456", "/artists/music-abcdef123456", "/u/franco", "/robots.txt", "/sitemap.xml", "/llms.txt", "/docs", "/tracks/music-abcdef123456/opengraph-image"]) {
+    for (const path of ["/", "/reviews", "/tracks/music-abcdef123456", "/reviews/music-abcdef123456", "/albums/music-abcdef123456", "/artists/music-abcdef123456", "/u/franco", "/robots.txt", "/sitemap.xml", "/llms.txt", "/help", "/tracks/music-abcdef123456/opengraph-image"]) {
       assert.equal(deniedPublicRead(new Request("https://kocteau.com"+path, {headers})), null, path);
     }
   }
@@ -69,4 +69,19 @@ test("retired track maps reject even the former intent header", () => {
   assert.equal(deniedPublicRead(new Request(legacy)), null);
   assert.equal(classifyPublicRead("GET", legacy.pathname), "documents");
   assert.equal(deniedPublicRead(new Request(legacy, { headers: { "user-agent": "Googlebot" } })), 404);
+});
+
+test("retired documentation is missing for people and crawlers, including raw text and variants", () => {
+  for (const path of ["/docs", "/docs/", "/docs/current", "/docs/current/raw", "/docs/llms.txt", "/docs/architecture?x=1", "/docs/opengraph-image"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const url = new URL(path, "https://kocteau.com");
+      assert.equal(classifyPublicRead(method, url.pathname), "missing", path);
+      for (const agent of ["Mozilla/5.0", "Googlebot"]) {
+        assert.equal(deniedPublicRead(new Request(url, { method, headers: { "user-agent": agent } })), 404, path);
+      }
+    }
+  }
+  for (const path of ["/help", "/help/terms", "/help/changelog", "/llms.txt", "/docs-other"]) {
+    assert.equal(deniedPublicRead(new Request("https://kocteau.com" + path)), null, path);
+  }
 });

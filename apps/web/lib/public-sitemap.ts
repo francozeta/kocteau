@@ -20,7 +20,6 @@ type SitemapInput = {
   base: URL;
   help: string[];
   helpUpdated: Date;
-  docs: string[];
   profiles: (Row & { username: string | null })[];
   reviews: Review[];
   albums: (Entity & Provider)[];
@@ -40,7 +39,7 @@ export function buildPublicSitemap(input: SitemapInput) {
     if (!previous || (date && date > previous)) urls.set(url.href, date);
   }
 
-  for (const path of ["/", "/reviews", "/curators", "/docs", ...input.docs]) add(path);
+  for (const path of ["/", "/reviews", "/curators"]) add(path);
   for (const path of input.help) add(path, input.helpUpdated);
 
   const authors = new Set<string>();
