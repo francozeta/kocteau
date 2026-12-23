@@ -212,8 +212,8 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 Complete the focused Home reliability PR and its preview/failure recovery gates.
 Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence, preserving the no-FAQ decision.
-Evaluate MMR with human listening feedback
+indexability/Search Console evidence within the product scope approved in
+#305 on November 16 (no FAQ). Evaluate MMR with human listening feedback
 before changing default recommendation ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,

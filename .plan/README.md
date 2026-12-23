@@ -6,7 +6,7 @@ Keep only useful cross-device phases, decisions, and implementation handoffs her
 Link the coordinating issue and PR; neither a plan nor a checked box proves delivery.
 Promote durable decisions to their owning document and mark superseded plans historical.
 
-- [Brand identity and public indexability](./brand-identity-indexability.md): bounded live evidence and brand-first landing candidate under [#305](https://github.com/francozeta/kocteau/issues/305).
+- [Brand identity and public indexability](./brand-identity-indexability.md): bounded live evidence and brand-first landing candidate under [#305](https://github.com/francozeta/kocteau/issues/305), delivery [PR #340](https://github.com/francozeta/kocteau/pull/340).
 - [Track reviews first](./track-reviews-first.md) covers the local follow-up to #327 and the next navigation checks.
 - [Track recommendation deferral](./track-recommendation-deferral.md): historical stages 0–1 candidate and verification limits under #261.
 - [Public catalog stabilization](./RESEARCH.md) covers measurement and staged changes after [#325](https://github.com/francozeta/kocteau/pull/325). Start with track recommendations under [#261](https://github.com/francozeta/kocteau/issues/261).

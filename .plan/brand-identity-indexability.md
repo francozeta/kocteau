@@ -1,8 +1,13 @@
 # Brand identity and public indexability
 
-Scope: [#305](https://github.com/francozeta/kocteau/issues/305), baseline
+Scope: [#305](https://github.com/francozeta/kocteau/issues/305); delivery:
+[PR #340](https://github.com/francozeta/kocteau/pull/340). Baseline
 `0779421699a081df03e08fa13d83c2c3a5dd507e`. Public HTTP checks on
 2026-12-23 UTC (evening of 22 December in Lima). No production write or load test.
+
+Product constraint (November 16 decision in #305): no FAQ in the landing or
+core, including FAQPage/QAPage markup. Preview acceptance applies to the
+brand identity candidate, not to reconsidering this existing decision.
 
 ## Observed
 
