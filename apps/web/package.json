@@ -11,11 +11,13 @@
     "start": "next start",
     "changelog:draft": "node scripts/create-public-changelog-draft.mjs",
     "test": "tsx --test \"lib/**/*.test.ts\"",
-    "lint": "eslint app components hooks lib queries instrumentation-client.ts instrumentation.ts next.config.ts proxy.ts worker vite.config.ts cloudflare.config.ts sentry.edge.config.ts sentry.server.config.ts --max-warnings=0",
+    "lint": "eslint app components hooks lib queries instrumentation-client.ts instrumentation.ts next.config.ts proxy.ts worker vite.config.ts cloudflare.config.ts sentry.edge.config.ts sentry.server.config.ts design design.vite.config.ts --max-warnings=0",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy"
+    "deploy:vinext": "vinext-cloudflare deploy",
+    "design:dev": "vite --config design.vite.config.ts",
+    "design:build": "vite build --config design.vite.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

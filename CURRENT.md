@@ -1,5 +1,11 @@
 # Current Project State
 
+## Design system candidate
+
+The [isolated design catalog](apps/web/design/README.md) imports real primitives
+and global styles. It builds as a separate static asset bundle without data
+requests. The candidate remains independent of product UI; [PR #339](https://github.com/francozeta/kocteau/pull/339) owns the review. The catalog uses dedicated static documentation pages, grouped variants, and a shared code disclosure. Review the isolated preview before enabling a production `/design/` route.
+
 ## Combined release
 
 PR #336 includes #337. Keep the existing reading layout and test Back from
