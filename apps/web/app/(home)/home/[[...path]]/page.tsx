@@ -12,7 +12,7 @@ import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeleton
 import type { StarterTrack } from "@/lib/starter";
 import type { FeedBundleReview } from "@/queries/feed";
 import JsonLd from "@/components/shared/json-ld";
-import { createPageMetadata } from "@/lib/metadata";
+import { createPageMetadata, HOME_PAGE_TITLE } from "@/lib/metadata";
 import { documentThemeColors } from "@/lib/document-viewport";
 import { measureServerTask } from "@/lib/perf";
 import { getFeedPage } from "@/lib/queries/feed";
@@ -34,7 +34,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata = createPageMetadata({
-  title: "Music reviews from real listeners",
+  title: HOME_PAGE_TITLE,
+  absoluteTitle: true,
   description:
     "Keep a record of what music leaves behind. Read track reviews, save listening notes, and discover music through people whose taste you trust.",
   // /home remains an accessible public alias; / is its preferred canonical.
