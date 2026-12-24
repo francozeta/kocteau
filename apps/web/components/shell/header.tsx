@@ -61,7 +61,7 @@ export default function Header({
   const pathname = usePathname();
   const router = useRouter();
   const [detailActionsOpen, setDetailActionsOpen] = useState(false);
-  const { detailHeader, setFeedSlot } = useRouteHeader();
+  const { detailHeader, setFeedSlot, setAlbumSlot } = useRouteHeader();
   const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+\/[^/]+$/.test(pathname);
   const isTrackDetailRoute =
     /^\/track\/[^/]+$/.test(pathname) ||
@@ -70,6 +70,7 @@ export default function Header({
   const isProfileDetailRoute = /^\/u\/[^/]+$/.test(pathname);
   const shouldUseContextualHeader = isTrackDetailRoute || isProfileDetailRoute || isMobileReviewRoute;
   const isSearchRoute = pathname.startsWith("/search");
+  const isAlbumRoute = /^\/albums\/[^/]+$/.test(pathname) || /^\/album\/deezer\/[^/]+$/.test(pathname);
 
   const standardHeaderTitle = (() => {
     if (isTrackDetailRoute) {
@@ -159,6 +160,7 @@ export default function Header({
       "pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:pointer-events-auto md:static md:inset-auto md:top-auto md:z-10 md:flex-none md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)]",
       pathname === "/" && "kocteau-feed-header md:relative md:shadow-none",
       isSearchRoute && "md:shadow-none",
+      isAlbumRoute && "md:sticky md:top-0 md:z-20 md:bg-[var(--kocteau-shell)] lg:static lg:bg-transparent",
       isMobileReviewRoute && "max-md:hidden",
       shouldUseContextualHeader && "max-md:hidden",
     )}>
@@ -199,6 +201,14 @@ export default function Header({
             </div>
           </div>
         )}
+
+        {isAlbumRoute ? (
+          <div
+            ref={setAlbumSlot}
+            data-kocteau-album-header-slot
+            className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
+          />
+        ) : null}
 
         {isSearchRoute ? (
           <div
