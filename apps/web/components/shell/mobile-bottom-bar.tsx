@@ -38,7 +38,7 @@ type MobileBottomBarProps = {
 // Keep this decorative and behind the three mobile dock variants.
 const BOTTOM_BLUR_STRENGTHS = [1, 3, 6] as const;
 
-function BottomBlur({ mode = "standard" }: { mode?: "standard" | "search" | "review" }) {
+function BottomBlur({ mode = "standard" }: { mode?: "standard" | "review" }) {
   return (
     <div
       aria-hidden="true"
@@ -46,9 +46,7 @@ function BottomBlur({ mode = "standard" }: { mode?: "standard" | "search" | "rev
         "pointer-events-none fixed inset-x-0 bottom-0 z-40 overflow-hidden md:hidden",
         mode === "review"
           ? "h-[calc(13rem+env(safe-area-inset-bottom))]"
-          : mode === "search"
-            ? "h-[calc(9rem+env(safe-area-inset-bottom))]"
-            : "h-[calc(7rem+env(safe-area-inset-bottom))]",
+          : "h-[calc(7rem+env(safe-area-inset-bottom))]",
       )}
     >
       {BOTTOM_BLUR_STRENGTHS.map((blur, index) => (
@@ -98,14 +96,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
 
   return (
     <>
-      <BottomBlur mode={isReviewDetail ? "review" : isSearchRoute ? "search" : "standard"} />
-      {/* Filters float above the dock; the dock itself is one stable surface. */}
-      {isSearchRoute ? (
-        <div
-          id="mobile-search-filters"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] left-1/2 z-50 w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 md:hidden"
-        />
-      ) : null}
+      <BottomBlur mode={isReviewDetail ? "review" : "standard"} />
       {isReviewDetail && detailHeader?.reviewId ? (
         <nav
           aria-label="Comment controls"
@@ -121,11 +112,11 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
       ) : null}
       <nav
         aria-label={isSearchRoute ? "Search and return navigation" : "Primary navigation"}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden"
+        className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden", isSearchRoute && "pointer-events-none")}
       >
-        <div className="relative min-w-0 flex-1 rounded-full bg-[var(--kocteau-dock-surface)] p-1 shadow-[var(--kocteau-dock-shadow)]">
+        <div className={cn("relative min-w-0 flex-1 rounded-full p-1", !isSearchRoute && "bg-[var(--kocteau-dock-surface)] shadow-[var(--kocteau-dock-shadow)]")}>
           {/* Keep the portal mounted so it is available on the first Search render. */}
-          <div id="mobile-search-dock" hidden={!isSearchRoute} className="absolute inset-1 rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring" />
+          <div id="mobile-search-dock" hidden={!isSearchRoute} className="pointer-events-auto absolute inset-0 flex items-center rounded-full bg-[var(--kocteau-dock-surface)] p-1 shadow-[var(--kocteau-dock-shadow)] empty:hidden has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring" />
           {!isSearchRoute && (
             <div className="flex h-full items-center gap-0.5">
               {tabs.map(({ title, url, icon: Icon, isActive }) => (
@@ -169,7 +160,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
           href={action.url}
           aria-current={!isSearchRoute && search.isActive ? "location" : undefined}
           aria-label={isSearchRoute ? `Back to ${home.title}` : "Search music"}
-          className="relative flex size-[53px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-review-surface)] text-foreground shadow-[var(--kocteau-dock-shadow)] transition-colors motion-reduce:transition-none hover:bg-[var(--kocteau-dock-review-hover)] aria-[current=location]:bg-[var(--kocteau-dock-current)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+          className="pointer-events-auto relative flex size-[53px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-review-surface)] text-foreground shadow-[var(--kocteau-dock-shadow)] transition-colors motion-reduce:transition-none hover:bg-[var(--kocteau-dock-review-hover)] aria-[current=location]:bg-[var(--kocteau-dock-current)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
         >
           <action.icon className="size-[1.2rem]" weight="regular" />
           <ReadingLinkStatus destination={action.title} />

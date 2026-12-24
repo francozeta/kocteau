@@ -30,6 +30,11 @@
   visibly rather than falling back to seven requests.
   [Local evidence and rollout gates](../../../../.plan/search-ranked-retrieval.md)
   distinguish coverage from sorting cost.
+- Discovery presents a scrollable window of up to twelve rows of the existing combined results. In All,
+  up to four matching songs lead with artist and album context reserved; Enter
+  opens the first visible result. An exact song title beats an incidental artist
+  prefix, and an exact artist without matching songs remains selectable first.
+  Explicit scopes keep their original ranked order. No retrieval or request budget changes. Mobile search and its filters remain adjacent above results; selected-seed actions retain the bottom dock, and Home remains reachable while browsing matches.
 - The combined API owns grouping, quotas, identity merging and Kocteau boost.
   Client query data retains the per-source readiness headers. Stale/degraded
   200 responses keep their usable matches without being marked fresh for 60 seconds;
@@ -220,3 +225,7 @@ Metadata and page rendering share a request-scoped seed lookup keyed by type
 and provider ID. A second request gets a fresh lookup through the existing
 provider policy. Keep the starter pool and query cache independent of this.
 Check that a cold seed yields the same title in metadata and the canvas.
+
+Desktop Search shares a centered, bounded rail for its field, scope controls and results. A selected canvas uses the secondary row for identity and actions when search is inactive. Keyboard focus on an empty field leaves the canvas visible.
+
+Mobile idle state appears only when no selected seed, starter nodes or meaningful query exist. Empty results, loading and retryable errors are distinct, and clearing search restores the existing canvas rather than inventing recents or requiring another catalog request.

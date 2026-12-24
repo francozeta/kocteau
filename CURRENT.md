@@ -1,5 +1,16 @@
 # Current Project State
 
+## Search presentation candidate
+
+Search uses the existing combined catalog response: up to twelve ranked rows,
+with matching songs leading artist-name queries and artist/album context
+remaining selectable. The [Discovery guide](./apps/web/components/discovery/README.md)
+owns the responsive search rail, compact result metadata and empty/retry states.
+Local: eighteen focused tests, lint, typecheck and isolated Chromium checks at
+390/768/1280/1440px, including keyboard selection, Back, scopes and starter
+restoration. No new catalog calls. Hosted preview, physical iOS keyboard and
+signed-in verification remain pending.
+
 ## Album editorial candidate
 
 Local candidate `fix/album-editorial-layout` gives the album cover priority, keeps

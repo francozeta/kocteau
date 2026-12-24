@@ -125,7 +125,7 @@ export default function DiscoveryNavigation({
     </div>
   );
   const identity = (
-    <div className="flex min-h-14 min-w-0 items-center gap-1">
+    <div className="flex min-h-11 min-w-0 items-center gap-1">
       {seed ? (
         <button
           type="button"
@@ -142,7 +142,7 @@ export default function DiscoveryNavigation({
           data-discovery-focus
           data-selected-music-card
           aria-label={`Open ${typeLabels[seed.type].toLowerCase()}: ${seed.title}`}
-          className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--kocteau-surface-control)] py-1 ps-1 pe-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:sr-only"
+          className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--kocteau-surface-control)] py-1 ps-1 pe-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <EntityCoverImage
             src={seed.cover_url}
@@ -168,7 +168,7 @@ export default function DiscoveryNavigation({
         <h2
           data-discovery-focus
           tabIndex={-1}
-          className="px-1 text-sm font-medium text-foreground max-lg:sr-only"
+          className="sr-only"
         >
           Search
         </h2>
@@ -195,9 +195,6 @@ export default function DiscoveryNavigation({
           <Description>Your exploration stays on this browser.</Description>
         </Header>
         <div className="grid gap-1">
-          <div className="mb-2 hidden md:block lg:hidden">
-            {scopeControls}
-          </div>
           {seed && href ? (
             <button
               type="button"
@@ -324,9 +321,9 @@ export default function DiscoveryNavigation({
 
   return (
     <>
-      {desktopIdentityTarget
+      {desktopIdentityTarget && (!seed || !searchActive)
         ? createPortal(
-            <nav aria-label="Discovery navigation" className="min-w-0">
+            <nav aria-label="Discovery navigation" className={seed ? "min-w-0" : "sr-only"}>
               {identity}
             </nav>,
             desktopIdentityTarget,

@@ -5,6 +5,7 @@ import DiscoveryOrbit, {
   type DiscoveryOrbitItem,
 } from "@/components/discovery/discovery-orbit";
 import DiscoverySearch from "@/components/discovery/discovery-search";
+import DiscoveryEmptyState from "@/components/discovery/discovery-empty-state";
 import DiscoveryNavigation from "@/components/discovery/discovery-navigation";
 import DiscoveryActions from "@/components/discovery/discovery-actions";
 import { OPEN_SEARCH_LAUNCHER_SHORTCUT_EVENT } from "@/hooks/use-global-shortcuts";
@@ -15,6 +16,7 @@ import {
   type KocteauSearchResult,
 } from "@/hooks/use-kocteau-search";
 import { getDiscoveryEntityPath } from "@/lib/discovery/navigation";
+import { selectDiscoverySearchResults } from "@/lib/discovery/search-results";
 import { seedKey } from "@/lib/discovery/canvas";
 import type { DiscoverySeed } from "@/lib/discovery/seed";
 import type { StarterTrack } from "@/lib/starter";
@@ -90,7 +92,7 @@ export default function DiscoveryMap({
   });
   const seedResults = seedSearch.isPlaceholderData
     ? []
-    : (seedSearch.data ?? []).slice(0, 7);
+    : selectDiscoverySearchResults(seedSearch.data ?? [], seedQuery, searchScope);
   const orbitItems = useMemo(
     () => canvas.frame.nodes.map((node) => toOrbitItem(node.seed, node.reason)),
     [canvas.frame.nodes],
@@ -144,7 +146,7 @@ export default function DiscoveryMap({
 
   return (
     <section
-      className="relative flex h-svh min-h-0 flex-col overflow-hidden bg-transparent lg:h-[calc(100dvh-5.25rem)]"
+      className="relative flex h-svh min-h-0 flex-col overflow-hidden bg-transparent md:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8.25rem)]"
       aria-labelledby="discovery-map-title"
       data-kocteau-full-width
       data-kocteau-search-surface
@@ -152,10 +154,10 @@ export default function DiscoveryMap({
       <h2 id="discovery-map-title" className="sr-only">
         Music discovery canvas
       </h2>
-      <div
-        data-kocteau-search-results-surface
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+4rem)] z-30 md:top-0 [&>*]:pointer-events-auto"
-      />
+      <div className="relative z-30 shrink-0 space-y-1 px-3 pt-[calc(env(safe-area-inset-top)+4rem)] md:hidden sm:px-6">
+        <div id="mobile-search-field" className="mx-auto h-[49px] w-full max-w-2xl rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
+        <div id="mobile-search-filters" className="mx-auto min-h-11 w-full max-w-2xl" />
+      </div>
       <div
         className="kocteau-discovery-dither pointer-events-none absolute inset-0 z-0"
         aria-hidden="true"
@@ -200,7 +202,7 @@ export default function DiscoveryMap({
         seed={selectedSeed}
         href={orbitSeed?.href}
         pending={canvas.isExpanding}
-        searchActive={desktopSearchActive}
+        searchActive={desktopSearchActive || Boolean(seedQuery.trim())}
         canGoBack={canvas.canGoBack}
         onBack={() => {
           setDesktopSearchActive(false);
@@ -219,12 +221,23 @@ export default function DiscoveryMap({
       />
 
       <div className="relative z-10 min-h-0 flex-1 overflow-hidden">
-        <DiscoveryOrbit
-          seed={orbitSeed}
-          items={orbitItems}
-          centerSeed={Boolean(orbitSeed)}
-          onSelect={selectCover}
+        <div
+          data-kocteau-search-results-surface
+          className="pointer-events-none absolute inset-0 z-30 [&>*]:pointer-events-auto"
         />
+        <div className="h-full" inert={seedQuery.trim().length >= 2}>
+          <DiscoveryOrbit
+            seed={orbitSeed}
+            items={orbitItems}
+            centerSeed={Boolean(orbitSeed)}
+            onSelect={selectCover}
+          />
+        </div>
+        {!orbitItems.length && !selectedSeed && seedQuery.trim().length < 2 ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] flex items-center justify-center md:hidden">
+            <DiscoveryEmptyState kind="idle" label="Search for music to start exploring." />
+          </div>
+        ) : null}
       </div>
 
       {canvas.hasError ? (
@@ -236,8 +249,8 @@ export default function DiscoveryMap({
           Some paths couldn’t load. Retry
         </button>
       ) : null}
-      {!orbitItems.length && !selectedSeed ? (
-        <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-sm text-muted-foreground">
+      {!orbitItems.length && !selectedSeed && seedQuery.trim().length < 2 ? (
+        <p className="pointer-events-none absolute inset-x-6 top-1/2 hidden text-center text-sm text-muted-foreground md:block">
           Search for music to start exploring.
         </p>
       ) : null}

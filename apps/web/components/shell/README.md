@@ -92,8 +92,8 @@ links announce their own destination.
 
 The mobile dock stays at min(302px, viewport minus 2rem). Equal slots keep
 targets stable during scroll, navigation and profile hydration. Guests see both
-labels. Members have four icons with accessible names. Search uses the tab area
-and the 53px action on the right becomes the exit. Check both capsules and tab
+labels. Members have four icons with accessible names. Search keeps its input and filters above the canvas; the tab area holds selected-seed actions only,
+and the 53px action on the right remains the exit. Check both capsules and tab
 bounds frame by frame at 320px and 430px, including keyboard focus.
 
 The drawer and masked blur share one 320 ms curve. During

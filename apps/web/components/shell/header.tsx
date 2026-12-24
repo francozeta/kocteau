@@ -164,9 +164,9 @@ export default function Header({
       isMobileReviewRoute && "max-md:hidden",
       shouldUseContextualHeader && "max-md:hidden",
     )}>
-      <ProgressiveMobileHeaderBlur />
+      {!isSearchRoute && <ProgressiveMobileHeaderBlur />}
 
-      <div className="group/search-header relative z-10 flex h-11 items-center justify-between gap-3 md:h-16 md:px-6">
+      <div className={cn("group/search-header relative z-10 flex h-11 items-center justify-between gap-3 md:h-16 md:px-6", isSearchRoute && "md:h-28 md:items-start md:pt-4 md:max-lg:pr-2.5")}>
         <div className="relative z-10 flex items-center gap-2 max-md:group-has-[[data-kocteau-search-mobile-header-slot]:not(:empty)]/search-header:invisible">
           <Button
             type="button"
@@ -182,22 +182,24 @@ export default function Header({
 
         {pathname === "/" ? (
           <div ref={setFeedSlot} className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        ) : isSearchRoute ? (
+          <div className="pointer-events-none absolute inset-x-0 top-3 hidden md:block md:px-20 md:max-lg:pl-6">
+            <div className="mx-auto w-full max-w-2xl">
+              <div data-kocteau-search-header-slot className="pointer-events-auto h-11 w-full min-w-0 rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
+              <div className="mt-1 flex h-11 min-w-0 items-center gap-2">
+                <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto min-w-0 empty:hidden has-[[data-selected-music-card]]:flex-1" />
+                <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto min-w-0 empty:hidden" />
+                <div data-kocteau-search-desktop-actions-slot className="pointer-events-auto shrink-0 empty:hidden" />
+                <div data-kocteau-search-desktop-options-slot className="pointer-events-auto ml-auto shrink-0 empty:hidden" />
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="pointer-events-none absolute inset-x-0 top-1/2 hidden -translate-y-1/2 md:block md:px-7 xl:px-8">
-            <div className={cn("mx-auto flex w-full max-w-[76rem] items-center", isSearchRoute && !isAuthenticated && "pe-20")}>
-              {isSearchRoute ? (
-                <div className="flex w-full min-w-0 items-center gap-2">
-                  <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto w-12 shrink-0 lg:w-24 lg:has-[[data-selected-music-card]]:w-52 xl:has-[[data-selected-music-card]]:w-60" />
-                  <div data-kocteau-search-header-slot className="pointer-events-auto min-w-0 max-w-[21rem] flex-1" />
-                  <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto hidden shrink-0 empty:hidden lg:block" />
-                  <div data-kocteau-search-desktop-actions-slot className="pointer-events-auto shrink-0 empty:hidden" />
-                  <div data-kocteau-search-desktop-options-slot className="pointer-events-auto shrink-0 lg:hidden" />
-                </div>
-              ) : (
-                <span className="truncate font-pixel text-[0.82rem] font-medium tracking-[-0.012em] text-foreground/92">
-                  {standardHeaderTitle}
-                </span>
-              )}
+            <div className="mx-auto flex w-full max-w-[76rem] items-center">
+              <span className="truncate font-pixel text-[0.82rem] font-medium tracking-[-0.012em] text-foreground/92">
+                {standardHeaderTitle}
+              </span>
             </div>
           </div>
         )}
