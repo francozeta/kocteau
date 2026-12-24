@@ -89,14 +89,14 @@ Review comparable windows if CPU p99 exceeds 500 ms, wall p99 exceeds 4 s, new e
 ## Public documents
 
 After rate limiting, the Worker may reuse anonymous GETs on the canonical host
-for the docs and help catalogs, their pages, raw Markdown and both llms.txt
-indexes. The internal copy expires after five minutes and uses a fresh key per
+for the help catalog, its pages and the product llms.txt index. Retired contributor
+docs return an empty 404 before rate limiting, cache lookup or framework rendering. The internal copy expires after five minutes and uses a fresh key per
 build. Cache errors fall back to rendering. Only a hit skips the framework.
 Check repeated anonymous GETs after promotion. Preview hosts bypass this cache.
 
 Keep reviews, profiles, catalog entities and sitemaps out until withdrawal and
 visibility changes invalidate every public copy. Session, query, RSC, range
-and conditional requests bypass the cache. Keep Markdown noindex intact.
+and conditional requests bypass the cache.
 
 New preview builds watch web and package changes, root package and lock files
 and the manual preview marker. Markdown-only changes are excluded. Check the

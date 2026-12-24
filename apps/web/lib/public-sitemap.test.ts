@@ -13,15 +13,14 @@ const review = {
   title: null, body: "An original listening note. ".repeat(4), entities: entity,
 };
 const input = {
-  base, help: ["/help"], helpUpdated: new Date(row.created_at),
-  docs: ["/docs", "/docs?draft=1", "//external.example/"],
+  base, help: ["/help", "/help", "/help?draft=1", "//external.example/"], helpUpdated: new Date(row.created_at),
   profiles: [{ ...row, id: "author", username: "listener" }],
   albums: [], artists: [], reviews: [review],
 };
 
 test("emit unique, clean local canonicals with separate track and review IDs", () => {
   const urls = buildPublicSitemap(input).map(({ url }) => url);
-  assert.deepEqual(urls, ["/", "/reviews", "/curators", "/docs", "/help",
+  assert.deepEqual(urls, ["/", "/reviews", "/curators", "/help",
     "/reviews/sea-swallow-me-cocteau-twins-f81673e3557c",
     "/tracks/sea-swallow-me-cocteau-twins-806fa97db9d4",
     "/u/listener",
@@ -45,7 +44,7 @@ test("missing music or a rating alone does not publish a review, track or profil
   const pages = buildPublicSitemap({ ...input, reviews: [
     { ...review, body: null }, { ...review, entities: null }, { ...review, entities: [] },
   ] });
-  assert.equal(pages.length, 5);
+  assert.equal(pages.length, 4);
 });
 
 test("artist and album IDs are independent of their provider", () => {

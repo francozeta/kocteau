@@ -50,7 +50,7 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: restrictedCrawlers,
-        allow: ["/docs", "/llms.txt"],
+        allow: ["/llms.txt"],
         disallow: ["/"],
       },
       {

@@ -1,4 +1,3 @@
-import { documentation } from "../lib/docs";
 import { helpDocuments } from "../lib/help";
 import { documentTypes, serveDocument } from "../lib/publication/document-cache";
 import handler from "vinext/server/fetch-handler";
@@ -11,7 +10,7 @@ import { measureCatalogRequest } from "../lib/runtime/catalog-measurement";
 type RuntimeEnv = NonNullable<Parameters<typeof handler.fetch>[1]> & EdgeReadLimiters & { KOCTEAU_CATALOG_MEASUREMENT?: string };
 
 declare const __DOCUMENT_VERSION__: string;
-const types = documentTypes(documentation, helpDocuments);
+const types = documentTypes(helpDocuments);
 
 const worker = {
   async fetch(request: Request, env: RuntimeEnv, ctx: Parameters<typeof handler.fetch>[2]) {

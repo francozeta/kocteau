@@ -1,15 +1,11 @@
 type DocumentCache = Pick<Cache, "match" | "put">;
 type Lifetime = { waitUntil(promise: Promise<unknown>): void };
 
-export function documentTypes(docs: readonly { href: string }[], help: readonly { href: string }[]) {
+export function documentTypes(help: readonly { href: string }[]) {
   const types = new Map([
-    ["/docs", "text/html"], ["/help", "text/html"],
-    ["/llms.txt", "text/plain"], ["/docs/llms.txt", "text/plain"],
+    ["/help", "text/html"],
+    ["/llms.txt", "text/plain"],
   ]);
-  for (const { href } of docs) {
-    types.set(href, "text/html");
-    types.set(href + "/raw", "text/markdown");
-  }
   for (const { href } of help) types.set(href, "text/html");
   return types;
 }

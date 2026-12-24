@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { documentTypes, serveDocument } from "./document-cache";
 
-const types = documentTypes([{ href: "/docs/setup" }], [{ href: "/help/terms" }]);
-const request = (path = "/docs", init?: RequestInit) => new Request("https://kocteau.com" + path, init);
+const types = documentTypes([{ href: "/help/terms" }]);
+const request = (path = "/help", init?: RequestInit) => new Request("https://kocteau.com" + path, init);
 
-test("anonymous documents reuse only the current build and preserve Markdown noindex", async () => {
+test("anonymous product text index reuses only the current build and preserves noindex", async () => {
   const entries = new Map<string, Response>();
   const cache = {
     async match(key: Request) { return entries.get(key.url)?.clone(); },
@@ -13,10 +13,10 @@ test("anonymous documents reuse only the current build and preserve Markdown noi
   };
   let renders = 0;
   const fetch = (version: string) => serveDocument(
-    request("/docs/setup/raw", { headers: { "x-forwarded-proto": "https", "accept-language": "es" } }),
+    request("/llms.txt", { headers: { "x-forwarded-proto": "https", "accept-language": "es" } }),
     async input => {
       assert.equal(input.headers.has("accept-language"), false);
-      return new Response(String(++renders), { headers: { "content-type": "text/markdown; charset=utf-8", "x-robots-tag": "noindex" } });
+      return new Response(String(++renders), { headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
     }, types, version, cache, { waitUntil() {} });
   assert.equal(await (await fetch("v1")).text(), "1");
   const hit = await fetch("v1");
@@ -30,9 +30,9 @@ test("anonymous documents reuse only the current build and preserve Markdown noi
 test("private, variant, unknown and revocable requests never touch cache", async () => {
   let reads = 0;
   for (const input of [
-    new Request("https://preview.example/docs"), request("/docs?code=abc"),
-    request("/docs", { method: "POST" }), request("/docs", { method: "HEAD" }),
-    ...["/docs/unknown", "/reviews/a", "/u/a", "/sitemap.xml", "/"].map(path => request(path)),
+    new Request("https://preview.example/help"), request("/help?code=abc"),
+    request("/help", { method: "POST" }), request("/help", { method: "HEAD" }),
+    ...["/docs", "/docs/current", "/docs/current/raw", "/docs/llms.txt", "/docs/unknown", "/reviews/a", "/u/a", "/sitemap.xml", "/"].map(path => request(path)),
     ...["cookie", "authorization", "range", "if-none-match", "rsc", "next-router-prefetch", "x-middleware-prefetch"]
       .map(key => request("/help/terms", { headers: { [key]: "1" } })),
   ]) {
