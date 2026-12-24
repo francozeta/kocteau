@@ -1,5 +1,16 @@
 # Current Project State
 
+## Album editorial candidate
+
+Local candidate `fix/album-editorial-layout` gives the album cover priority, keeps
+the identity centered on phones, and replaces repeated track tiles with an
+ordered list without a visible Tracks label, durations or playback controls.
+Once the album identity scrolls behind the persistent header, its existing cover
+appears at the center. The observer has no data requests and reverses on scroll.
+Artist shelves and catalog reads are unchanged. Focused lint and TypeScript
+pass; local guest scroll checks cover 320/390/768/1440px, missing artwork,
+reversible scroll, track navigation and Back. Hosted preview and authenticated checks are still pending.
+
 ## Combined release
 
 PR #336 includes #337. Keep the existing reading layout and test Back from

@@ -53,6 +53,7 @@ export default async function DeezerAlbumPage({
   return (
     <CatalogEntityPage
       kind="Album"
+      albumPath={`/album/deezer/${providerId}`}
       title={data.album.title}
       subtitle={data.album.artist_name}
       imageUrl={data.album.cover_url}
