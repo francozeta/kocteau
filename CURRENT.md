@@ -26,6 +26,13 @@ Trusted touch/mouse checks at 320/390/1280px keep URLs and map calls unchanged
 during browsing, preserve search result scroll and show partial/failing/empty
 fixtures correctly. Physical iOS and signed-in checks remain pending.
 
+Local partial-lane recovery candidate based on integrated #343: degraded 200
+responses no longer freeze frames. Explicit Retry reloads only incomplete
+lanes while retaining usable results; complete empty remains distinct. 53
+focused tests, lint, typecheck and isolated 390/1280px vinext journeys pass
+with one request per failed lane and no extra map/RSC requests on restored
+complete frames. Live provider behavior and hosted preview remain unverified.
+
 ## Album editorial candidate
 
 Local candidate `fix/album-editorial-layout` gives the album cover priority, keeps
