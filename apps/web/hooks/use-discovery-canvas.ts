@@ -21,7 +21,8 @@ import {
 import { getDiscoverySeedPath, type DiscoverySeed } from "@/lib/discovery/seed";
 import { frameVariation } from "@/lib/discovery/variation";
 import { discoveryCandidateRequest } from "@/lib/discovery/candidate-request";
-import { matchDiscoverySessionToPath } from "@/lib/discovery/navigation";
+import { discoveryHistoryData, discoverySearchPath, matchDiscoverySessionToPath } from "@/lib/discovery/navigation";
+import { readDiscoverySearchState } from "@/lib/discovery/search-state";
 import {
   mergeTrackRecommendationGroups,
   type TrackRecommendationGroup,
@@ -49,6 +50,7 @@ export function useDiscoveryCanvas(
     cursor: 0,
   }));
   const sessionRef = useRef(session);
+  const backPending = useRef(false);
   const [memory, setMemory] = useState<DiscoveryVisit[]>([]);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -98,9 +100,12 @@ export function useDiscoveryCanvas(
       setReady(true);
     };
     const onPopState = (event: PopStateEvent) => {
+      backPending.current = false;
       const entry = event.state?.discovery;
       const restored = parseCanvasSnapshot(entry, Date.now(), scope);
       const path = window.location.pathname;
+      // Other routes belong to the app router, never reload them from discovery.
+      if (!discoverySearchPath(path)) return;
       const matchingSession =
         matchDiscoverySessionToPath(restored, path) ??
         matchDiscoverySessionToPath(sessionRef.current, path);
@@ -121,14 +126,14 @@ export function useDiscoveryCanvas(
   }, [memoryKey, scope, seeds]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !discoverySearchPath(window.location.pathname)) return;
     const depth =
       window.history.state?.discovery?.scope === scope
         ? window.history.state.discovery.historyDepth
         : 0;
     window.history.replaceState(
       {
-        ...window.history.state,
+        ...discoveryHistoryData(window.history.state),
         discovery: { scope, session, historyDepth: depth, savedAt: Date.now() },
       },
       "",
@@ -217,28 +222,50 @@ export function useDiscoveryCanvas(
 
   const explore = (seed: DiscoverySeed, restart = false) => {
     if (!ready) return false;
-    const next = focusCanvasNode(session, seed, crypto.randomUUID(), restart);
-    if (next === session) return true;
+    const current = sessionRef.current;
+    const next = focusCanvasNode(current, seed, crypto.randomUUID(), restart);
+    if (next === current) return true;
     const historyDepth =
       (window.history.state?.discovery?.historyDepth ?? 0) + 1;
+    const now = Date.now();
+    const path = getDiscoverySeedPath(seed);
+    const previousSearch = readDiscoverySearchState(
+      window.history.state?.discoverySearch, now, memoryKey,
+      window.location.pathname + window.location.search,
+    );
     window.history.pushState(
       {
-        ...window.history.state,
-        discovery: { scope, session: next, historyDepth, savedAt: Date.now() },
+        discovery: { scope, session: next, historyDepth, savedAt: now },
+        discoverySearch: {
+          account: memoryKey, path, savedAt: now,
+          search: { query: "", scope: previousSearch?.scope ?? "all" },
+        },
       },
       "",
-      getDiscoverySeedPath(seed),
+      path,
     );
+    sessionRef.current = next;
     setSession(next);
     setMemory(recordDiscoveryVisit(memory, seed, Date.now()));
     return true;
   };
 
   const back = () => {
-    if ((window.history.state?.discovery?.historyDepth ?? 0) > 0)
+    if (backPending.current) return;
+    if ((window.history.state?.discovery?.historyDepth ?? 0) > 0) {
+      backPending.current = true;
       window.history.back();
-    else if (session.cursor > 0)
-      setSession({ ...session, cursor: session.cursor - 1 });
+    } else if (session.cursor > 0) {
+      const next = { ...session, cursor: session.cursor - 1 };
+      const previous = next.frames[next.cursor].focus;
+      const path = previous ? getDiscoverySeedPath(previous) : "/search";
+      window.history.replaceState(
+        { discovery: { scope, session: next, historyDepth: 0, savedAt: Date.now() } },
+        "", path,
+      );
+      sessionRef.current = next;
+      setSession(next);
+    }
   };
 
   const restart = () => {
@@ -247,7 +274,7 @@ export function useDiscoveryCanvas(
       cursor: 0,
     });
     window.history.replaceState(
-      { ...window.history.state, discovery: null },
+      { discovery: null },
       "",
       "/search",
     );

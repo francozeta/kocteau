@@ -72,7 +72,7 @@ export function SearchPageLoadingSkeleton() {
       data-kocteau-search-surface
       aria-busy="true"
       aria-label="Loading search"
-      className="grid h-svh place-items-center lg:h-[calc(100dvh-5.25rem)]"
+      className="grid h-svh place-items-center md:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8.25rem)]"
     >
       <SkeletonLine className="w-52" />
     </section>

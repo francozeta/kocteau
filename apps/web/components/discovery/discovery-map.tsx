@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import DiscoveryOrbit, {
   type DiscoveryOrbitItem,
 } from "@/components/discovery/discovery-orbit";
 import DiscoverySearch from "@/components/discovery/discovery-search";
+import DiscoveryEmptyState from "@/components/discovery/discovery-empty-state";
 import DiscoveryNavigation from "@/components/discovery/discovery-navigation";
 import DiscoveryActions from "@/components/discovery/discovery-actions";
+import { LoaderCircle } from "@/components/ui/icons";
 import { OPEN_SEARCH_LAUNCHER_SHORTCUT_EVENT } from "@/hooks/use-global-shortcuts";
 import { useDiscoverySearchState } from "@/hooks/use-discovery-search-state";
 import { useDiscoveryCanvas } from "@/hooks/use-discovery-canvas";
@@ -15,6 +18,7 @@ import {
   type KocteauSearchResult,
 } from "@/hooks/use-kocteau-search";
 import { getDiscoveryEntityPath } from "@/lib/discovery/navigation";
+import { selectDiscoverySearchResults } from "@/lib/discovery/search-results";
 import { seedKey } from "@/lib/discovery/canvas";
 import type { DiscoverySeed } from "@/lib/discovery/seed";
 import type { StarterTrack } from "@/lib/starter";
@@ -83,6 +87,30 @@ export default function DiscoveryMap({
     setScope: setSearchScope,
   } = searchState;
   const [desktopSearchActive, setDesktopSearchActive] = useState(false);
+  const [mobileSearchActive, setMobileSearchActive] = useState(false);
+  const mobileSelectedSearching = Boolean(selectedSeed && (mobileSearchActive || seedQuery.length > 0));
+  useEffect(() => {
+    const close = () => setMobileSearchActive(false);
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, []);
+
+  const openMobileSearch = () => {
+    flushSync(() => setMobileSearchActive(true));
+    const input = document.getElementById("mobile-discovery-seed-search");
+    if (input) input.focus({ preventScroll: true });
+    else requestAnimationFrame(() => document.getElementById("mobile-discovery-seed-search")?.focus({ preventScroll: true }));
+  };
+  const closeMobileSearch = (restoreFocus = true) => {
+    document.getElementById("mobile-discovery-seed-search")?.blur();
+    setSeedQuery("");
+    setMobileSearchActive(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLButtonElement>("[data-global-search-trigger]")?.focus({ preventScroll: true }),
+      );
+    }
+  };
   const seedSearch = useKocteauSearch({
     query: seedQuery,
     type: searchScope,
@@ -90,7 +118,7 @@ export default function DiscoveryMap({
   });
   const seedResults = seedSearch.isPlaceholderData
     ? []
-    : (seedSearch.data ?? []).slice(0, 7);
+    : selectDiscoverySearchResults(seedSearch.data ?? [], seedQuery, searchScope);
   const orbitItems = useMemo(
     () => canvas.frame.nodes.map((node) => toOrbitItem(node.seed, node.reason)),
     [canvas.frame.nodes],
@@ -116,6 +144,7 @@ export default function DiscoveryMap({
     );
     if (!accepted) return false;
     setDesktopSearchActive(false);
+    setMobileSearchActive(false);
     setSeedQuery("");
     requestAnimationFrame(() =>
       document
@@ -130,6 +159,7 @@ export default function DiscoveryMap({
   };
   const selectCover = (item: DiscoveryOrbitItem) => {
     setDesktopSearchActive(false);
+    setMobileSearchActive(false);
     canvas.explore({
       id: item.id,
       entityId: item.entityId,
@@ -144,7 +174,7 @@ export default function DiscoveryMap({
 
   return (
     <section
-      className="relative flex h-svh min-h-0 flex-col overflow-hidden bg-transparent lg:h-[calc(100dvh-5.25rem)]"
+      className="relative flex h-svh min-h-0 flex-col overflow-hidden bg-transparent md:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8.25rem)]"
       aria-labelledby="discovery-map-title"
       data-kocteau-full-width
       data-kocteau-search-surface
@@ -152,10 +182,14 @@ export default function DiscoveryMap({
       <h2 id="discovery-map-title" className="sr-only">
         Music discovery canvas
       </h2>
-      <div
-        data-kocteau-search-results-surface
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+4rem)] z-30 md:top-0 [&>*]:pointer-events-auto"
-      />
+      <div className="relative z-30 shrink-0 space-y-1 px-3 pt-[calc(env(safe-area-inset-top)+4rem)] md:hidden sm:px-6">
+        {!selectedSeed ? (
+          <div id="mobile-search-field" className="mx-auto h-[49px] w-full max-w-2xl rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
+        ) : null}
+        {!selectedSeed || mobileSelectedSearching ? (
+          <div id="mobile-search-filters" className="mx-auto min-h-11 w-full max-w-2xl" />
+        ) : null}
+      </div>
       <div
         className="kocteau-discovery-dither pointer-events-none absolute inset-0 z-0"
         aria-hidden="true"
@@ -165,13 +199,19 @@ export default function DiscoveryMap({
         <DiscoverySearch
           key={`${mobile}:${orbitSeed?.id ?? "root"}`}
           mobile={mobile}
+          mobileSelected={mobile && Boolean(selectedSeed)}
+          mobileSelectedSearching={mobile && mobileSelectedSearching}
+          onCloseMobileSearch={closeMobileSearch}
           scope={searchScope}
           query={seedQuery}
           results={seedResults}
           isSearching={seedSearch.isFetching}
           hasError={seedSearch.isError}
           onRetry={() => { void seedSearch.refetch(); }}
-          onQueryChange={setSeedQuery}
+          onQueryChange={(query) => {
+            if (mobile && selectedSeed) setMobileSearchActive(true);
+            setSeedQuery(query);
+          }}
           onSelect={chooseResult}
           onSubmit={chooseFirst}
           onFocusChange={mobile ? undefined : setDesktopSearchActive}
@@ -200,33 +240,65 @@ export default function DiscoveryMap({
         seed={selectedSeed}
         href={orbitSeed?.href}
         pending={canvas.isExpanding}
-        searchActive={desktopSearchActive}
+        searchActive={desktopSearchActive || Boolean(seedQuery.trim())}
+        mobileSelectedSearching={mobileSelectedSearching}
+        onOpenMobileSearch={openMobileSearch}
+        onCloseMobileSearch={closeMobileSearch}
         canGoBack={canvas.canGoBack}
         onBack={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           canvas.back();
         }}
         onRestart={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           setSeedQuery("");
           canvas.restart();
         }}
         onForget={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           setSeedQuery("");
           canvas.forget();
         }}
       />
 
       <div className="relative z-10 min-h-0 flex-1 overflow-hidden">
-        <DiscoveryOrbit
-          seed={orbitSeed}
-          items={orbitItems}
-          centerSeed={Boolean(orbitSeed)}
-          onSelect={selectCover}
+        <div
+          data-kocteau-search-results-surface
+          className="pointer-events-none absolute inset-0 z-30 [&>*]:pointer-events-auto"
         />
+        <div className="h-full" inert={seedQuery.trim().length >= 2}>
+          <DiscoveryOrbit
+            seed={orbitSeed}
+            items={orbitItems}
+            centerSeed={Boolean(orbitSeed)}
+            onSelect={selectCover}
+          />
+        </div>
+        {!orbitItems.length && !selectedSeed && seedQuery.trim().length < 2 ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] flex items-center justify-center md:hidden">
+            <DiscoveryEmptyState kind="idle" label="Search for music to start exploring." />
+          </div>
+        ) : null}
       </div>
 
+      {selectedSeed && canvas.isExpanding && !mobileSelectedSearching && !desktopSearchActive && !seedQuery.trim() ? (
+        <div
+          data-discovery-pending
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--kocteau-surface-control)] px-3 py-2 text-xs text-muted-foreground shadow-[var(--kocteau-dock-shadow)] md:bottom-5"
+        >
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+          Finding related music…
+        </div>
+      ) : null}
+      {selectedSeed && canvas.frame.resolved && orbitItems.length === 0 && !seedQuery.trim() && !mobileSelectedSearching && !desktopSearchActive ? (
+        <p role="status" className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground md:bottom-5">
+          No related music found.
+        </p>
+      ) : null}
       {canvas.hasError ? (
         <button
           type="button"
@@ -236,8 +308,8 @@ export default function DiscoveryMap({
           Some paths couldn’t load. Retry
         </button>
       ) : null}
-      {!orbitItems.length && !selectedSeed ? (
-        <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-sm text-muted-foreground">
+      {!orbitItems.length && !selectedSeed && seedQuery.trim().length < 2 ? (
+        <p className="pointer-events-none absolute inset-x-6 top-1/2 hidden text-center text-sm text-muted-foreground md:block">
           Search for music to start exploring.
         </p>
       ) : null}

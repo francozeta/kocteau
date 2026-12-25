@@ -242,6 +242,47 @@ try {
     "A completed swipe must move focus without activating music",
   );
   assert.equal(new URL(page.url()).pathname, "/search");
+
+  // A real mobile touch starts with implicit capture on the image itself,
+  // unlike a mouse drag. Transferring capture must not cancel the gesture.
+  if (local && browserName === "chromium" && width < 768) {
+    const cdp = await context.newCDPSession(page);
+    let mapRequests = 0;
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/discovery/map") mapRequests++;
+    });
+    const centered = page.locator('[data-gallery-center="true"]');
+    async function touchDrag(dx, dy, cancelled = false) {
+      const previous = await centered.getAttribute("aria-label");
+      const cover = await centered.locator("[data-discovery-cover]").boundingBox();
+      const x = cover.x + cover.width / 2;
+      const y = cover.y + cover.height / 2;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 8; step++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: cancelled ? "touchCancel" : "touchEnd", touchPoints: [],
+      });
+      await idle();
+      assert.equal(new URL(page.url()).pathname, "/search");
+      assert.equal(mapRequests, 0, "Browsing covers must not request related music");
+      assert.equal(await gallery.getAttribute("data-dragging"), "false");
+      const next = await centered.getAttribute("aria-label");
+      if (cancelled || Math.max(Math.abs(dx), Math.abs(dy)) < 35) {
+        assert.equal(next, previous);
+      } else assert.notEqual(next, previous, "Touch on artwork must move the focus");
+    }
+    await touchDrag(-80, 0);
+    await touchDrag(0, -80);
+    await touchDrag(-65, 0, true);
+    await touchDrag(-15, 0);
+    await cdp.detach();
+  }
+
   const timings = await page.evaluate(() =>
     window.galleryDiagnostics.durations.sort((a, b) => a - b),
   );

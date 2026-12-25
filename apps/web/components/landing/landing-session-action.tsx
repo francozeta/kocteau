@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "@/components/shared/prefetch-link";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import SessionActionLink from "@/components/auth/session-action-link";
 
 /** Keep /home static and indexable. Only the small CTA adapts after hydration. */
 export default function LandingSessionAction() {
@@ -32,15 +30,5 @@ export default function LandingSessionAction() {
     };
   }, []);
 
-  return (
-    <Link
-      href={authenticated ? "/" : "/login"}
-      className={cn(
-        buttonVariants({ variant: "default", size: "sm" }),
-        "h-8 min-w-[5rem] rounded-full border-0 px-2.5 font-circular text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]",
-      )}
-    >
-      {authenticated ? "Open app" : "Log in"}
-    </Link>
-  );
+  return <SessionActionLink authenticated={authenticated} />;
 }

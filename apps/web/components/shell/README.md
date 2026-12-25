@@ -92,8 +92,8 @@ links announce their own destination.
 
 The mobile dock stays at min(302px, viewport minus 2rem). Equal slots keep
 targets stable during scroll, navigation and profile hydration. Guests see both
-labels. Members have four icons with accessible names. Search uses the tab area
-and the 53px action on the right becomes the exit. Check both capsules and tab
+labels. Members have four icons with accessible names. Search keeps its input and filters above the canvas; the tab area holds selected-seed actions only,
+and the 53px action on the right remains the exit. Check both capsules and tab
 bounds frame by frame at 320px and 430px, including keyboard focus.
 
 The drawer and masked blur share one 320 ms curve. During
@@ -108,3 +108,7 @@ reviews render one placeholder. Track discussion cards omit redundant artwork.
 Settings shares a server-rendered skeleton with a profile variant for the
 avatar and bio. Check both the viewport inset and the first action position
 on cold mobile navigation.
+
+Guest Home and the app shell share `SessionActionLink` for the same Log in dimensions, padding and Circular type. Home retains its post-hydration session CTA; the shell retains server-owned authentication.
+
+The selected Search dock keeps the shared circular Home and Search controls around a contextual action pill. Unseeded Search keeps only its exit control while the visible search field owns input; other navigation is unchanged.

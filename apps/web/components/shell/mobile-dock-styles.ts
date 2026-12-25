@@ -1,0 +1,2 @@
+export const mobileDockCircleClassName =
+  "pointer-events-auto relative flex size-[53px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-review-surface)] text-foreground shadow-[var(--kocteau-dock-shadow)] transition-colors motion-reduce:transition-none hover:bg-[var(--kocteau-dock-review-hover)] aria-[current=location]:bg-[var(--kocteau-dock-current)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

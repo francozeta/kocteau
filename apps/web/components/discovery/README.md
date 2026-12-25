@@ -30,6 +30,11 @@
   visibly rather than falling back to seven requests.
   [Local evidence and rollout gates](../../../../.plan/search-ranked-retrieval.md)
   distinguish coverage from sorting cost.
+- Discovery presents a scrollable window of up to twelve rows of the existing combined results. In All,
+  up to four matching songs lead with artist and album context reserved; Enter
+  opens the first visible result. An exact song title beats an incidental artist
+  prefix, and an exact artist without matching songs remains selectable first.
+  Explicit scopes keep their original ranked order. No retrieval or request budget changes. Mobile search and its filters remain adjacent above results; selected-seed actions retain the bottom dock, and Home remains reachable while browsing matches.
 - The combined API owns grouping, quotas, identity merging and Kocteau boost.
   Client query data retains the per-source readiness headers. Stale/degraded
   200 responses keep their usable matches without being marked fresh for 60 seconds;
@@ -220,3 +225,14 @@ Metadata and page rendering share a request-scoped seed lookup keyed by type
 and provider ID. A second request gets a fresh lookup through the existing
 provider policy. Keep the starter pool and query cache independent of this.
 Check that a cold seed yields the same title in metadata and the canvas.
+
+Desktop Search shares a centered, bounded rail for its field, scope controls and results. A selected canvas uses the secondary row for identity and actions when search is inactive. Keyboard focus on an empty field leaves the canvas visible.
+
+Mobile idle state appears only when no selected seed, starter nodes or meaningful query exist. Empty results, loading and retryable errors are distinct, and clearing search restores the existing canvas rather than inventing recents or requiring another catalog request.
+
+Selected mobile canvases keep Back, centered identity and options in one row.
+The contextual bottom dock places Home at the left, primary actions in the
+center, and Search at the right. Search takes over the header row only when
+requested; cancelling restores the existing canvas and its dock. Share lives
+only in the selected-seed options; unseeded options retain reset/memory controls.
+Tracks use the existing Review glyph and bookmark in the central capsule, with accessible names and saved/loading states; artist and album actions retain their text. Back restores the previous URL, frozen candidate pool and search state when available. History writes pass only discovery-owned data so the framework can retain its existing route tree; traversing resolved canvas frames requires no route or recommendation request. A single cover activation explores that item; wheel, arrows and a deliberate drag only move focus. Touch browsing works horizontally or vertically on artwork and blank canvas; a cancelled/short drag never explores. The canvas permits native pinch zoom and leaves scrolling outside the gallery alone. Pending lanes show an honest loading indicator without inventing candidates; successful sparse results remain sparse.
