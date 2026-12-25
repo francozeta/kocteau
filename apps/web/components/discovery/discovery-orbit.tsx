@@ -50,7 +50,7 @@ type PointerStart = {
   id: number;
   x: number;
   y: number;
-  dragging: boolean;
+  axis: "x" | "y" | null;
 };
 
 function getArtistLabel(item: Pick<DiscoveryOrbitItem, "type" | "artistName">) {
@@ -168,14 +168,13 @@ export default function DiscoveryOrbit({
     pointerRef.current = null;
     rendererRef.current?.setDrag(0);
 
-    if (pointer.dragging) {
+    if (pointer.axis || cancelled) {
       setDragging(false);
+      // Stay armed through a touch-generated click, even when a browser
+      // delivers it after pointerup. A fresh pointerdown starts a new tap.
       suppressClickRef.current = true;
-      const delta = event.clientX - pointer.x;
-      if (!cancelled && Math.abs(delta) >= 35) step(delta < 0 ? 1 : -1);
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 0);
+      const delta = pointer.axis === "y" ? event.clientY - pointer.y : event.clientX - pointer.x;
+      if (pointer.axis && !cancelled && Math.abs(delta) >= 35) step(delta < 0 ? 1 : -1);
     }
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -185,10 +184,10 @@ export default function DiscoveryOrbit({
 
   const onGalleryKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!count) return;
-    if (event.key === "ArrowRight") {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       event.preventDefault();
       step(1);
-    } else if (event.key === "ArrowLeft") {
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
       event.preventDefault();
       step(-1);
     } else if (event.key === "Home") {
@@ -345,17 +344,18 @@ export default function DiscoveryOrbit({
       data-discovery-gallery=""
       data-dragging={dragging ? "true" : "false"}
       data-gallery-composition={dragging ? "wheel" : composition}
-      className="relative h-full min-h-0 touch-pan-y select-none overflow-hidden bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+      className="relative h-full min-h-0 [touch-action:pinch-zoom] select-none overflow-hidden bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       onKeyDown={onGalleryKeyDown}
       onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         if (!event.isPrimary || pointerRef.current) return;
         if (event.pointerType === "mouse" && event.button !== 0) return;
+        suppressClickRef.current = false;
         pointerRef.current = {
           id: event.pointerId,
           x: event.clientX,
           y: event.clientY,
-          dragging: false,
+          axis: null,
         };
       }}
       onPointerMove={(event) => {
@@ -363,20 +363,30 @@ export default function DiscoveryOrbit({
         if (!pointer || pointer.id !== event.pointerId) return;
         const dx = event.clientX - pointer.x;
         const dy = event.clientY - pointer.y;
-        if (!pointer.dragging) {
-          if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-          pointer.dragging = true;
+        if (!pointer.axis) {
+          const horizontal = Math.abs(dx) >= Math.abs(dy);
+          const axis = horizontal ? "x" : "y";
+          // Both axes browse locally. Native pinch zoom is left to the
+          // browser; a vertical mouse drag must not accidentally open a cover.
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+          pointer.axis = axis;
           setDragging(true);
           event.currentTarget.setPointerCapture(event.pointerId);
         }
-        const offset = Math.max(-115, Math.min(115, dx * 0.55));
+        const delta = pointer.axis === "y" ? dy : dx;
+        const offset = Math.max(-115, Math.min(115, delta * 0.55));
         rendererRef.current?.setDrag(offset, true);
       }}
       onPointerUp={(event) => endPointer(event)}
       onPointerCancel={(event) => endPointer(event, true)}
-      onLostPointerCapture={(event) => endPointer(event, true)}
+      onLostPointerCapture={(event) => {
+        // Touch implicitly captures on the artwork. Transferring it to this
+        // gallery emits a bubbling lostpointercapture on the child first; that
+        // is not the gallery losing its own capture.
+        if (event.target === event.currentTarget) endPointer(event, true);
+      }}
       onClickCapture={(event) => {
-        if (!suppressClickRef.current) return;
+        if (!suppressClickRef.current || event.detail === 0) return;
         event.preventDefault();
         event.stopPropagation();
         suppressClickRef.current = false;

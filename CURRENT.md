@@ -18,8 +18,13 @@ candidate explores recommendations on a single activation and restores resolved
 frames through native history. Isolated vinext browser checks at 390/1280px:
 six redundant RSC requests became zero on the tested history sequence, with
 six map lane requests unchanged. Query/scope, drag and shared seed URLs were
-verified; 37 focused tests pass. Hosted verification, physical iOS keyboard
-and signed-in checks remain pending.
+verified; 37 focused tests pass. The history preview was reviewed.
+The next candidate fixes child pointer-capture cancellation during touch
+browsing, supports two-axis swipes without entering a song, and adds a
+truthful pending/empty state without changing the two recommendation lanes.
+Trusted touch/mouse checks at 320/390/1280px keep URLs and map calls unchanged
+during browsing, preserve search result scroll and show partial/failing/empty
+fixtures correctly. Physical iOS and signed-in checks remain pending.
 
 ## Album editorial candidate
 

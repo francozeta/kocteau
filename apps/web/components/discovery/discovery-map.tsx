@@ -9,6 +9,7 @@ import DiscoverySearch from "@/components/discovery/discovery-search";
 import DiscoveryEmptyState from "@/components/discovery/discovery-empty-state";
 import DiscoveryNavigation from "@/components/discovery/discovery-navigation";
 import DiscoveryActions from "@/components/discovery/discovery-actions";
+import { LoaderCircle } from "@/components/ui/icons";
 import { OPEN_SEARCH_LAUNCHER_SHORTCUT_EVENT } from "@/hooks/use-global-shortcuts";
 import { useDiscoverySearchState } from "@/hooks/use-discovery-search-state";
 import { useDiscoveryCanvas } from "@/hooks/use-discovery-canvas";
@@ -283,6 +284,21 @@ export default function DiscoveryMap({
         ) : null}
       </div>
 
+      {selectedSeed && canvas.isExpanding && !mobileSelectedSearching && !desktopSearchActive && !seedQuery.trim() ? (
+        <div
+          data-discovery-pending
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--kocteau-surface-control)] px-3 py-2 text-xs text-muted-foreground shadow-[var(--kocteau-dock-shadow)] md:bottom-5"
+        >
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+          Finding related music…
+        </div>
+      ) : null}
+      {selectedSeed && canvas.frame.resolved && orbitItems.length === 0 && !seedQuery.trim() && !mobileSelectedSearching && !desktopSearchActive ? (
+        <p role="status" className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground md:bottom-5">
+          No related music found.
+        </p>
+      ) : null}
       {canvas.hasError ? (
         <button
           type="button"
