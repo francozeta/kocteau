@@ -102,6 +102,13 @@ now checks identity without loading collections. [Search](apps/web/components/di
 shares seed reads within one render. Check signed-in back navigation and
 Search on mobile data. Production savings remain unmeasured.
 
+## Discovery maintenance candidate
+
+Remove the unreachable image-sphere experiment and its isolated layout test,
+plus the unused three runtime and type dependencies. The active canvas remains
+unchanged. Frozen install and 49 focused tests passed locally; bundle and CPU
+savings are unmeasured. Keep this deletion independent of lane recovery.
+
 ## Profile navigation
 
 [Profile navigation](apps/web/components/profile/README.md#profile-navigation)
