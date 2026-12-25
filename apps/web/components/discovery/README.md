@@ -61,6 +61,15 @@
   response before looking up only unresolved provider IDs. Failed lookups retain
   those known identities and available candidates.
   The live region announces available results when the combined response arrives.
+- Discovery provider reads opt into a versioned validated JSON data-cache key.
+  The origin fetch is uncached only inside the cache fill, before identity and
+  collection validation. HTTP errors, application error envelopes and malformed
+  responses cannot be stored as valid Discovery pools. Genuine empty arrays are
+  cacheable. Provider details retain 24-hour TTL; lists retain five minutes.
+  The existing vinext data cache owns the single successful write. Expired
+  entries refresh in the foreground on route handlers; a failed refresh does
+  not overwrite a valid entry. Other provider consumers retain their existing
+  transport policy. Cancellation and manual lane recovery remain separate.
 - Provider transport: `lib/deezer/request.ts`; external budget:
   `lib/search/deadline.ts`. One three-second budget covers requests, retries,
   backoff, and artist enrichment. Completed providers remain usable when another

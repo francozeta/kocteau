@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { createRequestResource } from "../runtime/request-scope";
 import { countCatalogRead } from "../runtime/catalog-measurement";
 
@@ -83,6 +84,43 @@ export async function fetchDeezerJson<T>(url: string, options: DeezerFetchOption
   return pending;
 }
 
+/**
+ * Discovery admits validated public JSON into the existing data cache instead
+ * of allowing the framework to cache raw HTTP 200 error envelopes. The origin
+ * request is uncached only inside this callback; successful values are cached
+ * once using the resource's existing TTL. No shared pending I/O is introduced.
+ */
+export async function fetchValidatedDeezerJson<T>(
+  url: string,
+  options: DeezerFetchOptions,
+  validate: (value: unknown) => boolean,
+): Promise<T> {
+  countCatalogRead("providerLogical");
+  options.signal?.throwIfAborted();
+  let loaded = false;
+  const fill = async () => {
+    loaded = true;
+    const value = await fetchDeezerJsonUncached<T>(url, options, true);
+    options.signal?.throwIfAborted();
+    if (!validate(value)) throw new DeezerRequestError(options.errorMessage);
+    return value;
+  };
+  const load = unstable_cache(fill, ["discovery-deezer-json-v1", url, String(options.revalidate)], {
+    revalidate: options.revalidate,
+  });
+  try {
+    const result = await load();
+    options.signal?.throwIfAborted();
+    return result;
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    // A cache read failure may fall back to the origin, but never repeat a
+    // provider request that already ran (including an application error).
+    if (loaded) throw error;
+    return fill();
+  }
+}
+
 async function fetchDeezerJsonUncached<T>(
   url: string,
   {
@@ -92,6 +130,7 @@ async function fetchDeezerJsonUncached<T>(
     signal,
     timeoutMs = 8_000,
   }: DeezerFetchOptions,
+  uncached = false,
 ): Promise<T> {
   let lastError: unknown;
 
@@ -109,7 +148,7 @@ async function fetchDeezerJsonUncached<T>(
     countCatalogRead("providerFetch");
     try {
       const response = await fetch(url, {
-        next: { revalidate },
+        ...(uncached ? { cache: "no-store" } : { next: { revalidate } }),
         signal: controller.signal,
       });
       if (!response.ok) throw new DeezerRequestError(errorMessage, response.status);

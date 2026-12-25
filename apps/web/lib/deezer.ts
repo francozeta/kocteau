@@ -1,6 +1,7 @@
 import {
   DeezerRequestError,
   fetchDeezerJson,
+  fetchValidatedDeezerJson,
   getDeezerErrorDetails,
   type DeezerFetchOptions,
 } from "./deezer/request";
@@ -150,7 +151,7 @@ const deezerResourceRevalidateSeconds = 24 * 60 * 60;
 type DeezerSearchOptions = { signal?: AbortSignal };
 // Strict lookups surface failures without the optional-resource retry, except
 // artist top tracks, which explicitly retain their enrichment retry policy.
-type DeezerResourceOptions = DeezerSearchOptions & { throwOnError?: boolean };
+type DeezerResourceOptions = DeezerSearchOptions & { throwOnError?: boolean; validatedCache?: boolean };
 
 export function isDeezerProviderId(value: string) {
   return /^[1-9]\d{0,19}$/.test(value);
@@ -158,6 +159,58 @@ export function isDeezerProviderId(value: string) {
 
 function hasDeezerApiError(payload: { error?: unknown }) {
   return Object.prototype.hasOwnProperty.call(payload, "error");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function validProviderIdentity(value: unknown): boolean {
+  return (typeof value === "string" || typeof value === "number") &&
+    isDeezerProviderId(String(value));
+}
+
+function optionalStrings(value: Record<string, unknown>, keys: string[]) {
+  return keys.every((key) => value[key] == null || typeof value[key] === "string");
+}
+
+function optionalMetadata(value: unknown, keys: string[]) {
+  return value == null || (isRecord(value) &&
+    (value.id == null || validProviderIdentity(value.id)) &&
+    optionalStrings(value, keys));
+}
+
+function validResource(
+  value: unknown,
+  kind: "track" | "album" | "artist",
+  expectedId?: string,
+) {
+  if (!isRecord(value) || !validProviderIdentity(value.id) ||
+      (expectedId !== undefined && String(value.id) !== expectedId)) return false;
+  const label = value[kind === "artist" ? "name" : "title"];
+  if (typeof label !== "string" || !label.trim()) return false;
+  if (kind === "artist") return optionalStrings(value, ["link", "picture", "picture_medium"]);
+  if (!optionalMetadata(value.artist, ["name", "picture", "picture_medium"])) return false;
+  const albumFields = ["title", "link", "cover", "cover_medium", "release_date", "record_type"];
+  if (kind === "track") {
+    return optionalStrings(value, ["link", "release_date", "isrc"]) &&
+      optionalMetadata(value.album, albumFields);
+  }
+  const genres = value.genres;
+  return optionalStrings(value, albumFields) && (genres == null ||
+    (isRecord(genres) && (genres.data == null || (Array.isArray(genres.data) &&
+      genres.data.every((genre) => isRecord(genre) && optionalStrings(genre, ["name"]))))));
+}
+
+// Missing or malformed collection envelopes are not successful empty lists.
+function validDiscoveryPayload(value: unknown, scope: string, url: string) {
+  if (!isRecord(value) || Object.hasOwn(value, "error")) return false;
+  const expectedId = new URL(url).pathname.split("/").at(-1);
+  if (scope === "track" || scope === "album" || scope === "artist") {
+    return validResource(value, scope, expectedId);
+  }
+  const kind = scope === "related_artists" ? "artist" : scope === "artist_albums" ? "album" : "track";
+  return Array.isArray(value.data) && value.data.every((item) => validResource(item, kind));
 }
 
 async function fetchOptionalDeezerJson<T extends { error?: unknown }>(
@@ -169,15 +222,14 @@ async function fetchOptionalDeezerJson<T extends { error?: unknown }>(
     throwOnError = false,
     retryDelays = throwOnError ? [] : deezerResourceRetryDelaysMs,
     signal,
-  }: DeezerFetchOptions & { scope: string; throwOnError?: boolean },
+    validatedCache = false,
+  }: DeezerFetchOptions & { scope: string; throwOnError?: boolean; validatedCache?: boolean },
 ): Promise<T | null> {
   try {
-    const json = await fetchDeezerJson<T>(url, {
-      errorMessage,
-      revalidate,
-      retryDelays,
-      signal,
-    });
+    const options = { errorMessage, revalidate, retryDelays, signal };
+    const json = validatedCache
+      ? await fetchValidatedDeezerJson<T>(url, options, (value) => validDiscoveryPayload(value, scope, url))
+      : await fetchDeezerJson<T>(url, options);
 
     if (hasDeezerApiError(json)) {
       if (throwOnError) {
@@ -334,7 +386,7 @@ export async function searchDeezerAlbums(
 
 export async function getDeezerArtist(
   artistId: string,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerArtistResult | null> {
   if (!isDeezerProviderId(artistId)) {
     return null;
@@ -349,6 +401,7 @@ export async function getDeezerArtist(
       scope: "artist",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
@@ -360,7 +413,7 @@ export async function getDeezerArtist(
 
 export async function getDeezerAlbum(
   albumId: string,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerAlbumResult | null> {
   if (!isDeezerProviderId(albumId)) {
     if (throwOnError) {
@@ -378,6 +431,7 @@ export async function getDeezerAlbum(
       scope: "album",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
@@ -391,7 +445,7 @@ export async function getDeezerAlbum(
 export async function getDeezerRelatedArtists(
   artistId: string,
   limit = 8,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerArtistResult[]> {
   const url = `https://api.deezer.com/artist/${encodeURIComponent(artistId)}/related?limit=${limit}`;
   const json = await fetchOptionalDeezerJson<DeezerRelatedArtistsResponse & { error?: unknown }>(
@@ -402,6 +456,7 @@ export async function getDeezerRelatedArtists(
       scope: "related_artists",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
@@ -418,7 +473,7 @@ export async function getDeezerRelatedArtists(
 export async function getDeezerArtistAlbums(
   artistId: string,
   limit = 8,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerAlbumResult[]> {
   const url = `https://api.deezer.com/artist/${encodeURIComponent(artistId)}/albums?limit=${limit}`;
   const json = await fetchOptionalDeezerJson<DeezerArtistAlbumsResponse & { error?: unknown }>(
@@ -429,6 +484,7 @@ export async function getDeezerArtistAlbums(
       scope: "artist_albums",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
@@ -445,7 +501,7 @@ export async function getDeezerArtistAlbums(
 export async function getDeezerArtistTopTracks(
   artist: Pick<DeezerArtistResult, "id" | "fan_count">,
   limit = 6,
-  { signal, throwOnError = false }: DeezerSearchOptions & { throwOnError?: boolean } = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerTrackResult[]> {
   const url = `https://api.deezer.com/artist/${encodeURIComponent(artist.id)}/top?limit=${limit}`;
   const json = await fetchOptionalDeezerJson<DeezerArtistTopTracksResponse & { error?: unknown }>(
@@ -456,6 +512,7 @@ export async function getDeezerArtistTopTracks(
       scope: "artist_top_tracks",
       signal,
       throwOnError,
+      validatedCache,
       retryDelays: deezerResourceRetryDelaysMs,
     },
   );
@@ -479,7 +536,7 @@ export async function getDeezerAlbumTracks(
   >,
   artist: Pick<DeezerArtistResult, "id" | "name" | "fan_count">,
   limit = 12,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerTrackResult[]> {
   const url = `https://api.deezer.com/album/${encodeURIComponent(album.id)}/tracks?limit=${limit}`;
   const json = await fetchOptionalDeezerJson<DeezerAlbumTracksResponse & { error?: unknown }>(
@@ -490,6 +547,7 @@ export async function getDeezerAlbumTracks(
       scope: "album_tracks",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
@@ -513,7 +571,7 @@ export async function getDeezerAlbumTracks(
 
 export async function getDeezerTrack(
   providerId: string,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, validatedCache = false }: DeezerResourceOptions = {},
 ): Promise<DeezerTrackResult | null> {
   if (!isDeezerProviderId(providerId)) {
     if (throwOnError) {
@@ -531,6 +589,7 @@ export async function getDeezerTrack(
       scope: "track",
       signal,
       throwOnError,
+      validatedCache,
     },
   );
 
