@@ -91,7 +91,7 @@ function candidate(
 export async function getDiscoveryCandidates(input: Input, source = catalog) {
   return withSearchDeadline(
     async (signal) => {
-      const options = { signal, throwOnError: true };
+      const options = { signal, throwOnError: true, validatedCache: true };
       let seed: DeezerTrackResult | null;
       if (input.seedType === "track")
         seed = await source.track(input.providerId, options);
