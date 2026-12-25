@@ -32,6 +32,12 @@ try {
     });
     const page = await context.newPage();
     const errors = [];
+    const documents = [];
+    const routeReads = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "document") documents.push(request.url());
+      if (new URL(request.url()).searchParams.has("_rsc")) routeReads.push(request.url());
+    });
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
       window.headerMaximum = {
@@ -174,8 +180,6 @@ try {
       )
       .first();
     await side.click();
-    await settle();
-    await page.locator('[data-gallery-center="true"]').click();
     const b = await expanded();
     assert.notEqual(a.focus.provider_id, b.focus.provider_id);
     assert.notDeepEqual(
@@ -186,6 +190,20 @@ try {
       b.nodes.every((node) => !initialIds.includes(node.seed.provider_id)),
     );
     const callsBeforeHistory = requests.length;
+    const documentsBeforeHistory = documents.length;
+    const routeReadsBeforeHistory = routeReads.length;
+    await page.getByRole("button", { name: "Previous canvas" }).click();
+    await page.waitForFunction((id) => {
+      const session = history.state?.discovery?.session;
+      return session?.frames[session.cursor]?.id === id;
+    }, a.id);
+    await settle();
+    assert.deepEqual((await snapshot()).nodes, a.nodes);
+    await page.goForward();
+    await page.waitForFunction((id) => {
+      const session = history.state?.discovery?.session;
+      return session?.frames[session.cursor]?.id === id;
+    }, b.id);
     for (let count = 0; count < 3; count += 1) {
       await page.goBack();
       await page.waitForTimeout(65);
@@ -199,6 +217,9 @@ try {
       "Back/Forward restores each frozen candidate pool",
     );
     assert.deepEqual((await snapshot()).nodes, b.nodes);
+    assert.equal(documents.length, documentsBeforeHistory, "Canvas traversal must not reload the document");
+    assert.equal(routeReads.length, routeReadsBeforeHistory, "Canvas traversal must not fetch another RSC tree");
+    assert.equal(await initialGallery.evaluate((element) => element === document.querySelector("[data-discovery-gallery]")), true);
 
     mode = "failure";
     await page
@@ -207,8 +228,6 @@ try {
       )
       .first()
       .click();
-    await settle();
-    await page.locator('[data-gallery-center="true"]').click();
     await page
       .getByRole("button", { name: "Some paths couldn’t load. Retry" })
       .waitFor();

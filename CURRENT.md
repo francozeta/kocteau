@@ -13,8 +13,13 @@ identity/back/options row and a Home/actions/Search dock. Track actions use the
 existing review and bookmark icons; artist/album retain Open, and Share sits
 only in options. The original review composer is unchanged. Local fixture
 checks at 320/390/768/1280px verify icon targets, focus/back/scopes and guest
-auth gating; V8.1 hosted preview, physical iOS keyboard and signed-in
-verification remain pending.
+auth gating; V8.1 hosted preview was deployed and reviewed. The next
+candidate explores recommendations on a single activation and restores resolved
+frames through native history. Isolated vinext browser checks at 390/1280px:
+six redundant RSC requests became zero on the tested history sequence, with
+six map lane requests unchanged. Query/scope, drag and shared seed URLs were
+verified; 37 focused tests pass. Hosted verification, physical iOS keyboard
+and signed-in checks remain pending.
 
 ## Album editorial candidate
 

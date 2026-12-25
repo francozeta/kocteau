@@ -151,12 +151,12 @@ export default function DiscoveryOrbit({
 
   const step = (direction: number) => focusAt(activeIndex + direction);
 
-  const selectCard = (item: GalleryItem, distance: number) => {
-    if (distance !== 0) {
+  const selectCard = (item: GalleryItem) => {
+    if (seed?.id === item.id) {
       focusAt(galleryItems.findIndex((candidate) => candidate.id === item.id));
       return;
     }
-    if (seed?.id !== item.id) onSelect(item);
+    onSelect(item);
   };
 
   const endPointer = (
@@ -384,8 +384,7 @@ export default function DiscoveryOrbit({
     >
       <div aria-live="polite" className="sr-only">
         {activeItem.title} by {getArtistLabel(activeItem)}. Cover{" "}
-        {activeIndex + 1} of {count}. Select the centered cover to explore
-        related music.
+        {activeIndex + 1} of {count}. Select a cover to explore related music.
       </div>
 
       <canvas
@@ -420,13 +419,13 @@ export default function DiscoveryOrbit({
             aria-current={seed?.id === item.id ? "true" : undefined}
             aria-hidden={!present || undefined}
             aria-label={
-              (central ? "Explore related music from " : "Center ") +
+              (seed?.id === item.id ? "Current music: " : "Explore related music from ") +
               item.title +
               " by " +
               getArtistLabel(item)
             }
             tabIndex={central ? 0 : -1}
-            onClick={() => present && selectCard(item, present.distance)}
+            onClick={() => present && selectCard(item)}
             style={style}
             className="absolute block min-w-0 cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/80"
           >

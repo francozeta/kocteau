@@ -235,4 +235,4 @@ The contextual bottom dock places Home at the left, primary actions in the
 center, and Search at the right. Search takes over the header row only when
 requested; cancelling restores the existing canvas and its dock. Share lives
 only in the selected-seed options; unseeded options retain reset/memory controls.
-Tracks use the existing Review glyph and bookmark in the central capsule, with accessible names and saved/loading states; artist and album actions retain their text. Back restores the previous URL and search state when available.
+Tracks use the existing Review glyph and bookmark in the central capsule, with accessible names and saved/loading states; artist and album actions retain their text. Back restores the previous URL, frozen candidate pool and search state when available. History writes pass only discovery-owned data so the framework can retain its existing route tree; traversing resolved canvas frames requires no route or recommendation request. A single cover activation explores that item; wheel, arrows and a deliberate horizontal drag only move focus.
