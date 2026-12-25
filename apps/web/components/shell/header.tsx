@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "@/components/shared/prefetch-link";
+import SessionActionLink from "@/components/auth/session-action-link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   KocteauChevronLeftMediumIcon,
@@ -183,7 +183,7 @@ export default function Header({
         {pathname === "/" ? (
           <div ref={setFeedSlot} className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
         ) : isSearchRoute ? (
-          <div className="pointer-events-none absolute inset-x-0 top-3 hidden md:block md:px-20 md:max-lg:pl-6">
+          <div className="pointer-events-none absolute inset-x-0 top-3 hidden md:block md:px-28 md:max-lg:pl-6">
             <div className="mx-auto w-full max-w-2xl">
               <div data-kocteau-search-header-slot className="pointer-events-auto h-11 w-full min-w-0 rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
               <div className="mt-1 flex h-11 min-w-0 items-center gap-2">
@@ -295,17 +295,7 @@ export default function Header({
             </div>
           ) : null}
 
-          {isAuthenticated ? null : (
-            <Button
-              asChild
-              size="sm"
-              className="pointer-events-auto h-8 rounded-full px-2.5 text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]"
-            >
-              <Link href="/login">
-                Log in
-              </Link>
-            </Button>
-          )}
+          {isAuthenticated ? null : <SessionActionLink className="pointer-events-auto" />}
         </div>
       </div>
     </header>

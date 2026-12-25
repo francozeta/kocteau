@@ -108,3 +108,7 @@ reviews render one placeholder. Track discussion cards omit redundant artwork.
 Settings shares a server-rendered skeleton with a profile variant for the
 avatar and bio. Check both the viewport inset and the first action position
 on cold mobile navigation.
+
+Guest Home and the app shell share `SessionActionLink` for the same Log in dimensions, padding and Circular type. Home retains its post-hydration session CTA; the shell retains server-owned authentication.
+
+The selected Search dock keeps the shared circular Home and Search controls around a contextual action pill. Unseeded Search keeps only its exit control while the visible search field owns input; other navigation is unchanged.

@@ -8,8 +8,13 @@ remaining selectable. The [Discovery guide](./apps/web/components/discovery/READ
 owns the responsive search rail, compact result metadata and empty/retry states.
 Local: eighteen focused tests, lint, typecheck and isolated Chromium checks at
 390/768/1280/1440px, including keyboard selection, Back, scopes and starter
-restoration. No new catalog calls. Hosted preview, physical iOS keyboard and
-signed-in verification remain pending.
+restoration. No new catalog calls. The selected mobile canvas now uses one
+identity/back/options row and a Home/actions/Search dock. Track actions use the
+existing review and bookmark icons; artist/album retain Open, and Share sits
+only in options. The original review composer is unchanged. Local fixture
+checks at 320/390/768/1280px verify icon targets, focus/back/scopes and guest
+auth gating; V8.1 hosted preview, physical iOS keyboard and signed-in
+verification remain pending.
 
 ## Album editorial candidate
 

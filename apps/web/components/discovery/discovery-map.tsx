@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import DiscoveryOrbit, {
   type DiscoveryOrbitItem,
 } from "@/components/discovery/discovery-orbit";
@@ -85,6 +86,30 @@ export default function DiscoveryMap({
     setScope: setSearchScope,
   } = searchState;
   const [desktopSearchActive, setDesktopSearchActive] = useState(false);
+  const [mobileSearchActive, setMobileSearchActive] = useState(false);
+  const mobileSelectedSearching = Boolean(selectedSeed && (mobileSearchActive || seedQuery.length > 0));
+  useEffect(() => {
+    const close = () => setMobileSearchActive(false);
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, []);
+
+  const openMobileSearch = () => {
+    flushSync(() => setMobileSearchActive(true));
+    const input = document.getElementById("mobile-discovery-seed-search");
+    if (input) input.focus({ preventScroll: true });
+    else requestAnimationFrame(() => document.getElementById("mobile-discovery-seed-search")?.focus({ preventScroll: true }));
+  };
+  const closeMobileSearch = (restoreFocus = true) => {
+    document.getElementById("mobile-discovery-seed-search")?.blur();
+    setSeedQuery("");
+    setMobileSearchActive(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLButtonElement>("[data-global-search-trigger]")?.focus({ preventScroll: true }),
+      );
+    }
+  };
   const seedSearch = useKocteauSearch({
     query: seedQuery,
     type: searchScope,
@@ -118,6 +143,7 @@ export default function DiscoveryMap({
     );
     if (!accepted) return false;
     setDesktopSearchActive(false);
+    setMobileSearchActive(false);
     setSeedQuery("");
     requestAnimationFrame(() =>
       document
@@ -132,6 +158,7 @@ export default function DiscoveryMap({
   };
   const selectCover = (item: DiscoveryOrbitItem) => {
     setDesktopSearchActive(false);
+    setMobileSearchActive(false);
     canvas.explore({
       id: item.id,
       entityId: item.entityId,
@@ -155,8 +182,12 @@ export default function DiscoveryMap({
         Music discovery canvas
       </h2>
       <div className="relative z-30 shrink-0 space-y-1 px-3 pt-[calc(env(safe-area-inset-top)+4rem)] md:hidden sm:px-6">
-        <div id="mobile-search-field" className="mx-auto h-[49px] w-full max-w-2xl rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
-        <div id="mobile-search-filters" className="mx-auto min-h-11 w-full max-w-2xl" />
+        {!selectedSeed ? (
+          <div id="mobile-search-field" className="mx-auto h-[49px] w-full max-w-2xl rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
+        ) : null}
+        {!selectedSeed || mobileSelectedSearching ? (
+          <div id="mobile-search-filters" className="mx-auto min-h-11 w-full max-w-2xl" />
+        ) : null}
       </div>
       <div
         className="kocteau-discovery-dither pointer-events-none absolute inset-0 z-0"
@@ -167,13 +198,19 @@ export default function DiscoveryMap({
         <DiscoverySearch
           key={`${mobile}:${orbitSeed?.id ?? "root"}`}
           mobile={mobile}
+          mobileSelected={mobile && Boolean(selectedSeed)}
+          mobileSelectedSearching={mobile && mobileSelectedSearching}
+          onCloseMobileSearch={closeMobileSearch}
           scope={searchScope}
           query={seedQuery}
           results={seedResults}
           isSearching={seedSearch.isFetching}
           hasError={seedSearch.isError}
           onRetry={() => { void seedSearch.refetch(); }}
-          onQueryChange={setSeedQuery}
+          onQueryChange={(query) => {
+            if (mobile && selectedSeed) setMobileSearchActive(true);
+            setSeedQuery(query);
+          }}
           onSelect={chooseResult}
           onSubmit={chooseFirst}
           onFocusChange={mobile ? undefined : setDesktopSearchActive}
@@ -203,18 +240,24 @@ export default function DiscoveryMap({
         href={orbitSeed?.href}
         pending={canvas.isExpanding}
         searchActive={desktopSearchActive || Boolean(seedQuery.trim())}
+        mobileSelectedSearching={mobileSelectedSearching}
+        onOpenMobileSearch={openMobileSearch}
+        onCloseMobileSearch={closeMobileSearch}
         canGoBack={canvas.canGoBack}
         onBack={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           canvas.back();
         }}
         onRestart={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           setSeedQuery("");
           canvas.restart();
         }}
         onForget={() => {
           setDesktopSearchActive(false);
+          setMobileSearchActive(false);
           setSeedQuery("");
           canvas.forget();
         }}

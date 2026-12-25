@@ -229,3 +229,10 @@ Check that a cold seed yields the same title in metadata and the canvas.
 Desktop Search shares a centered, bounded rail for its field, scope controls and results. A selected canvas uses the secondary row for identity and actions when search is inactive. Keyboard focus on an empty field leaves the canvas visible.
 
 Mobile idle state appears only when no selected seed, starter nodes or meaningful query exist. Empty results, loading and retryable errors are distinct, and clearing search restores the existing canvas rather than inventing recents or requiring another catalog request.
+
+Selected mobile canvases keep Back, centered identity and options in one row.
+The contextual bottom dock places Home at the left, primary actions in the
+center, and Search at the right. Search takes over the header row only when
+requested; cancelling restores the existing canvas and its dock. Share lives
+only in the selected-seed options; unseeded options retain reset/memory controls.
+Tracks use the existing Review glyph and bookmark in the central capsule, with accessible names and saved/loading states; artist and album actions retain their text. Back restores the previous URL and search state when available.

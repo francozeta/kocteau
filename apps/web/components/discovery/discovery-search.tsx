@@ -34,6 +34,9 @@ type DiscoverySearchProps = {
   onFocusChange?: (focused: boolean) => void;
   hasError: boolean;
   mobile?: boolean;
+  mobileSelected: boolean;
+  mobileSelectedSearching: boolean;
+  onCloseMobileSearch: (restoreFocus?: boolean) => void;
 };
 
 export default function DiscoverySearch({
@@ -49,6 +52,9 @@ export default function DiscoverySearch({
   onFocusChange,
   hasError,
   mobile = false,
+  mobileSelected,
+  mobileSelectedSearching,
+  onCloseMobileSearch,
 }: DiscoverySearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const searchLabel =
@@ -60,7 +66,7 @@ export default function DiscoverySearch({
   const present = useIsPresent();
   const filterPortalTarget = usePortalTarget("#mobile-search-filters");
   const inputPortalTarget = usePortalTarget(
-    mobile ? "#mobile-search-field" : "[data-kocteau-search-header-slot]",
+    mobile ? mobileSelected ? "#mobile-selected-search-field" : "#mobile-search-field" : "[data-kocteau-search-header-slot]",
   );
   const resultsPortalTarget = usePortalTarget(
     "[data-kocteau-search-results-surface]",
@@ -88,6 +94,10 @@ export default function DiscoverySearch({
     inputRef.current?.blur();
     setIsFocused(false);
     onFocusChange?.(false);
+    if (mobileSelected) {
+      onCloseMobileSearch(restoreFocus);
+      return;
+    }
     if (restoreFocus) {
       requestAnimationFrame(() =>
         (mobile
@@ -118,7 +128,7 @@ export default function DiscoverySearch({
         "absolute inset-0 z-40 overflow-y-auto overscroll-contain",
         mobile
           ? "bg-[var(--kocteau-shell)] px-3 pb-[calc(env(safe-area-inset-bottom)+4.75rem)] pt-1 sm:px-6"
-          : "bg-[var(--kocteau-shell)] px-20 pb-8 pt-1 md:max-lg:pl-6",
+          : "bg-[var(--kocteau-shell)] px-28 pb-8 pt-1 md:max-lg:pl-6",
       )}
     >
       <div
@@ -263,7 +273,7 @@ export default function DiscoverySearch({
           ref={inputRef}
           id={inputId}
           name="q"
-          data-global-search-input="true"
+          data-global-search-input={mobileSelected && !mobileSelectedSearching ? undefined : "true"}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           onFocus={() => {
@@ -343,7 +353,7 @@ export default function DiscoverySearch({
     </form>
   );
 
-  const showActions = Boolean(actions) && !isFocused && !query;
+  const showActions = Boolean(actions) && !query && (mobile ? !mobileSelectedSearching : !isFocused);
 
   return (
     <>

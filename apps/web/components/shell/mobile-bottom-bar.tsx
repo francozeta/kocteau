@@ -11,6 +11,7 @@ import { useRouteHeader } from "@/components/shell/route-header-context";
 import UserAvatar from "@/components/profile/user-avatar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { mobileDockCircleClassName } from "./mobile-dock-styles";
 
 const ReviewCommentDock = dynamic(
   () => import("@/components/reviews/review-comment-dock"),
@@ -93,6 +94,17 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
   const action = isSearchRoute ? home : search;
   const profileUrl = profile ? `/u/${profile.username}` : "/settings/profile";
   const isProfileActive = isWithin(pathname, profileUrl);
+  const actionLink = (
+    <Link
+      href={action.url}
+      aria-current={!isSearchRoute && search.isActive ? "location" : undefined}
+      aria-label={isSearchRoute ? `Back to ${home.title}` : "Search music"}
+      className={cn(mobileDockCircleClassName, isSearchRoute && "order-last group-has-[[data-discovery-seed-dock]]/mobile-dock:order-first")}
+    >
+      <action.icon className="size-[1.2rem]" weight="regular" />
+      <ReadingLinkStatus destination={action.title} />
+    </Link>
+  );
 
   return (
     <>
@@ -112,8 +124,9 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
       ) : null}
       <nav
         aria-label={isSearchRoute ? "Search and return navigation" : "Primary navigation"}
-        className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden", isSearchRoute && "pointer-events-none")}
+        className={cn("group/mobile-dock fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden", isSearchRoute && "pointer-events-none")}
       >
+        {isSearchRoute ? actionLink : null}
         <div className={cn("relative min-w-0 flex-1 rounded-full p-1", !isSearchRoute && "bg-[var(--kocteau-dock-surface)] shadow-[var(--kocteau-dock-shadow)]")}>
           {/* Keep the portal mounted so it is available on the first Search render. */}
           <div id="mobile-search-dock" hidden={!isSearchRoute} className="pointer-events-auto absolute inset-0 flex items-center rounded-full bg-[var(--kocteau-dock-surface)] p-1 shadow-[var(--kocteau-dock-shadow)] empty:hidden has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring" />
@@ -156,15 +169,10 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
             </div>
           )}
         </div>
-        <Link
-          href={action.url}
-          aria-current={!isSearchRoute && search.isActive ? "location" : undefined}
-          aria-label={isSearchRoute ? `Back to ${home.title}` : "Search music"}
-          className="pointer-events-auto relative flex size-[53px] shrink-0 items-center justify-center rounded-full bg-[var(--kocteau-dock-review-surface)] text-foreground shadow-[var(--kocteau-dock-shadow)] transition-colors motion-reduce:transition-none hover:bg-[var(--kocteau-dock-review-hover)] aria-[current=location]:bg-[var(--kocteau-dock-current)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-        >
-          <action.icon className="size-[1.2rem]" weight="regular" />
-          <ReadingLinkStatus destination={action.title} />
-        </Link>
+        {!isSearchRoute ? actionLink : null}
+        {isSearchRoute ? (
+          <div id="mobile-search-dock-trigger" className="hidden size-[53px] shrink-0 has-[button]:block" />
+        ) : null}
       </nav>
     </>
   );
