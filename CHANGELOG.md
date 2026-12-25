@@ -1,5 +1,155 @@
 # Changelog
 
+## [0.3.17](https://github.com/francozeta/kocteau/compare/v0.3.16...v0.3.17) (2026-12-25)
+
+
+### Features
+
+* **feed:** expand header blur behind the view menu ([c2c8c59](https://github.com/francozeta/kocteau/commit/c2c8c59233f1f78f4ff99b16cda1ae02f3b9b391))
+* **home:** editorial entrance choreography and stable landing preview ([#304](https://github.com/francozeta/kocteau/issues/304)) ([37138e7](https://github.com/francozeta/kocteau/commit/37138e747c55c782482fc76de6ac0d02a5da6bd7))
+* **publication:** add preview-only review documents and static pilot [skip ci] ([35da9d2](https://github.com/francozeta/kocteau/commit/35da9d26e18913543633c1cc3c6695ac863d8abe))
+* **publication:** bound Markdown reads with preview identity index [skip ci] ([023c9a8](https://github.com/francozeta/kocteau/commit/023c9a8da63aa4e1ff1f07ad7a5eaa7ccaf5f07f))
+* **publication:** generate paired review assets for core preview ([#330](https://github.com/francozeta/kocteau/issues/330)) ([799b8fa](https://github.com/francozeta/kocteau/commit/799b8fafeec1473b4ccb97dbe97b4ae380797741))
+* **reviews:** refine editorial cards and stabilize loading layouts ([#335](https://github.com/francozeta/kocteau/issues/335)) ([444f62d](https://github.com/francozeta/kocteau/commit/444f62dcc23f94f53b4264e9d6f0e1f3bb482d1b))
+* **search:** add fluid discovery canvas and seeded recommendations ([#303](https://github.com/francozeta/kocteau/issues/303)) ([0ae1a72](https://github.com/francozeta/kocteau/commit/0ae1a72f1ffe0e3298434b5ab46490ddcb30957d))
+* **seo:** make root the canonical public landing while keeping private Feed ([d2091a3](https://github.com/francozeta/kocteau/commit/d2091a317b38555ebad267d6cf37c5476845dc31))
+* **seo:** serve canonical landing at root for guests ([7ffd504](https://github.com/francozeta/kocteau/commit/7ffd5049077206d68078de7c1624b598657098d5))
+
+
+### Bug Fixes
+
+* **analytics:** prevent preview events from writing production metrics [skip ci] ([22839d7](https://github.com/francozeta/kocteau/commit/22839d7cefd64783e4758f7420c667a886947247))
+* **auth:** bound optional shell reads and recover failed Feed ([#316](https://github.com/francozeta/kocteau/issues/316)) ([fa81fbb](https://github.com/francozeta/kocteau/commit/fa81fbb0a6a9ad6ad1019a293345fc73ffba504a))
+* **cache:** isolate account state and expire shared starter picks ([e583c5c](https://github.com/francozeta/kocteau/commit/e583c5cd26e4343c721899f290d69d2598071e4c))
+* **cloudflare:** configure isolated persistent preview cache and runtime variables [skip ci] ([586fab1](https://github.com/francozeta/kocteau/commit/586fab1333f4cb70495aed7d79d8ed8dafee7fe1))
+* **cloudflare:** declare runtime strings as typed text bindings [skip ci] ([5815291](https://github.com/francozeta/kocteau/commit/5815291e0d42af798d16540c8c62078bd4eb2fc1))
+* **cloudflare:** isolate legacy analytics and document local verification [skip ci] ([446c74d](https://github.com/francozeta/kocteau/commit/446c74de88695fff015054b75280b5f35203445a))
+* **discovery:** preserve artist identity through candidate ranking ([3618b34](https://github.com/francozeta/kocteau/commit/3618b34b274b63f094bbfdf8ac3cd7967d906604))
+* **edge:** publish deployment revision through static assets ([#338](https://github.com/francozeta/kocteau/issues/338)) ([0779421](https://github.com/francozeta/kocteau/commit/0779421699a081df03e08fa13d83c2c3a5dd507e))
+* **feed:** consume outside taps and remove Studio from listener navigation ([d606fae](https://github.com/francozeta/kocteau/commit/d606faef8fbdb83a8071952b4f0b07c82b45fb13))
+* **feed:** keep signed-in navigation and load reviews without starter picks ([c23e5e0](https://github.com/francozeta/kocteau/commit/c23e5e05cbaa2e8c5cb96b4a9514f069fb37feea))
+* **home:** generate public landing on demand with ISR ([b195cbc](https://github.com/francozeta/kocteau/commit/b195cbce0f76310a2d51c4ca5b1b741de5ff481f))
+* **home:** generate public landing on demand with ISR ([c20e5e1](https://github.com/francozeta/kocteau/commit/c20e5e17b97a289bade97a12de7c3c8383c8d420))
+* **perf:** measure canonical pages and reject unrelated content ([a977157](https://github.com/francozeta/kocteau/commit/a97715723eec5734d0833e6d503a5d4d79fb08cb))
+* preserve canonical social image routes in edge validation [skip ci] ([fcc4330](https://github.com/francozeta/kocteau/commit/fcc433078ceb4bba7e58260bf4d81dc95981d1fb))
+* **profiles:** don't cache transient failures as public 404s ([#315](https://github.com/francozeta/kocteau/issues/315)) ([2824599](https://github.com/francozeta/kocteau/commit/28245997bf51583096cb1274b93ee5310b5202f9))
+* **review:** protect viewer reads and preserve degraded search results [skip ci] ([db48aaf](https://github.com/francozeta/kocteau/commit/db48aafef26f1742e958532cfec76a0839501f55))
+* **review:** share starter pools and validate profile revalidation [skip ci] ([f925c06](https://github.com/francozeta/kocteau/commit/f925c0661abd08954264303f8cab2047e27db08a))
+* **search:** rank local candidates before branch limits ([d66a02a](https://github.com/francozeta/kocteau/commit/d66a02a8f4e38994520591bed974512381eddbdf))
+* **search:** rank local candidates before limiting results ([1640b75](https://github.com/francozeta/kocteau/commit/1640b756eafee42ae26e8c87fa78de016e6f9cb2))
+* **search:** retain readiness and recover failed phases explicitly ([9ccf739](https://github.com/francozeta/kocteau/commit/9ccf7394499f7264609aa8de19ae5f7998f6bd0e))
+* **seo:** align compact canonicals and retire track index ([20a3b70](https://github.com/francozeta/kocteau/commit/20a3b70b3ba720da225bcac922da79df80012387))
+* **seo:** reinforce Kocteau brand identity ([#340](https://github.com/francozeta/kocteau/issues/340)) ([6963157](https://github.com/francozeta/kocteau/commit/6963157d7e60365eb48e0d099a4e12a21f9e6391))
+* **seo:** retire obsolete track index and align canonical breadcrumbs ([1c115b4](https://github.com/francozeta/kocteau/commit/1c115b4b23ac79abd04179a911784398430522b1))
+* **seo:** verify legacy redirects and retire stale URL contracts ([38b303f](https://github.com/francozeta/kocteau/commit/38b303f4ad0fc6f8e50b0abe9db2eb92cfc8c5c0))
+* **shell:** drop obsolete header action prop ([05c5d53](https://github.com/francozeta/kocteau/commit/05c5d53c55188c0ddc8437589df5ad85ee2ccbcb))
+* **shell:** keep backdrop blur active through drawer reversals ([0f93aeb](https://github.com/francozeta/kocteau/commit/0f93aebebd75989631104dd41c9ce7027a980088))
+* **sidebar:** restore classic mobile overlay navigation ([e151d18](https://github.com/francozeta/kocteau/commit/e151d18956f292a7d8f027d47e751700ba0745a6))
+* **starter:** keep collection membership from multiplying taste ([9e85197](https://github.com/francozeta/kocteau/commit/9e85197a59a989f90c04ff92a6136e4073de246b))
+* **test:** bridge real Sentry SDK exports and test ESM fixture linker [skip ci] ([b5b86f1](https://github.com/francozeta/kocteau/commit/b5b86f1090d94c6f6f946eca5b1aa3d0f90ba95e))
+* **test:** complete music and catalog fixture export contracts [skip ci] ([b760809](https://github.com/francozeta/kocteau/commit/b760809d8010ca8308e3cab2279c633a7af3cc02))
+* **test:** declare fixture ESM exports and satisfy Worker lint [skip ci] ([5d2cdb6](https://github.com/francozeta/kocteau/commit/5d2cdb61276d19fe9e705b986d49ef5d3d4eef63))
+* **web:** refine album identity and track list ([#342](https://github.com/francozeta/kocteau/issues/342)) ([011a43d](https://github.com/francozeta/kocteau/commit/011a43d567c54fc9a2f0dfd902f2b08ea8f8cb14))
+* **web:** refine discovery search and canvas navigation ([#343](https://github.com/francozeta/kocteau/issues/343)) ([fba08ac](https://github.com/francozeta/kocteau/commit/fba08accbddccab8aee17bdaee24ce2e0f64c530))
+* **web:** retire public contributor documentation ([#341](https://github.com/francozeta/kocteau/issues/341)) ([83a4610](https://github.com/francozeta/kocteau/commit/83a4610448c38a1b0207c18344c5579a225f694e))
+* **web:** stabilize reading, canonical URLs and automatic replies ([#336](https://github.com/francozeta/kocteau/issues/336)) ([aa6dc07](https://github.com/francozeta/kocteau/commit/aa6dc072cd73a745538e2b3af0c26da78afe4148))
+* **workers:** isolate request I/O and enforce private edge response policy [skip ci] ([10eb749](https://github.com/francozeta/kocteau/commit/10eb7496fbc0c4a7753229721d00bdfdf494a90c))
+* **workers:** preserve failure cooldown without sharing request I/O [skip ci] ([5a9d296](https://github.com/francozeta/kocteau/commit/5a9d29638212fe79e497e98a9dc1087fbe5d2edc))
+
+
+### Performance
+
+* bound shared loader maintenance and expensive ingress [skip ci] ([d216a7d](https://github.com/francozeta/kocteau/commit/d216a7d96042d86841c27f124248e115d5c8c4e6))
+* **catalog:** load the track music map on demand ([#327](https://github.com/francozeta/kocteau/issues/327)) ([8c81835](https://github.com/francozeta/kocteau/commit/8c818357b97c5aedc223a0c3e8d4cee164e5b8fc))
+* **catalog:** put reviews first and reuse stored artist identity ([#328](https://github.com/francozeta/kocteau/issues/328)) ([0750772](https://github.com/francozeta/kocteau/commit/0750772159b4dde80903c9cdaac6fe38bd1923fc))
+* **catalog:** reuse provider reads and remove redundant labeler ([ba90846](https://github.com/francozeta/kocteau/commit/ba9084601b8a351e13cfc463d12f96af0d55cc97))
+* **cloudflare:** bound public crawler and provider traffic before origin work [skip ci] ([b4f9eb5](https://github.com/francozeta/kocteau/commit/b4f9eb57e5bba69d9ab5bb1ed4d4f92ddaecdb2b))
+* consolidate canonical review identity and cache invalidation [skip ci] ([8245142](https://github.com/francozeta/kocteau/commit/8245142ec91848baa2845146cabf5e7520c36c58))
+* defer noncritical widgets and attribute client chunks [skip ci] ([a611910](https://github.com/francozeta/kocteau/commit/a611910af7632fe50da0fd5d3e23ce238c0ac307))
+* **edge:** isolate provider resolver bursts from search ([#329](https://github.com/francozeta/kocteau/issues/329)) ([6bf31be](https://github.com/francozeta/kocteau/commit/6bf31be8efc4782d5f63d37a789a47a3d9232b65))
+* **edge:** skip rendering for unserved CMS and root PHP paths ([#331](https://github.com/francozeta/kocteau/issues/331)) ([e513e12](https://github.com/francozeta/kocteau/commit/e513e1261b524fae45f2b3ad665722f5c5a7c5db))
+* eliminate duplicate crawler origin probe; gate interactive reads at edge [skip ci] ([c154f0a](https://github.com/francozeta/kocteau/commit/c154f0ac973c5ab815c909445a5251a4318ff352))
+* **invariants:** bound provider metadata and add generative regression contracts [skip ci] ([b5e1a5c](https://github.com/francozeta/kocteau/commit/b5e1a5c449c8a9aeb1b7389ec51f601a7794d283))
+* **navigation:** defer library collections and share discovery seed reads ([5acc337](https://github.com/francozeta/kocteau/commit/5acc337a459c69d2f1d1243377d63b452cbe8afe))
+* **navigation:** ship reviews feed, session, profile, library and search ([#334](https://github.com/francozeta/kocteau/issues/334)) ([1e483e2](https://github.com/francozeta/kocteau/commit/1e483e27d055043fb992616617d54ed50ae70c37))
+* **navigation:** ship reviews feed, session, profile, library and search improvements ([1e483e2](https://github.com/francozeta/kocteau/commit/1e483e27d055043fb992616617d54ed50ae70c37))
+* **profile:** share public reads and retain the previous list during navigation ([550e974](https://github.com/francozeta/kocteau/commit/550e974c39e387101623ea9014b41ee472e0a651))
+* **publication:** isolate public route recovery and document migration [skip ci] ([5456786](https://github.com/francozeta/kocteau/commit/54567860607429dc59ae10fa78e736c5362bad19))
+* **reviews:** keep the feed visible during list navigation and avoid duplicate prefetch ([fb41d0b](https://github.com/francozeta/kocteau/commit/fb41d0b52e00f567355dc923d35cdd74f52ad193))
+* **reviews:** narrow like cache invalidation [skip ci] ([e7a5255](https://github.com/francozeta/kocteau/commit/e7a5255d5c914d95fd8b471076e5c718eb378416))
+* **search:** compare single catalog request in preview [skip ci] ([ab63a5a](https://github.com/francozeta/kocteau/commit/ab63a5ad5bfcbf4b82169db2376732bd7a6cee4a))
+* **search:** consolidate local RPC and isolate Deezer adapter [skip ci] ([04dc04a](https://github.com/francozeta/kocteau/commit/04dc04ab799b2548b85372449eff9662df445fe5))
+* **shell:** reuse viewer roles and simplify mobile reading ([2e5e8c1](https://github.com/francozeta/kocteau/commit/2e5e8c18c02c9e6eaf70aa05e42e74bbb5abb296))
+* **shell:** share notification delivery and synchronize drawer blur ([b9e6cbf](https://github.com/francozeta/kocteau/commit/b9e6cbf69db5099859f9949dc4b900e78a5d7711))
+* simplify route warming, defer optional telemetry and bypass static assets [skip ci] ([7188099](https://github.com/francozeta/kocteau/commit/71880993d34f49fb937290c41d61a2b64b404a70))
+* warm navigation on intent instead of viewport [skip ci] ([7057b84](https://github.com/francozeta/kocteau/commit/7057b843a4dc687303e16eb2787ed61c6db37bc0))
+
+
+### Documentation
+
+* **architecture:** record integrated state and SEO review ([fd588be](https://github.com/francozeta/kocteau/commit/fd588bebf0ec9faa59c95bffc6440f2e3e4930f6))
+* **architecture:** record review previews and live verification ([0248952](https://github.com/francozeta/kocteau/commit/024895241b08b9fc693dc517e9ae8d30b6b58cc0))
+* **current:** mark local foundations ready for review ([7109b54](https://github.com/francozeta/kocteau/commit/7109b54f60d6593747477c40b414598303c3bf1b))
+* **current:** prepare foundations for PR and preview review ([9f5bf41](https://github.com/francozeta/kocteau/commit/9f5bf4191eab8277a2b468fd5f85e365c9562aa4))
+* **discovery:** align offline evaluation with identity foundations ([69e0d1d](https://github.com/francozeta/kocteau/commit/69e0d1dfde12a21b01cf386ecde5cc9e9545625a))
+* **engineering:** define edge-first operating contract [skip ci] ([8b78c92](https://github.com/francozeta/kocteau/commit/8b78c925912af7aad517dc34ad83b95e26b65820))
+* **engineering:** define edge-first operating contract [skip ci] ([850f67a](https://github.com/francozeta/kocteau/commit/850f67afa3cea18170e8bbd0362c858fc7b918c5))
+* **home:** link build reliability review ([3ad108e](https://github.com/francozeta/kocteau/commit/3ad108e05f134b9802b8fb3d1b5b5143ffb67e63))
+* **invariants:** record proof obligations, counterexamples and release gates [skip ci] ([d348ef6](https://github.com/francozeta/kocteau/commit/d348ef62f49ee5251d6b13433bf2225dc8a8f163))
+* **operations:** record bounded edge follow-up [skip ci] ([49c9491](https://github.com/francozeta/kocteau/commit/49c9491576fe78b7737aaa46a17ebc2e8d7b30db))
+* **operations:** update verified security state [skip ci] ([605674b](https://github.com/francozeta/kocteau/commit/605674b8b80604745c2bd0926ff3e5ea568a3844))
+* **perf:** record first-paint measurements and release limitations [skip ci] ([ebfdb89](https://github.com/francozeta/kocteau/commit/ebfdb891da75ac91e7308af15aaae8d13c3f7cb9))
+* reconcile FIX with current crawler and simplification candidate [skip ci] ([8b4dfc6](https://github.com/francozeta/kocteau/commit/8b4dfc6037e58d5bb366563e56bd15c87a953298))
+* record core release validation and CPU measurement limits [skip ci] ([6a12aaa](https://github.com/francozeta/kocteau/commit/6a12aaa5b34b5e203a9891e6320567c6ac809fad))
+* record crawler regression and 344 passing tests [skip ci] ([17d11a9](https://github.com/francozeta/kocteau/commit/17d11a9e833730f1ee159a77bfa76e70b69cbebd))
+* **recovery:** align active stage and next milestone [skip ci] ([98bc8d1](https://github.com/francozeta/kocteau/commit/98bc8d10dc8aad90524af6de2dd2910df72c401b))
+* **recovery:** challenge static publication boundaries and record successful compatibility build [skip ci] ([91dac77](https://github.com/francozeta/kocteau/commit/91dac7738f9b5c9fe69fc40911f8fdf0ce3f27f6))
+* **recovery:** enforce Supabase Free and record MDX compatibility gate [skip ci] ([fd57a50](https://github.com/francozeta/kocteau/commit/fd57a50a387f7d8846e59fa8c1d7d5ce2396db51))
+* **recovery:** record Cloudflare preview preflight [skip ci] ([1f2c39d](https://github.com/francozeta/kocteau/commit/1f2c39dd328647d8c60271c4fc7300c86ebff12b))
+* **recovery:** record cost-first candidate and developer evidence [skip ci] ([6fff2ce](https://github.com/francozeta/kocteau/commit/6fff2cee2892995261efff39536a65fc92d198d9))
+* **recovery:** record CPU incident and prioritize measurable fixes [skip ci] ([2e5fb83](https://github.com/francozeta/kocteau/commit/2e5fb8346757b6c653239ad6e5b016e45730b962))
+* **recovery:** record isolated route-index verification [skip ci] ([840ec0f](https://github.com/francozeta/kocteau/commit/840ec0fc23b2364c4fa3c26941da849b9d125260))
+* **recovery:** record native Cloudflare build attempt [skip ci] ([25cf944](https://github.com/francozeta/kocteau/commit/25cf944bf405e07b23a83d333c7f95507c047425))
+* **recovery:** record reproducible adapter capture attempt [skip ci] ([38d3861](https://github.com/francozeta/kocteau/commit/38d3861b19290f42baf3df3bbbc87e49edfb2e81))
+* **recovery:** stage Cloudflare stabilization before public publication [skip ci] ([03776ad](https://github.com/francozeta/kocteau/commit/03776adabad82d9f3f786caa1c3be0d0579009b8))
+* **release:** record canonical production branch [skip ci] ([38bfe95](https://github.com/francozeta/kocteau/commit/38bfe95fde1898f0aa8463a16bd6b1db0f224871))
+* **review:** record audit findings and verification gates [skip ci] ([edbdd6c](https://github.com/francozeta/kocteau/commit/edbdd6ce58b1cac7006823a23839fb959dc781d6))
+* **reviews:** record candidate freshness tradeoff [skip ci] ([79b1812](https://github.com/francozeta/kocteau/commit/79b1812356b9cf84c4da6efee30ebdffb1387296))
+* **reviews:** record candidate freshness tradeoff [skip ci] ([abb79a9](https://github.com/francozeta/kocteau/commit/abb79a925f7be3bd2b1dd05c9010d15f99e7d2c3))
+* **search:** align retrieval candidate with verified foundations ([5b4a9bd](https://github.com/francozeta/kocteau/commit/5b4a9bdff8ef69145b09c48f910bdacf8db1af3c))
+* **security:** record bounded verification and rate-limit parity [skip ci] ([1e8ec90](https://github.com/francozeta/kocteau/commit/1e8ec90f508ba6d0ebb0bc4f3c2748901099a5df))
+* **security:** record edge closure and provisional resource gates [skip ci] ([3eb159c](https://github.com/francozeta/kocteau/commit/3eb159c24b6a9c4db11b04d70a86e4dfeebfc7dc))
+* **test:** record Windows failures and linker regression evidence [skip ci] ([e986d18](https://github.com/francozeta/kocteau/commit/e986d18308b75655a55e69a1160b5b6d571e97d7))
+
+
+### Refactors
+
+* **architecture:** unify canonical URLs and discovery reliability ([c04d941](https://github.com/francozeta/kocteau/commit/c04d941bba28224fb46cfdefe22d8ebaf8f4bc74))
+* **publication:** retain Markdown as sole agent representation [skip ci] ([faa619f](https://github.com/francozeta/kocteau/commit/faa619f5e8991d1b40006f21ccd3e4e9943e04e4))
+* **seo:** unify canonical music and review URL segments ([6d85626](https://github.com/francozeta/kocteau/commit/6d85626103c8203a8a7ba40c0ea0134db0277f30))
+* simplify review lifecycle and bound feed reads [skip ci] ([6cc4aab](https://github.com/francozeta/kocteau/commit/6cc4aabc250184b8054607f317ad09d48958c65c))
+* unify canonical catalog and review readers [skip ci] ([d43e305](https://github.com/francozeta/kocteau/commit/d43e30550a4801594e5c4d9ff6d0e4f5b33fb16b))
+
+
+### Tests
+
+* align catalog fixtures with shared indexed reader [skip ci] ([3b3a88c](https://github.com/francozeta/kocteau/commit/3b3a88cc75e5a7d9ccbfcf25ab228e52f90057bd))
+* **discovery:** add private preview ranking lab ([b21c2fe](https://github.com/francozeta/kocteau/commit/b21c2fe332efac284c25552ba770c9384bd112f2))
+* **discovery:** compare current ranking and MMR in a preview lab ([712435a](https://github.com/francozeta/kocteau/commit/712435aba0b1851541c3ffe6b120b9440eee82cc))
+* **discovery:** compare offline MMR and current ranking ([5852ae2](https://github.com/francozeta/kocteau/commit/5852ae2007d4943d47365d8aaf0a5a8f8d4e79fa))
+* **home:** cover unavailable build reads and runtime ISR recovery ([2023e3a](https://github.com/francozeta/kocteau/commit/2023e3a1be8c6cb5717fd6bbcec1c2494827ab55))
+* **seo:** assert canonical path independently of test origin ([91cc868](https://github.com/francozeta/kocteau/commit/91cc8680da78bc4d7a86b59f8a4d52fb4e16fe25))
+* **seo:** normalize root canonical trailing slash in browser checks ([f36a8f8](https://github.com/francozeta/kocteau/commit/f36a8f8a30efb4978be308586a7e41afade2e534))
+* **seo:** parse canonical URL consistently across Next serializations ([07c8cce](https://github.com/francozeta/kocteau/commit/07c8ccef8d06411c64c307c07ccb2e34c4a5d7a7))
+* **workers:** exercise edge admission and private RSC responses [skip ci] ([83279eb](https://github.com/francozeta/kocteau/commit/83279eb94de3b8b013914ecdfb079dc141a66a5a))
+
+
+### Build System
+
+* **cloudflare:** allow required workerd install script [skip ci] ([b172e8c](https://github.com/francozeta/kocteau/commit/b172e8cc6c66b9107753bff78220c59b19425e71))
+* **cloudflare:** capture and pin generated adapter configuration [skip ci] ([0e7b8ed](https://github.com/francozeta/kocteau/commit/0e7b8ed2be3989ca2b58653a693edfdce33fd24a))
+* **cloudflare:** persist pinned vinext configuration and lockfile [skip ci] ([313e6c7](https://github.com/francozeta/kocteau/commit/313e6c7bc04a7599138988eb42add1ffcbd2e40d))
+
 ## [0.3.16](https://github.com/francozeta/kocteau/compare/v0.3.15...v0.3.16) (2026-11-08)
 
 
