@@ -1,4 +1,4 @@
-name: K1 release connectivity preflight
+name: K1 protected release preflight
 on:
   push:
     branches: [chore/k1-release-preflight]
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Check exact candidate and SQL
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
           persist-credentials: false
@@ -36,3 +36,127 @@ jobs:
           getent ahostsv4 "$host" >/dev/null
           timeout 12 bash -c 'exec 3<>"/dev/tcp/$1/5432"; exec 3>&-; exec 3<&-' _ "$host"
           echo 'K1_POOLER_CONNECTIVITY_PASS (DNS + TCP only; no login or SQL)'
+
+  backup-and-dry-run:
+    if: github.repository == 'francozeta/kocteau' && github.ref == 'refs/heads/chore/k1-release-preflight'
+    needs: connectivity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment: K1-Preflight
+    steps:
+      - name: Checkout only the accepted candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
+          persist-credentials: false
+      - name: Install verified official CLI and backup recipient
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/k1-bin" "$RUNNER_TEMP/k1-private" "$RUNNER_TEMP/k1-out"
+          curl --fail --silent --show-error --location --max-time 80 https://github.com/supabase/cli/releases/download/v2.109.1/supabase_linux_amd64.tar.gz -o "$RUNNER_TEMP/k1-cli.tar.gz"
+          echo "36d87b7fe6b4bcfe89ac47a4354e526cff22480224de426d7b370f6934556976  $RUNNER_TEMP/k1-cli.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/k1-cli.tar.gz" -C "$RUNNER_TEMP/k1-bin" supabase-go
+          "$RUNNER_TEMP/k1-bin/supabase-go" --version
+          cat > "$RUNNER_TEMP/k1-recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIELTCCApWgAwIBAgIUV34rdZOUIjk11hTXLr8BRO07oKgwDQYJKoZIhvcNAQEL
+          BQAwJjEkMCIGA1UEAwwbS29jdGVhdSBLMSBiYWNrdXAgcmVjaXBpZW50MB4XDTI2
+          MTIyNzE2MzMwMFoXDTM2MTIyNDE2MzMwMFowJjEkMCIGA1UEAwwbS29jdGVhdSBL
+          MSBiYWNrdXAgcmVjaXBpZW50MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKC
+          AYEAhcui3zYL4mgE0qkdqt9uifRlLT9PsNzfvgZA8F3X95QEnSiz+6BAtJDZK17z
+          Mq/pKaxCBZAOSz15+WKMJy4NdCz51LGTkriqa9SLnNPjPznMP0iULPXHQijywB7x
+          rEBvmvd1dAG6BkU8XPxZO1233enDoRRa+omGDTBAaWrtsLWH7K/ghC8EhOip6yhb
+          vW0fRxs9owBiIPA2GabnwYBvhfOcZw5UEhxCMeO8ncn4hokotyB5S/enLonHCZw7
+          aTSJA/zs7lEcDdhYIyIjeaAbOs8eyKTsnFYF2xp14QQoHfG1ZqFOJvY16hAEucmq
+          Lzwsk/sUeu1NAkNPNj+0LC+XWVHuOOj6Cc/iOzIDaAbip5hLB/boTyNM98MONseq
+          eCQCv4u2Xh+DjNrk8tSAXqrwQTsie16fm28lg95ez4Q5F+Vhf1FOe8aElWtAovD/
+          Y5311vLqTlm5xGy/5JtOWaA4v0wtrlJW0xfBiWECS3Bk/HgcavN2tFyMZCWeAn0G
+          f5ZlAgMBAAGjUzBRMB0GA1UdDgQWBBS5WKMfRPL+esg7+alC/IVTxlRwNDAfBgNV
+          HSMEGDAWgBS5WKMfRPL+esg7+alC/IVTxlRwNDAPBgNVHRMBAf8EBTADAQH/MA0G
+          CSqGSIb3DQEBCwUAA4IBgQBwX69RMQuINyPg/NclvCIVdEGboj++Oqcu+etWK8RQ
+          7NQK/88Mne0xBkPSNQklQ3NENahMmybVS+x5o9evPdx8eJGE0hp7zU/aipqFLOCk
+          qjQEpbHQbFA6FmrhAbfNhsP8/q7e+cs83pc+rbTlNFfEyy7HLiXeAU1KaeBzHVay
+          U5mhNFqEx3788evOhq5KZcKyc506IAMVnhMnSVvT/0k6l6AoUR1Az0nFq+tXCmHs
+          gIi+ZtZc4vkIYiGM9Ub+FmZwmYhDmsvTtcF1hVKv9A6/oVbRwp3OfUa0Uc8W8EX6
+          7ADINqL9ROQMNB5miF+NfUxSC+okVaPSasZTu12ZoBnE1XV7ssW9Dgxpcnpknibf
+          zai6SViI7PASguhjsBkbSfpneBqMbSx6e82JjH3S/oRCDSAKoJn4/7pZxdH7P4Q4
+          SX0+BIhTQjWP1P6CEm2MfWepkgvve7jHoaLtGDMGOa8ur6zGN8j0mmh8PCWorjQp
+          FMn7XX2BP+8cafXvIuJgjXw=
+          -----END CERTIFICATE-----
+          PEM
+          echo "2681d2b26d6548fa06d3ec908e8fd38136aaa044c4eb7a8080a8a9f072f4a5e1  $RUNNER_TEMP/k1-recipient.pem" | sha256sum -c
+      - name: Read-only production preflight and encrypted logical backup
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo 'Missing scoped temporary environment secret'; exit 1; }
+          unset SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
+          cli="$RUNNER_TEMP/k1-bin/supabase-go"
+          private="$RUNNER_TEMP/k1-private"
+          ref=ytxilnlmvioccfaomizi
+          test "$(git rev-parse HEAD)" = 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
+          run_safely() {
+            name="$1"; shift
+            if ! timeout 160 "$@" >"$private/$name.log" 2>&1; then
+              echo "::error::K1 $name failed. Raw output withheld to protect credentials and commercial data."
+              exit 1
+            fi
+          }
+          run_safely link "$cli" link --project-ref "$ref" --agent no
+          test "$(cat supabase/.temp/project-ref)" = "$ref"
+          run_safely history "$cli" migration list --linked --agent no
+          run_safely dry "$cli" db push --linked --dry-run --agent no
+          python3 - "$private/history.log" "$private/dry.log" <<'PY'
+          import pathlib, re, sys
+          local = sorted(p.name.split('_', 1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
+          text = pathlib.Path(sys.argv[1]).read_text()
+          rows = re.findall(r'^\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
+          assert [a for a,b in rows] == local and len(local) == 43, 'Unexpected local history'
+          assert [b for a,b in rows if b] == local[:41], 'Remote history differs'
+          assert [a for a,b in rows if not b] == local[41:], 'Unexpected pending migrations'
+          dry = pathlib.Path(sys.argv[2]).read_text()
+          expected = ['20261227024932_catalog_authoritative_writes.sql','20261227024938_catalog_write_gate.sql']
+          assert all(x in dry for x in expected), 'Dry-run did not list both planned migrations'
+          assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b', dry))) == expected, 'Unexpected dry-run migration'
+          print('K1_LINKED_DRY_RUN_PASS: 41 remote migrations, exactly 2 pending')
+          PY
+          # Back up exactly the affected public data/schema and migration history.
+          # No auth/storage contents, no restore or write against the remote.
+          run_safely schema "$cli" db dump --linked --schema public --file "$private/public-schema.sql" --agent no
+          run_safely data "$cli" db dump --linked --schema public --data-only --use-copy --file "$private/public-data.sql" --agent no
+          run_safely history_schema "$cli" db dump --linked --schema supabase_migrations --file "$private/history-schema.sql" --agent no
+          run_safely history_data "$cli" db dump --linked --schema supabase_migrations --data-only --use-copy --file "$private/history-data.sql" --agent no
+          for f in public-schema.sql public-data.sql history-schema.sql history-data.sql; do test -s "$private/$f"; done
+          for t in entities artists reviews entity_library_items; do
+            grep -Eq "CREATE TABLE( IF NOT EXISTS)? (\"public\"\.)?\"?$t\"?" "$private/public-schema.sql"
+            grep -Eq "^COPY (\"public\"\.)?\"?$t\"?" "$private/public-data.sql"
+          done
+          grep -q 'schema_migrations' "$private/history-data.sql"
+          (
+            cd "$private"
+            sha256sum public-schema.sql public-data.sql history-schema.sql history-data.sql > SHA256SUMS
+            tar -czf k1-backup.tar.gz SHA256SUMS public-schema.sql public-data.sql history-schema.sql history-data.sql
+          )
+          openssl cms -encrypt -binary -aes-256-gcm -in "$private/k1-backup.tar.gz" -outform DER -out "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms" "$RUNNER_TEMP/k1-recipient.pem"
+          test -s "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms"
+          sha256sum "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms" | awk '{print $1}' > "$RUNNER_TEMP/k1-out/backup.sha256"
+          echo 'K1_ENCRYPTED_BACKUP_PASS: public schema/data + migration history; no raw commercial artifact'
+      - name: Upload authenticated encrypted backup only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: kocteau-k1-encrypted-backup
+          path: |
+            ${{ runner.temp }}/k1-out/kocteau-k1-backup.cms
+            ${{ runner.temp }}/k1-out/backup.sha256
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove credentials and plaintext backup
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/k1-private" "$RUNNER_TEMP/k1-cli.tar.gz" supabase/.temp
