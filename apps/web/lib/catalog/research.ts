@@ -4,6 +4,7 @@ import { getDeezerTrack } from "@/lib/deezer";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { needsCatalogResearchRefresh, type CatalogResearch } from "./research-state";
 import { buildCatalogSignalProposal } from "./signal-proposals";
+import { verifiedTrack } from "./verified-metadata";
 
 async function findResearchEntity(providerId: string) {
   const { data, error } = await supabaseAdmin().from("entities").select("id,title,artist_name")
@@ -45,12 +46,11 @@ export async function ensureCatalogResearch(providerId: string) {
   let entity = await findResearchEntity(providerId);
   if (!entity) {
     const track = await getDeezerTrack(providerId, { throwOnError: true });
-    if (!track) return null;
-    const { error } = await supabase.from("entities").upsert({
-      provider: "deezer", provider_id: providerId, type: "track",
-      title: track.title, artist_name: track.artist_name,
-      cover_url: track.cover_url, deezer_url: track.deezer_url,
-    }, { onConflict: "provider,type,provider_id", ignoreDuplicates: true });
+    const metadata = verifiedTrack({ provider: "deezer", type: "track", provider_id: providerId }, track);
+    if (!metadata) return null;
+    const { error } = await supabase.rpc("materialize_catalog_entity", {
+      p_provider: "deezer", p_type: "track", p_provider_id: providerId, p_catalog: metadata,
+    });
     if (error) throw error;
     entity = await findResearchEntity(providerId);
   }

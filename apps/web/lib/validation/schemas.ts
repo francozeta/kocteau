@@ -262,7 +262,7 @@ export const tasteOnboardingSchema = z.object({
 
 export const createReviewSchema = z.object({
   provider: z.literal("deezer"),
-  provider_id: z.string().trim().min(1, "Missing provider track id."),
+  provider_id: z.string().trim().regex(/^[1-9][0-9]{0,19}$/, "Invalid provider track id."),
   type: z.enum(["track", "album"]),
   title: z.string().trim().min(1, "Track title is required.").max(160, "Track title is too long."),
   artist_name: optionalTrimmedString(160),
@@ -292,7 +292,7 @@ export const createReviewSchema = z.object({
 const libraryEntitySchema = z.object({
   id: z.string().uuid("Invalid entity id.").nullable().optional().transform((value) => value ?? null),
   provider: z.literal("deezer"),
-  provider_id: z.string().trim().min(1, "Missing provider track id."),
+  provider_id: z.string().trim().regex(/^[1-9][0-9]{0,19}$/, "Invalid provider track id."),
   type: z.literal("track"),
   title: z.string().trim().min(1, "Track title is required.").max(160, "Track title is too long."),
   artist_name: optionalTrimmedString(160),

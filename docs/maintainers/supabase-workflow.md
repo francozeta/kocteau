@@ -106,6 +106,21 @@ pnpm supabase:types
 - Do not run `supabase/scripts/maintenance` unless the script is reviewed for that target environment.
 - Regenerate types after migrations are applied to the environment being verified.
 
+### Catalog authority gate (candidate)
+
+Do not apply the two pending catalog authority migrations blindly as a batch to
+a running deployment. Verify the additive RPCs and the fixed rolling-window
+schema first on an isolated database, then verify a compatible server build with
+a server-only Supabase secret. After the compatible build is serving writes,
+apply the restrictive gate in a controlled cutover; reconcile the actual
+migration list and use an approved staged release plan. If old/new deployments
+cannot be separated reliably, pause writes during cutover while retaining public
+reads. Do not restore the retired open catalog permissions as rollback.
+The legacy table/RPC maintenance scripts deliberately refuse to run after the
+new authority functions exist. A legacy rate-limit primary key with duplicate
+scope/identifier pairs stops the migration; resolve that transient history
+explicitly rather than silently deleting rows.
+
 ## Development Workflow
 
 For normal product work:

@@ -64,6 +64,19 @@ client must check authorization before privileged work. A redirect or hidden con
 does not protect an API. Review and curation invariants stay in their existing
 transactional RPCs; provider data must preserve `(provider, provider_id, type)` identity.
 
+The catalog authority candidate uses a server-only write adapter for review
+publication and Library changes. The verified session supplies the actor; the
+client supplies only the chosen provider identity and its own content. Known
+entities reuse the UUID without a provider request or metadata update. For a
+missing entity, an explicit rolled-back RPC miss allows one verified provider
+lookup and one transactional retry; an uncertain response does not. Studio
+research uses the same materializer. Enrichment triggers own new work.
+The database gate removes the retired browser-callable writes and limits
+review edits to content columns. Attempt quotas have fixed database policy;
+separate committed-write counters protect the privileged RPCs without another
+network round trip. See [the migration workflow](./maintainers/supabase-workflow.md)
+for coordinated activation.
+
 Server-rendered pages use server queries for initial data. TanStack Query owns
 live/optimistic client interactions. Public catalog caches must not include viewer
 state; account-specific responses require their existing private boundaries.

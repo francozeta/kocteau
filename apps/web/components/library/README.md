@@ -9,7 +9,9 @@
 ## Preserve
 
 Library state is viewer-specific. Preserve entity identity and distinguish saved
-music from bookmarked reviews. Follow [data boundaries](../../../../docs/core-architecture.md).
+music from bookmarked reviews. The catalog authority candidate shares the
+review/Studio materializer; removing an unknown track does not create a catalog
+entity or contact the provider. Follow [data boundaries](../../../../docs/core-architecture.md).
 
 ## Check
 

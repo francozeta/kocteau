@@ -54,7 +54,7 @@ The web app intentionally keeps a small environment surface:
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical URL outside Vercel. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase API origin. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | RLS-protected browser access. The legacy `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` remains a temporary deployment fallback. |
-| `SUPABASE_SECRET_KEY` | Server only | Catalog worker and privileged server operations; `SUPABASE_SERVICE_ROLE_KEY` is the legacy fallback. Use only a local key for local Supabase. |
+| `SUPABASE_SECRET_KEY` | Server only | Catalog worker and privileged server operations (including the catalog authority candidate’s review and Library writes); `SUPABASE_SERVICE_ROLE_KEY` is the legacy fallback. Use only a local key for local Supabase. |
 | `CRON_SECRET` | Server only | Authenticates Vercel Cron requests to `/api/cron/enrich-catalog`. Configure it in Project Settings → Environment Variables, not in the Cron Jobs screen. |
 | `V0_REFERRAL_URL` | Server only, optional | Creator Perks destination. |
 | `APPLE_MUSIC_DEVELOPER_TOKEN` | Server only, optional | Maintainer-only Apple Music import. |
