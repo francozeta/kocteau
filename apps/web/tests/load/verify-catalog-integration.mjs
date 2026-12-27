@@ -109,11 +109,12 @@ async function createAccount(role) {
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
   assert.ifError(error);
   const id = data.user.id;
-  const username = "k1_" + role + "_" + id.replaceAll("-", "").slice(0, 10);
+  // Match the public/editor username contract (3–20), not the wider historical DB constraint.
+  const username = "k1_" + (role === "listener" ? "l" : "c") + "_" + id.replaceAll("-", "").slice(0, 10);
   // Seed authorization only through the disposable database owner, not by
   // giving service_role an extra product permission to modify profile_roles.
   assert.match(id, /^[0-9a-f-]{36}$/i);
-  assert.match(username, /^[a-z0-9_]+$/);
+  assert.match(username, /^[a-z0-9_]{3,20}$/);
   assert.ok(role === "listener" || role === "curator");
   const fixtures = `
     insert into public.profiles(id,username,display_name,onboarded,taste_onboarded)
@@ -464,10 +465,13 @@ try {
   assert.equal(others.json.comments.find((item) => item.id === comment.comment.id).is_owner, false);
   const own = await request(b.page, reviewApi + "/comments");
   assert.equal(own.json.comments.find((item) => item.id === comment.comment.id).is_owner, true);
+  console.log("PASS real mobile comment and like, cross-session reads and ownership");
 
-  await b.page.goto(appUrl + "/u/" + ordinary.username);
-  const follow = await uiMutation(b.page, "/api/profiles/" + ordinary.id + "/follow", "POST", () =>
-    b.page.getByRole("button", { name: "Follow profile", exact: true }).click());
+  const profileResponse = await b.page.goto(appUrl + "/u/" + ordinary.username);
+  assert.equal(profileResponse?.status(), 200, "valid fixture profile route must render");
+  const followButton = b.page.getByRole("button", { name: "Follow profile", exact: true });
+  await followButton.waitFor({ state: "visible", timeout: 10000 });
+  const follow = await uiMutation(b.page, "/api/profiles/" + ordinary.id + "/follow", "POST", () => followButton.click());
   assert.equal(follow.following, true);
   assert.equal(follow.followerId, curator.id);
   assert.equal(follow.followingId, ordinary.id);
