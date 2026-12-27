@@ -40,10 +40,10 @@ export default defineConfig(({ isPreview }) => ({
         STUDIO_PROPOSALS_ENABLED: bindings.text("0"),
       } : {}),
       ASSETS: bindings.assets(),
-      // Keep staging cache isolated. Production namespace is provisioned separately.
+      // Keep staging cache isolated; reuse the existing production namespace.
       VINEXT_KV_CACHE: isPreview
         ? bindings.kv({ id: "8746be1583d74c2387ebb559e8bc4442" })
-        : bindings.kv(),
+        : bindings.kv({ id: "be70950ecd414226870192c68ce2c33f" }),
       // Distinct Kocteau namespaces; no account-wide policy or database calls.
       KOCTEAU_DOCUMENT_LIMIT: bindings.rateLimit({ namespace: "62121601", simple: { limit: 180, period: 60 } }),
       // Provider detail reads have a separate budget from interactive search.
