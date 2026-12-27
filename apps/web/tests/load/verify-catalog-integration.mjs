@@ -436,9 +436,11 @@ try {
   await showReview(a.page, originalReviewId);
   await a.page.getByRole("button", { name: "Like this review", exact: true }).first().waitFor();
 
-  await b.page.getByPlaceholder("Reply to this review...").fill("K1 curator comment");
+  // Mobile details use the real comment dock; the desktop inline composer is hidden.
+  const commentDock = b.page.getByRole("navigation", { name: "Comment controls", exact: true });
+  await commentDock.getByLabel("Add a comment to this review", { exact: true }).fill("K1 curator comment");
   const comment = await uiMutation(b.page, reviewApi + "/comments", "POST", () =>
-    b.page.getByRole("button", { name: "Post comment", exact: true }).click());
+    commentDock.getByRole("button", { name: "Post comment", exact: true }).click());
   assert.equal(comment.comment.author_id, curator.id);
   assert.equal(comment.commentsCount, 1);
   await a.page.reload();
