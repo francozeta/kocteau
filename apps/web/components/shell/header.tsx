@@ -62,7 +62,7 @@ export default function Header({
   const router = useRouter();
   const [detailActionsOpen, setDetailActionsOpen] = useState(false);
   const { detailHeader, setFeedSlot, setAlbumSlot } = useRouteHeader();
-  const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+\/[^/]+$/.test(pathname);
+  const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+(?:\/[^/]+)?$/.test(pathname);
   const isTrackDetailRoute =
     /^\/track\/[^/]+$/.test(pathname) ||
     /^\/tracks\/[^/]+\/[^/]+$/.test(pathname) ||

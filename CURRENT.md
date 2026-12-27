@@ -271,7 +271,11 @@ The initial official-stack gate passed (43 migrations, 99 TAP tests, real
 Chromium OTP and PostgREST) on `f62c4f6`. Final acceptance extends the isolated
 CI matrix to the Vinext production Worker bundle on local workerd and WebKit,
 covering social writes, draft recovery, identity change, cache invalidation,
-relationship enrichment and staged cutover. Matrix results are pending.
+relationship enrichment and staged cutover. Both runtimes reached the mobile
+Review comment flow and exposed a pre-existing compact-route mismatch: the
+header and comment dock expected the older three-segment route. The candidate
+restores existing detail controls for the compact path without redesign. Full
+matrix rerun is pending.
 The tracked app implements email OTP; WebAuthn is not implemented (only
 commented Supabase configuration and historical references). The Access-protected
 hosted preview is for public visual review only because it points at the live

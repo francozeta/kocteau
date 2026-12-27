@@ -438,7 +438,22 @@ try {
 
   // Mobile details use the real comment dock; the desktop inline composer is hidden.
   const commentDock = b.page.getByRole("navigation", { name: "Comment controls", exact: true });
-  await commentDock.getByLabel("Add a comment to this review", { exact: true }).fill("K1 curator comment");
+  const commentInput = commentDock.getByLabel("Add a comment to this review", { exact: true });
+  try {
+    await commentInput.waitFor({ state: "visible", timeout: 10000 });
+  } catch (error) {
+    console.log("CATALOG_COMMENT_DOM", await b.page.evaluate(() => ({
+      pathname: location.pathname,
+      viewport: innerWidth,
+      mobile: matchMedia("(max-width: 767px)").matches,
+      dock: document.querySelectorAll('nav[aria-label="Comment controls"]').length,
+      input: document.querySelectorAll('input[placeholder="Add a comment…"]').length,
+      desktopComposer: Boolean(document.querySelector("#review-reply-composer")),
+      contextualActions: document.querySelectorAll('button[aria-label="Review actions"]').length,
+    })));
+    throw error;
+  }
+  await commentInput.fill("K1 curator comment");
   const comment = await uiMutation(b.page, reviewApi + "/comments", "POST", () =>
     commentDock.getByRole("button", { name: "Post comment", exact: true }).click());
   assert.equal(comment.comment.author_id, curator.id);
@@ -480,7 +495,8 @@ try {
   // to this context to exercise account switch without issuing a third email.
   await a.page.setViewportSize({ width: 1280, height: 900 });
   await a.page.goto(appUrl + "/track/" + draftEntityId);
-  const profileMenu = a.page.getByRole("button", { name: new RegExp("K1 fixture listener.*" + ordinary.username, "i") });
+  // Scope to the desktop profile trigger; a collapsed sidebar may hide text.
+  const profileMenu = a.page.locator('[data-sidebar="footer"] button[data-sidebar="menu-button"][aria-haspopup="menu"]');
   await profileMenu.click();
   await a.page.getByRole("menuitem", { name: "Log out" }).click();
   await Promise.all([
@@ -502,6 +518,24 @@ try {
   console.log("PASS actual logout; controlled switch to the independently OTP-issued session; no stale prior-account editor state");
 
   console.log("CATALOG_INTEGRATION_PASS: local Supabase Auth/PostgREST/PostgreSQL, real " + browserName + ", runtime " + runtime + ", synthetic provider; no hosted credentials or commercial traffic");
+} catch (error) {
+  for (const ctx of browser?.contexts() ?? []) {
+    for (const page of ctx.pages()) {
+      try {
+        console.log("CATALOG_FAILURE_DOM", await page.evaluate(() => ({
+          pathname: location.pathname,
+          width: innerWidth,
+          mobile: matchMedia("(max-width: 767px)").matches,
+          commentDock: Boolean(document.querySelector('nav[aria-label="Comment controls"]')),
+          commentInput: Boolean(document.querySelector('input[placeholder="Add a comment…"]')),
+          reviewActions: [...document.querySelectorAll('button[aria-label="Review actions"]')].filter((node) => node.getClientRects().length).length,
+          profileTrigger: document.querySelectorAll('[data-sidebar="footer"] button[data-sidebar="menu-button"][aria-haspopup="menu"]').length,
+          editor: Boolean(document.querySelector("#review-title")),
+        })));
+      } catch { /* closed or navigating fixture page */ }
+    }
+  }
+  throw error;
 } finally {
   await browser?.close();
   if (app) {
