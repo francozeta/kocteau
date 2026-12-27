@@ -129,7 +129,29 @@ database tests, official RPC signatures, captured OTP via Mailpit, browser
 Review/Library concurrency and Studio access using actual local
 Auth/PostgREST/Postgres. The Deezer transport is a loopback fixture. No hosted
 project, linked CLI command, external email or production credential is used.
-It does not replace physical-device or authenticated Cloudflare preview tests.
+The matrix pairs Next/Chromium and the built Vinext Worker/WebKit. The latter
+uses the existing Vite plugin's Miniflare/workerd runtime and disposable local
+KV/assets/rate-limit bindings; all outbound service calls are restricted to the
+local Supabase and synthetic provider. It is not a multi-region Cloudflare test.
+
+For the Vinext staged rehearsal, after the fully migrated database checks and
+type generation, reset **only the disposable runner** to the historical schema,
+seed synthetic history, and apply the exact expansion SQL with
+`supabase/scripts/rehearse-catalog-cutover.sh`. The compatible build publishes
+one review before applying the restrictive gate in the same running process;
+the rest of the journeys run post-gate. The last phase rehearses fail-closed
+write suspension in a local SQL transaction (not an actual Worker version
+rollback) and verifies legacy permissions remain denied. The rehearsal does not
+modify migration history manually or target an externally supplied database.
+
+The hosted visual preview remains Access protected but shares the production
+Supabase URL. Do not log in or perform any authenticated action or write there.
+Use the disposable CI for OTP (Mailpit), review and social interactions,
+identity isolation, draft recovery and relationship repair. No active
+WebAuthn implementation exists in tracked application code; historical
+references and commented Auth config are not a passkey flow. Do not add
+another Auth system for K1. Physical Safari and real distributed cache
+invalidation are not established by local WebKit/workerd.
 
 ## Development Workflow
 

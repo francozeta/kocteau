@@ -267,9 +267,17 @@ synthetic schema verifies the three new RPC signatures; remote-only type
 declarations are preserved. The catalog-integration CI gate starts the pinned
 Supabase CLI locally, runs migration tests and checks the official RPC types,
 Mailpit OTP, browser writes and Studio access against the disposable stack.
-Its initial hosted run and isolated cloud authentication remain pending.
-No cloud migration or production change. Release requires a coordinated gate and compatible
-server build, exact preview/auth and cache checks. See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
+The initial official-stack gate passed (43 migrations, 99 TAP tests, real
+Chromium OTP and PostgREST) on `f62c4f6`. Final acceptance extends the isolated
+CI matrix to the Vinext production Worker bundle on local workerd and WebKit,
+covering social writes, draft recovery, identity change, cache invalidation,
+relationship enrichment and staged cutover. Matrix results are pending.
+The tracked app implements email OTP; WebAuthn is not implemented (only
+commented Supabase configuration and historical references). The Access-protected
+hosted preview is for public visual review only because it points at the live
+Supabase project; no authenticated preview writes. No cloud migration or
+production change. Release requires the final gates and explicit approval. See
+the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
 
 ## Next
 

@@ -4,9 +4,16 @@ on:
   pull_request:
     paths:
       - 'supabase/**'
-      - 'apps/web/app/api/reviews/**'
-      - 'apps/web/app/api/entities/library/**'
-      - 'apps/web/app/api/starter/**'
+      - 'apps/web/app/api/**'
+      - 'apps/web/worker/**'
+      - 'apps/web/vite.config.ts'
+      - 'apps/web/cloudflare.config.ts'
+      - 'apps/web/app/providers/**'
+      - 'apps/web/lib/queries/**'
+      - 'apps/web/lib/publication/**'
+      - 'apps/web/queries/**'
+      - 'apps/web/components/profile/**'
+      - 'apps/web/components/shell/**'
       - 'apps/web/lib/catalog/**'
       - 'apps/web/lib/deezer*'
       - 'apps/web/lib/supabase/**'
@@ -15,7 +22,8 @@ on:
       - 'apps/web/components/reviews/**'
       - 'apps/web/components/library/**'
       - 'apps/web/tests/load/verify-catalog-integration.mjs'
-      - 'apps/web/tests/load/fixtures/catalog-integration-upstreams.mjs'
+      - 'apps/web/tests/load/fixtures/catalog-integration-*.mjs'
+      - 'apps/web/package.json'
       - '.github/workflows/catalog-integration.yml'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -30,9 +38,17 @@ concurrency:
 
 jobs:
   local-supabase:
-    name: Local Supabase, OTP and catalog
+    name: Local Supabase · ${{ matrix.runtime }} / ${{ matrix.browser }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: next
+            browser: chromium
+          - runtime: vinext
+            browser: webkit
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -48,7 +64,7 @@ jobs:
       - name: Install isolated browser
         run: |
           npm install --prefix "$RUNNER_TEMP/kocteau-browser" --no-save --no-package-lock playwright@1.64.1
-          "$RUNNER_TEMP/kocteau-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/kocteau-browser/node_modules/.bin/playwright" install --with-deps "${{ matrix.browser }}"
       - name: Start disposable Supabase stack
         run: |
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
@@ -58,10 +74,13 @@ jobs:
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
           pnpm exec supabase migration list --local
           pnpm exec supabase test db --local supabase/tests/database
-      - name: Verify official catalog RPC types and browser journeys
+      - name: Verify official catalog RPC types and prepare staged cutover
         env:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
           NEXT_TELEMETRY_DISABLED: '1'
+          KOCTEAU_RUNTIME: ${{ matrix.runtime }}
+          KOCTEAU_BROWSER: ${{ matrix.browser }}
+          KOCTEAU_DISPOSABLE_CATALOG_REHEARSAL: '1'
         run: |
           set -euo pipefail
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
@@ -79,7 +98,16 @@ jobs:
           test -n "$SUPABASE_SECRET_KEY"
           export NEXT_PUBLIC_SITE_URL="http://localhost:3000"
           export KOCTEAU_GENERATED_TYPES="$RUNNER_TEMP/k1-local.types.ts"
+          if [ "$KOCTEAU_RUNTIME" = vinext ]; then
+            export KOCTEAU_RUNTIME_LAUNCHER="$GITHUB_WORKSPACE/apps/web/tests/load/fixtures/catalog-integration-vinext.mjs"
+            export KOCTEAU_CUTOVER_SCRIPT="$GITHUB_WORKSPACE/supabase/scripts/rehearse-catalog-cutover.sh"
+            bash "$KOCTEAU_CUTOVER_SCRIPT" prepare
+            bash "$KOCTEAU_CUTOVER_SCRIPT" expand
+          fi
           node apps/web/tests/load/verify-catalog-integration.mjs
+          if [ "$KOCTEAU_RUNTIME" = vinext ]; then
+            bash "$KOCTEAU_CUTOVER_SCRIPT" rollback
+          fi
       - name: Stop disposable stack
         if: always()
         run: |
