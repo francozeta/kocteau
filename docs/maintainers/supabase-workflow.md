@@ -121,6 +121,16 @@ new authority functions exist. A legacy rate-limit primary key with duplicate
 scope/identifier pairs stops the migration; resolve that transient history
 explicitly rather than silently deleting rows.
 
+### Isolated catalog CI
+
+The catalog integration workflow runs the pinned Supabase CLI on a disposable
+GitHub runner with the repository migrations and seed fixtures. It verifies
+database tests, official RPC signatures, captured OTP via Mailpit, browser
+Review/Library concurrency and Studio access using actual local
+Auth/PostgREST/Postgres. The Deezer transport is a loopback fixture. No hosted
+project, linked CLI command, external email or production credential is used.
+It does not replace physical-device or authenticated Cloudflare preview tests.
+
 ## Development Workflow
 
 For normal product work:

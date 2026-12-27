@@ -264,7 +264,10 @@ The isolated Next HTTP routes and native DB also passed with simulated auth
 and provider. 420 web tests, typecheck, lint and fixture build passed on the
 first candidate. Official postgres-meta generation on the 43-migration
 synthetic schema verifies the three new RPC signatures; remote-only type
-declarations are preserved. Isolated cloud authentication remains pending.
+declarations are preserved. The catalog-integration CI gate starts the pinned
+Supabase CLI locally, runs migration tests and checks the official RPC types,
+Mailpit OTP, browser writes and Studio access against the disposable stack.
+Its initial hosted run and isolated cloud authentication remain pending.
 No cloud migration or production change. Release requires a coordinated gate and compatible
 server build, exact preview/auth and cache checks. See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
 
