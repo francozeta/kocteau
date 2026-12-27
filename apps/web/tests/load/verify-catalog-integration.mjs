@@ -1,0 +1,584 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const webRoot = resolve(import.meta.dirname, "../..");
+const require = createRequire(resolve(webRoot, "package.json"));
+const { createClient } = require("@supabase/supabase-js");
+const browserName = process.env.KOCTEAU_BROWSER || "chromium";
+const runtime = process.env.KOCTEAU_RUNTIME || "next";
+assert.ok(["chromium", "webkit"].includes(browserName), "unsupported browser");
+assert.ok(["next", "vinext"].includes(runtime), "unsupported runtime");
+const playwright = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE || "playwright");
+const browserType = playwright[browserName];
+const runtimeLauncher = process.env.KOCTEAU_RUNTIME_LAUNCHER;
+if (runtime === "vinext") assert.ok(runtimeLauncher && resolve(runtimeLauncher) === runtimeLauncher,
+  "Vinext requires an explicit isolated local runtime launcher");
+const supabaseUrl = "http://127.0.0.1:54321";
+const appUrl = "http://localhost:3000";
+const mailpit = "http://127.0.0.1:54324";
+const providerPort = 54327;
+const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const secretKey = process.env.SUPABASE_SECRET_KEY;
+
+assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, supabaseUrl, "never use a hosted Data API");
+assert.equal(process.env.NEXT_PUBLIC_SITE_URL, appUrl, "never target a hosted app");
+assert.ok(publicKey && secretKey, "local stack keys required");
+
+const generated = readFileSync(process.env.KOCTEAU_GENERATED_TYPES, "utf8");
+const checkedIn = readFileSync(resolve(webRoot, "lib/supabase/database.types.ts"), "utf8");
+for (const name of ["materialize_catalog_entity", "publish_catalog_review", "set_verified_library_item"]) {
+  const block = (source) => {
+    const match = source.match(new RegExp("^ {6}" + name + ": \\{\\n[\\s\\S]*?^ {6}\\}", "m"));
+    assert.ok(match, "missing generated RPC: " + name);
+    return match[0];
+  };
+  assert.equal(block(generated), block(checkedIn), "official local RPC signature changed: " + name);
+}
+console.log("PASS official local Supabase RPC type signatures");
+
+const admin = createClient(supabaseUrl, secretKey, {
+  auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+});
+const trackId = "991000001", researchId = "991000002", artistId = "991000003", albumId = "991000004", draftId = "991000005", incompleteId = "991000006";
+const providerReads = [];
+const fixtureTitle = (id) => "K1 verified fixture " + id;
+
+const provider = createServer((request, response) => {
+  const url = new URL(request.url, "http://127.0.0.1:" + providerPort);
+  providerReads.push(url.pathname);
+  const [kind, id] = url.pathname.slice(1).split("/");
+  const artist = { id: Number(artistId), name: "K1 synthetic artist", nb_fan: 0 };
+  const album = { id: Number(albumId), title: "K1 synthetic album", release_date: "2019-01-01", record_type: "album" };
+  let body;
+  if (kind === "track" && id) {
+    body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180 };
+  } else if (kind === "artist" && id && url.pathname === "/artist/" + id) {
+    body = { ...artist, id: Number(id) };
+  } else if (kind === "album" && id && url.pathname === "/album/" + id) {
+    body = { ...album, id: Number(id), artist };
+  } else {
+    body = { data: [], total: 0 };
+  }
+  response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+});
+const providerCount = (id) => providerReads.filter((path) => path === "/track/" + id).length;
+
+const env = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(PATH|HOME|LANG|LC_ALL|TZ|CI|NODE_EXTRA_CA_CERTS)$/.test(key))),
+  NODE_ENV: "production",
+  NEXT_PUBLIC_SITE_URL: appUrl,
+  NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publicKey,
+  SUPABASE_SECRET_KEY: secretKey,
+  NEXT_TELEMETRY_DISABLED: "1",
+  KOCTEAU_PERF_LOGS: "0",
+  NODE_OPTIONS: "--import=" + resolve(import.meta.dirname, "fixtures/catalog-integration-upstreams.mjs"),
+};
+const nextBin = require.resolve("next/dist/bin/next");
+let app, browser;
+
+async function build() {
+  const child = spawn(process.execPath, [nextBin, "build"], { cwd: webRoot, env, stdio: "inherit" });
+  const exit = await new Promise((resolveExit, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code) => resolveExit(code));
+  });
+  assert.equal(exit, 0, "isolated production build failed");
+}
+
+async function waitForApp() {
+  for (let i = 0; i < 240; i++) {
+    if (app.exitCode !== null) throw new Error("local Next process exited");
+    try {
+      const res = await fetch("http://127.0.0.1:3000/login", { signal: AbortSignal.timeout(2000) });
+      if (res.ok) return;
+    } catch { /* bounded startup retry */ }
+    await delay(500);
+  }
+  throw new Error("local Next process not ready");
+}
+
+async function createAccount(role) {
+  const email = "k1-" + randomUUID() + "@example.invalid";
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  assert.ifError(error);
+  const id = data.user.id;
+  // Match the public/editor username contract (3–20), not the wider historical DB constraint.
+  const username = "k1_" + (role === "listener" ? "l" : "c") + "_" + id.replaceAll("-", "").slice(0, 10);
+  // Seed authorization only through the disposable database owner, not by
+  // giving service_role an extra product permission to modify profile_roles.
+  assert.match(id, /^[0-9a-f-]{36}$/i);
+  assert.match(username, /^[a-z0-9_]{3,20}$/);
+  assert.ok(role === "listener" || role === "curator");
+  const fixtures = `
+    insert into public.profiles(id,username,display_name,onboarded,taste_onboarded)
+      values ('${id}','${username}','K1 fixture ${role}',true,true)
+      on conflict(id) do update set username=excluded.username,
+      display_name=excluded.display_name,onboarded=true,taste_onboarded=true;
+    ${role === "curator" ? `insert into public.profile_roles(user_id,role) values ('${id}','curator');` : ""}
+  `;
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: fixtures, stdio: ["pipe", "pipe", "pipe"],
+  });
+  return { email, id, username };
+}
+
+async function capturedOtp(email) {
+  for (let i = 0; i < 60; i++) {
+    const res = await fetch(mailpit + "/api/v1/messages", { signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      const data = await res.json();
+      const hit = data.messages?.find((m) => m.To?.some((to) => to.Address === email));
+      if (hit) {
+        const message = await fetch(mailpit + "/api/v1/message/" + encodeURIComponent(hit.ID), { signal: AbortSignal.timeout(2000) });
+        assert.ok(message.ok, "Mailpit message unavailable");
+        const body = await message.json();
+        const code = /<code>\s*(\d{6})\s*<\/code>/i.exec(body.HTML ?? "")
+          || /\b(\d{6})\b/.exec(body.Text ?? "");
+        assert.ok(code, "OTP absent from fixture mail");
+        return code[1]; // never log captured codes or tokens
+      }
+    }
+    await delay(500);
+  }
+  throw new Error("Mailpit did not capture local OTP");
+}
+
+async function context() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || ["data:", "blob:", "about:"].includes(url.protocol)) return route.continue();
+    return route.abort();
+  });
+  return ctx;
+}
+
+async function signIn(account, existing) {
+  const ctx = existing?.ctx ?? await context();
+  const page = existing?.page ?? await ctx.newPage();
+  if (!existing) await page.goto(appUrl + "/login");
+  assert.equal(new URL(page.url()).pathname, "/login");
+  // The isolated auth page has no persistent network activity. Wait for its
+  // first document/assets to settle before interacting; never resend blindly.
+  await page.waitForLoadState("networkidle", { timeout: 15000 });
+  const otpEndpoint = (req) => new URL(req.url()).origin === supabaseUrl &&
+    new URL(req.url()).pathname === "/auth/v1/otp" && req.method() === "POST";
+  let sends = 0, otpStatus = null, failedSends = 0;
+  const onRequest = (req) => { if (otpEndpoint(req)) sends++; };
+  const onResponse = (res) => { if (otpEndpoint(res.request())) otpStatus = res.status(); };
+  const onFailed = (req) => { if (otpEndpoint(req)) failedSends++; };
+  page.on("request", onRequest);
+  page.on("response", onResponse);
+  page.on("requestfailed", onFailed);
+  try {
+    await page.locator("#auth-email").fill(account.email);
+    const [sent] = await Promise.all([
+      page.waitForResponse((res) => otpEndpoint(res.request()), { timeout: 20000 }),
+      page.locator("form button[type=submit]").click(),
+    ]);
+    assert.equal(sent.status(), 200, "local Auth rejected the OTP send");
+    await page.locator("#auth-code").waitFor({ timeout: 20000 });
+    assert.equal(sends, 1, "exactly one OTP send per real login");
+    console.log("PASS local Auth OTP send HTTP 200 and code step visible");
+  } catch (error) {
+    console.log("CATALOG_OTP_DIAGNOSTIC", { sends, otpStatus, failedSends,
+      path: new URL(page.url()).pathname,
+      emailStep: await page.locator("#auth-email").count(),
+      codeStep: await page.locator("#auth-code").count(),
+      invalidField: await page.locator('[aria-invalid="true"]').count(),
+    });
+    throw error;
+  } finally {
+    page.off("request", onRequest);
+    page.off("response", onResponse);
+    page.off("requestfailed", onFailed);
+  }
+  await page.locator("#auth-code").fill(await capturedOtp(account.email));
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.waitForURL((url) => url.pathname !== "/login", { timeout: 30000 });
+  assert.ok((await ctx.cookies()).some((cookie) => cookie.name.includes("auth-token")), "real Supabase session not persisted");
+  return { ctx, page };
+}
+
+async function request(page, path, body, method = body === undefined ? "GET" : "POST") {
+  const result = await page.evaluate(async ({ path, body, method }) => {
+    const response = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let json = null;
+    try { json = await response.json(); } catch { /* test response status separately */ }
+    return { status: response.status, json };
+  }, { path, body, method });
+  return result;
+}
+
+async function sessionToken(ctx) {
+  const cookies = (await ctx.cookies()).filter((c) => /-auth-token(?:\.\d+)?$/.test(c.name));
+  cookies.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  let value = cookies.map((c) => c.value).join("");
+  value = decodeURIComponent(value);
+  if (value.startsWith("base64-")) value = Buffer.from(value.slice(7), "base64url").toString("utf8");
+  const session = JSON.parse(value);
+  assert.ok(session.access_token, "no access token in synthetic session");
+  return session.access_token;
+}
+
+async function entityById(id) {
+  const { data, error } = await admin.from("entities").select("id,title").eq("id", id).single();
+  assert.ifError(error);
+  return data;
+}
+
+function fixtureRows(sql, ...ids) {
+  for (const id of ids) assert.match(id, /^[0-9a-f-]{36}$/i);
+  const query = sql.replace(/\$(\d+)/g, (_, n) => {
+    assert.ok(ids[Number(n) - 1]);
+    return "'" + ids[Number(n) - 1] + "'";
+  });
+  return JSON.parse(execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-X", "-qAt",
+    "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"], {
+    input: "select coalesce(json_agg(q), '[]') from (" + query + ") q;",
+    encoding: "utf8",
+  }));
+}
+
+async function uiMutation(page, path, method, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => new URL(res.url()).pathname === path &&
+      res.request().method() === method, { timeout: 20000 }),
+    action(),
+  ]);
+  assert.equal(response.status(), 200, method + " " + path + " failed");
+  return await response.json();
+}
+
+async function assertReviewRow(reviewId, expected) {
+  const { data, error } = await admin.from("reviews")
+    .select("id,entity_id,author_id,title,body,rating")
+    .eq("id", reviewId).single();
+  assert.ifError(error);
+  for (const [key, value] of Object.entries(expected)) assert.deepEqual(data[key], value, key);
+}
+
+async function showReview(page, reviewId) {
+  await page.goto(appUrl + "/review/" + reviewId);
+  assert.match(new URL(page.url()).pathname, /^\/reviews\//, "canonical review redirect");
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"),
+    "https://kocteau.com" + new URL(page.url()).pathname);
+}
+
+const review = {
+  provider: "deezer", provider_id: trackId, type: "track", title: "Untrusted client label",
+  artist_name: "Untrusted artist", review_title: "K1 fixture review", review_body: "Only my review text", rating: 4.5,
+};
+
+try {
+  await new Promise((done, reject) => {
+    provider.once("error", reject);
+    provider.listen(providerPort, "127.0.0.1", done);
+  });
+  const ordinary = await createAccount("listener");
+  const curator = await createAccount("curator");
+  if (runtime === "next") await build();
+  const runtimeArgs = runtime === "next" ?
+    [nextBin, "start", "-H", "127.0.0.1", "-p", "3000"] : [runtimeLauncher];
+  app = spawn(process.execPath, runtimeArgs, {
+    cwd: webRoot, env, stdio: "inherit", detached: true,
+  });
+  await waitForApp();
+  browser = await browserType.launch();
+
+  const guest = await context();
+  const guestPage = await guest.newPage();
+  await guestPage.goto(appUrl + "/login");
+  assert.equal((await request(guestPage, "/api/reviews", review)).status, 401);
+  await guestPage.goto(appUrl + "/studio/starter");
+  assert.equal(new URL(guestPage.url()).pathname, "/login");
+  await guest.close();
+  console.log("PASS guest write and Studio denied");
+
+  const a = await signIn(ordinary);
+
+
+  const beforeCold = providerCount(trackId);
+  const first = await request(a.page, "/api/reviews", { ...review, actor: curator.id });
+  assert.equal(first.status, 200, "cold review failed: " + first.status + " " + first.json?.code);
+  const entityId = first.json?.entityId;
+  assert.ok(entityId && first.json?.reviewId, "committed identity missing");
+  assert.equal(providerCount(trackId) - beforeCold, 1, "cold requires one verified provider transport");
+  assert.deepEqual(await entityById(entityId), { id: entityId, title: fixtureTitle(trackId) });
+  console.log("PASS cold review: actual PostgREST, verified provider metadata and stable UUID");
+  const cutover = process.env.KOCTEAU_CUTOVER_SCRIPT;
+  if (cutover) {
+    assert.equal(resolve(cutover), cutover, "cutover script must use an absolute path");
+    await showReview(a.page, first.json.reviewId);
+    execFileSync("bash", [cutover, "gate"], { cwd: webRoot, stdio: "inherit", timeout: 120000 });
+    await showReview(a.page, first.json.reviewId);
+    await assertReviewRow(first.json.reviewId, { entity_id: entityId, author_id: ordinary.id });
+    console.log("PASS compatible runtime wrote before gate; gate applied in same runtime");
+  }
+
+  // Create a separate entity through the actual write path. It is not a review
+  // yet, so recovering an anonymous draft does not interfere with duplicate tests.
+  const preparedDraft = await request(a.page, "/api/entities/library", {
+    entity: { provider: "deezer", provider_id: draftId, type: "track", title: "Draft fixture" },
+    active: true, itemType: "library",
+  });
+  assert.equal(preparedDraft.status, 200);
+  const draftEntityId = preparedDraft.json.entityId;
+  const bContext = await context();
+  const draftPage = await bContext.newPage();
+  await draftPage.goto(appUrl + "/track/" + draftEntityId);
+  assert.match(new URL(draftPage.url()).pathname, /^\/tracks\//);
+  await draftPage.getByRole("button", { name: "Review track", exact: true }).click();
+  const draftTitle = "K1 anonymous draft", draftBody = "Draft survives real OTP session";
+  await draftPage.locator("#review-title").fill(draftTitle);
+  await draftPage.locator("#review-body").fill(draftBody);
+  await draftPage.getByRole("radio", { name: "4 stars", exact: true }).press("Space");
+  await draftPage.getByRole("button", { name: "Publish", exact: true }).click();
+  await draftPage.waitForURL((url) => url.pathname === "/login");
+  const draftBefore = await draftPage.evaluate(() => JSON.parse(localStorage.getItem("kocteau:pending-review-draft")));
+  assert.equal(draftBefore.title, draftTitle);
+  assert.equal(draftBefore.body, draftBody);
+  assert.equal(draftBefore.rating, 4);
+  assert.equal(draftBefore.selection.entity_id, draftEntityId);
+  const b = await signIn(curator, { ctx: bContext, page: draftPage });
+  await b.page.locator("#review-title").waitFor({ state: "visible" });
+  assert.equal(await b.page.locator("#review-title").inputValue(), draftTitle);
+  assert.equal(await b.page.locator("#review-body").inputValue(), draftBody);
+  const draftPublished = await uiMutation(b.page, "/api/reviews", "POST", () =>
+    b.page.getByRole("button", { name: "Publish", exact: true }).click());
+  await b.page.waitForFunction(() => !localStorage.getItem("kocteau:pending-review-draft"));
+  await assertReviewRow(draftPublished.reviewId, { entity_id: draftEntityId, author_id: curator.id,
+    title: draftTitle, body: draftBody, rating: 4 });
+  assert.notEqual(await sessionToken(a.ctx), await sessionToken(b.ctx), "sessions must differ");
+  console.log("PASS two isolated real OTP sessions; guest draft restored after OTP, preserved identity and cleared after commit");
+
+  const b2 = await b.ctx.newPage();
+  await b2.goto(appUrl);
+  const library = { entity: { provider: "deezer", provider_id: trackId, type: "track", title: "Stale browser label" }, active: true, itemType: "library" };
+  const beforeWarm = providerCount(trackId);
+  const saves = await Promise.all([request(b.page, "/api/entities/library", library), request(b2, "/api/entities/library", library)]);
+  assert.deepEqual(saves.map((x) => x.status), [200, 200]);
+  assert.ok(saves.every((x) => x.json?.entityId === entityId), "save changed identity");
+  const duplicate = await Promise.all([request(b.page, "/api/reviews", review), request(b2, "/api/reviews", review)]);
+  assert.deepEqual(duplicate.map((x) => x.status).sort(), [200, 409]);
+  assert.equal(providerCount(trackId), beforeWarm, "warm writes must not consult provider");
+  const saved = await admin.from("entity_library_items").select("entity_id,user_id")
+    .eq("entity_id", entityId).eq("user_id", curator.id);
+  assert.ifError(saved.error);
+  assert.equal(saved.data.length, 1);
+  const reviews = await admin.from("reviews").select("entity_id,author_id").eq("entity_id", entityId);
+  assert.ifError(reviews.error);
+  assert.deepEqual(reviews.data.map((x) => x.author_id).sort(), [ordinary.id, curator.id].sort());
+  console.log("PASS two-tab concurrency: one saved association, one review per actual actor, zero warm provider calls");
+
+  const token = await sessionToken(a.ctx);
+  const denial = await fetch(supabaseUrl + "/rest/v1/entities?id=eq." + entityId, {
+    method: "PATCH", headers: { apikey: publicKey, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Unauthorized metadata" }),
+  });
+  assert.ok([401, 403].includes(denial.status), "direct listener metadata update must be denied");
+  assert.equal((await entityById(entityId)).title, fixtureTitle(trackId));
+  console.log("PASS actual PostgREST role cannot alter the shared catalog");
+
+  assert.equal((await a.page.goto(appUrl + "/studio/starter")).status(), 404);
+  assert.equal((await request(a.page, "/api/starter/research", { provider_id: researchId })).status, 403);
+  const studioPage = await b.page.goto(appUrl + "/studio/starter");
+  assert.equal(studioPage.status(), 200);
+  assert.match(await b.page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+  const research = await request(b.page, "/api/starter/research", { provider_id: researchId });
+  assert.ok([200, 202].includes(research.status), "curator materialization failed: " + research.status);
+  const studioEntity = await admin.from("entities").select("id,title")
+    .eq("provider", "deezer").eq("type", "track").eq("provider_id", researchId).single();
+  assert.ifError(studioEntity.error);
+  assert.equal(studioEntity.data.title, fixtureTitle(researchId));
+  console.log("PASS real Studio role separation and catalog materialization (provider fixture; background enrichment not asserted)");
+
+  // Legacy incomplete catalog row is a synthetic DB-owner fixture, not a
+  // product bypass. Warm write must preserve it; only explicit Studio research
+  // is allowed to invoke the existing enrichment path to repair relations.
+  const incompleteUuid = randomUUID();
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: `insert into public.entities(id,provider,provider_id,type,title,artist_name)
+      values ('${incompleteUuid}','deezer','${incompleteId}','track','${fixtureTitle(incompleteId)}','K1 synthetic artist');`,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const warmIncomplete = providerCount(incompleteId);
+  const incompleteSave = await request(a.page, "/api/entities/library", {
+    entity: { provider: "deezer", provider_id: incompleteId, type: "track", title: "Untrusted browser name" },
+    active: true, itemType: "library",
+  });
+  assert.equal(incompleteSave.status, 200);
+  assert.equal(incompleteSave.json.entityId, incompleteUuid);
+  assert.equal(providerCount(incompleteId), warmIncomplete, "incomplete warm write must not fetch provider");
+  const repair = await request(b.page, "/api/starter/research", { provider_id: incompleteId });
+  assert.ok([200, 202].includes(repair.status));
+  let repaired = null;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const result = await admin.from("entities").select("id,artist_id,parent_album_id,title").eq("id", incompleteUuid).single();
+    assert.ifError(result.error);
+    if (result.data.artist_id && result.data.parent_album_id) { repaired = result.data; break; }
+    await delay(250);
+  }
+  assert.ok(repaired, "Studio research did not repair legacy relation through existing enrichment path");
+  assert.equal(repaired.id, incompleteUuid);
+  assert.equal(repaired.title, fixtureTitle(incompleteId));
+  const retained = await admin.from("entity_library_items").select("entity_id").eq("entity_id", incompleteUuid).eq("user_id", ordinary.id);
+  assert.ifError(retained.error); assert.deepEqual(retained.data, [{ entity_id: incompleteUuid }]);
+  console.log("PASS incomplete legacy row: warm save preserves UUID without provider; existing explicit Studio research repairs relations and preserves association");
+
+  const originalReviewId = first.json.reviewId;
+  const reviewApi = "/api/reviews/" + originalReviewId;
+  const edited = { review_title: "K1 revised review", review_body: "Original identity, new text", rating: 3.5 };
+  await showReview(b.page, originalReviewId); // prime the canonical public review in a different session
+  await b.page.getByText(review.review_title, { exact: true }).first().waitFor();
+  assert.equal((await request(b.page, reviewApi, edited, "PATCH")).status, 403);
+  assert.equal((await request(b.page, reviewApi, undefined, "DELETE")).status, 403);
+
+  await a.page.goto(appUrl + "/track/" + entityId);
+  await a.page.getByRole("button", { name: "Edit review", exact: true }).click();
+  assert.equal(await a.page.locator("#review-title").inputValue(), review.review_title);
+  await a.page.locator("#review-title").fill(edited.review_title);
+  await a.page.locator("#review-body").fill(edited.review_body);
+  await a.page.getByRole("radio", { name: "4 stars", exact: true }).press("Space");
+  await a.page.getByRole("radio", { name: "4 stars", exact: true }).press("ArrowLeft");
+  await uiMutation(a.page, reviewApi, "PATCH", () => a.page.getByRole("button", { name: "Save", exact: true }).click());
+  await assertReviewRow(originalReviewId, { id: originalReviewId, entity_id: entityId, author_id: ordinary.id,
+    title: edited.review_title, body: edited.review_body, rating: edited.rating });
+  await b.page.reload();
+  await b.page.getByText(edited.review_title, { exact: true }).first().waitFor();
+  console.log("PASS cross-session canonical invalidation after UI edit; identity preserved; non-owner edit/delete denied");
+
+  const likeButton = b.page.getByRole("button", { name: "Like this review", exact: true }).first();
+  const liked = await uiMutation(b.page, reviewApi + "/like", "POST", () => likeButton.click());
+  assert.equal(liked.liked, true);
+  await b.page.getByRole("button", { name: "Unlike this review", exact: true }).first().waitFor();
+  const likes = fixtureRows("select user_id from public.review_likes where review_id=$1", originalReviewId);
+  assert.deepEqual(likes, [{ user_id: curator.id }]);
+  await showReview(a.page, originalReviewId);
+  await a.page.getByRole("button", { name: "Like this review", exact: true }).first().waitFor();
+
+  // Mobile details use the real comment dock; the desktop inline composer is hidden.
+  const commentDock = b.page.getByRole("navigation", { name: "Comment controls", exact: true });
+  const commentInput = commentDock.getByLabel("Add a comment to this review", { exact: true });
+  try {
+    await commentInput.waitFor({ state: "visible", timeout: 10000 });
+  } catch (error) {
+    console.log("CATALOG_COMMENT_DOM", await b.page.evaluate(() => ({
+      pathname: location.pathname,
+      viewport: innerWidth,
+      mobile: matchMedia("(max-width: 767px)").matches,
+      dock: document.querySelectorAll('nav[aria-label="Comment controls"]').length,
+      input: document.querySelectorAll('input[placeholder="Add a comment…"]').length,
+      desktopComposer: Boolean(document.querySelector("#review-reply-composer")),
+      contextualActions: document.querySelectorAll('button[aria-label="Review actions"]').length,
+    })));
+    throw error;
+  }
+  await commentInput.fill("K1 curator comment");
+  const comment = await uiMutation(b.page, reviewApi + "/comments", "POST", () =>
+    commentDock.getByRole("button", { name: "Post comment", exact: true }).click());
+  assert.equal(comment.comment.author_id, curator.id);
+  assert.equal(comment.commentsCount, 1);
+  await a.page.reload();
+  await a.page.getByText("K1 curator comment", { exact: true }).first().waitFor();
+  const others = await request(a.page, reviewApi + "/comments");
+  assert.equal(others.json.comments.find((item) => item.id === comment.comment.id).is_owner, false);
+  const own = await request(b.page, reviewApi + "/comments");
+  assert.equal(own.json.comments.find((item) => item.id === comment.comment.id).is_owner, true);
+  console.log("PASS real mobile comment and like, cross-session reads and ownership");
+
+  const profileResponse = await b.page.goto(appUrl + "/u/" + ordinary.username);
+  assert.equal(profileResponse?.status(), 200, "valid fixture profile route must render");
+  const followButton = b.page.getByRole("button", { name: "Follow profile", exact: true });
+  await followButton.waitFor({ state: "visible", timeout: 10000 });
+  const follow = await uiMutation(b.page, "/api/profiles/" + ordinary.id + "/follow", "POST", () => followButton.click());
+  assert.equal(follow.following, true);
+  assert.equal(follow.followerId, curator.id);
+  assert.equal(follow.followingId, ordinary.id);
+  const follows = fixtureRows("select follower_id,following_id from public.profile_follows where follower_id=$1 and following_id=$2", curator.id, ordinary.id);
+  assert.deepEqual(follows, [{ follower_id: curator.id, following_id: ordinary.id }]);
+  await b.page.getByRole("button", { name: "Unfollow profile", exact: true }).waitFor();
+  console.log("PASS real browser like/comment/follow, persisted actor isolation and cross-session reads");
+
+  await showReview(a.page, originalReviewId);
+  await a.page.getByRole("button", { name: "Review actions", exact: true }).first().click();
+  await a.page.getByRole("button", { name: "Delete review", exact: true }).click();
+  await uiMutation(a.page, reviewApi, "DELETE", () =>
+    a.page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click());
+  const deleted = await admin.from("reviews").select("id").eq("id", originalReviewId);
+  assert.ifError(deleted.error); assert.equal(deleted.data.length, 0);
+  const legacy = await b.page.goto(appUrl + "/review/" + originalReviewId);
+  assert.equal(legacy.status(), 404, "deleted canonical review must disappear across sessions");
+  assert.deepEqual(await entityById(entityId), { id: entityId, title: fixtureTitle(trackId) });
+  const survivors = await admin.from("reviews").select("author_id").eq("entity_id", entityId);
+  assert.ifError(survivors.error); assert.deepEqual(survivors.data, [{ author_id: curator.id }]);
+  console.log("PASS UI delete invalidates public review; unrelated review and catalog UUID remain");
+
+  // Log out using the actual UI. The second session was independently issued
+  // through OTP and remains active. Transfer only its app-origin session cookie
+  // to this context to exercise account switch without issuing a third email.
+  await a.page.setViewportSize({ width: 1280, height: 900 });
+  await a.page.goto(appUrl + "/track/" + draftEntityId);
+  // Scope to the desktop profile trigger; a collapsed sidebar may hide text.
+  const profileMenu = a.page.locator('[data-sidebar="footer"] button[data-sidebar="menu-button"][aria-haspopup="menu"]');
+  await profileMenu.click();
+  await a.page.getByRole("menuitem", { name: "Log out" }).click();
+  await Promise.all([
+    a.page.waitForURL((url) => url.pathname === "/login"),
+    a.page.getByRole("alertdialog").getByRole("button", { name: "Log out", exact: true }).click(),
+  ]);
+  assert.ok(!(await a.ctx.cookies()).some((cookie) => /-auth-token(?:\.\d+)?$/.test(cookie.name)));
+  assert.equal((await request(a.page, "/api/reviews", review)).status, 401);
+  await a.page.goto(appUrl + "/track/" + draftEntityId);
+  await a.page.getByRole("button", { name: "Review track", exact: true }).waitFor();
+  assert.equal(await a.page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+  const issuedCookies = (await b.ctx.cookies()).filter((cookie) => /-auth-token(?:\.\d+)?$/.test(cookie.name));
+  await a.ctx.addCookies(issuedCookies);
+  await a.page.reload();
+  await a.page.getByRole("button", { name: "Edit review", exact: true }).waitFor();
+  await a.page.getByRole("button", { name: "Edit review", exact: true }).click();
+  assert.equal(await a.page.locator("#review-title").inputValue(), draftTitle);
+  assert.equal(await a.page.locator("#review-body").inputValue(), draftBody);
+  console.log("PASS actual logout; controlled switch to the independently OTP-issued session; no stale prior-account editor state");
+
+  console.log("CATALOG_INTEGRATION_PASS: local Supabase Auth/PostgREST/PostgreSQL, real " + browserName + ", runtime " + runtime + ", synthetic provider; no hosted credentials or commercial traffic");
+} catch (error) {
+  for (const ctx of browser?.contexts() ?? []) {
+    for (const page of ctx.pages()) {
+      try {
+        console.log("CATALOG_FAILURE_DOM", await page.evaluate(() => ({
+          pathname: location.pathname,
+          width: innerWidth,
+          mobile: matchMedia("(max-width: 767px)").matches,
+          commentDock: Boolean(document.querySelector('nav[aria-label="Comment controls"]')),
+          commentInput: Boolean(document.querySelector('input[placeholder="Add a comment…"]')),
+          reviewActions: [...document.querySelectorAll('button[aria-label="Review actions"]')].filter((node) => node.getClientRects().length).length,
+          profileTrigger: document.querySelectorAll('[data-sidebar="footer"] button[data-sidebar="menu-button"][aria-haspopup="menu"]').length,
+          editor: Boolean(document.querySelector("#review-title")),
+        })));
+      } catch { /* closed or navigating fixture page */ }
+    }
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  if (app) {
+    try { process.kill(-app.pid, "SIGTERM"); } catch { /* already exited */ }
+    if (app.exitCode === null) await Promise.race([new Promise((done) => app.once("exit", done)), delay(5000)]);
+    if (app.exitCode === null) try { process.kill(-app.pid, "SIGKILL"); } catch { /* already exited */ }
+  }
+  provider.closeAllConnections();
+  await new Promise((done) => provider.close(done));
+}

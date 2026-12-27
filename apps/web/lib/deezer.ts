@@ -20,6 +20,7 @@ export type DeezerTrackResult = {
   album_title?: string | null;
   album_deezer_url?: string | null;
   album_record_type?: string | null;
+  album_release_date?: string | null;
   cover_url: string | null;
   deezer_url: string | null;
   release_date?: string | null;
@@ -223,6 +224,7 @@ function mapDeezerTrack(
     album_title: options.album_title ?? item.album?.title ?? null,
     album_deezer_url: options.album_deezer_url ?? item.album?.link ?? null,
     album_record_type: options.album_record_type ?? item.album?.record_type ?? null,
+    album_release_date: item.album?.release_date ?? null,
     cover_url: item.album?.cover_medium ?? item.album?.cover ?? options.cover_url ?? null,
     deezer_url: item.link ?? null,
     release_date: item.release_date ?? item.album?.release_date ?? null,

@@ -3,7 +3,10 @@
 ## Entry Points
 
 - Composition: `app-shell.tsx`, `app-sidebar.tsx`, `header.tsx`, `mobile-bottom-bar.tsx`.
-- Route state: `route-header-context.tsx`.
+- Route state: `route-header-context.tsx`. The compact canonical Review path
+  `/reviews/<slug-short-id>` keeps the existing contextual header and mobile
+  comment dock, just as the older Review detail routes did. The `/reviews` list
+  does not mount detail controls.
 - Navigation: `nav-*`; loading geometry: `route-loading-skeletons.tsx`.
 - The Query provider receives the server viewer ID and retains one account's
   cache at a time. Account changes clear the old queries/mutations and replace

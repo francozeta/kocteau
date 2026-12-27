@@ -1,7 +1,8 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
-import { getDeezerTrack, isDeezerProviderId } from "@/lib/deezer";
+import { isDeezerProviderId } from "@/lib/deezer";
+import { setVerifiedLibraryItem } from "@/lib/catalog/write-authority";
 import { buildEntityCanonicalPath } from "@/lib/seo-routes";
 import { supabaseServer } from "@/lib/supabase/server";
 import { entityLibraryMutationSchema } from "@/lib/validation/schemas";
@@ -42,47 +43,6 @@ export async function GET(req: Request) {
   );
 }
 
-async function resolveEntityId(
-  supabase: Awaited<ReturnType<typeof supabaseServer>>,
-  entity: {
-    id: string | null;
-    provider: "deezer";
-    provider_id: string;
-    type: "track";
-    title: string;
-    artist_name: string | null;
-    cover_url: string | null;
-    deezer_url: string | null;
-  },
-) {
-  const lookup = () => supabase.from("entities").select("id")
-    .eq("provider", entity.provider).eq("type", entity.type)
-    .eq("provider_id", entity.provider_id).maybeSingle();
-  const existing = await lookup();
-  if (existing.error) throw new Error("Catalog temporarily unavailable.");
-  if (existing.data) {
-    if (entity.id && entity.id !== existing.data.id) throw new Error("Track identity does not match.");
-    return existing.data.id;
-  }
-  if (entity.id) throw new Error("Track identity does not match.");
-
-  // Only resolve unknown catalog entries. Do not overwrite existing metadata
-  // with a client payload; the canonical provider supplies new metadata.
-  const track = await getDeezerTrack(entity.provider_id, { throwOnError: true });
-  if (!track) throw new Error("Track temporarily unavailable.");
-  const inserted = await supabase.from("entities").upsert({
-    provider: track.provider, provider_id: track.provider_id, type: track.type,
-    title: track.title, artist_name: track.artist_name, cover_url: track.cover_url,
-    deezer_url: track.deezer_url,
-  }, { onConflict: "provider,type,provider_id", ignoreDuplicates: true }).select("id").maybeSingle();
-  if (inserted.error) throw new Error("We could not save this track right now.");
-  if (inserted.data) return inserted.data.id;
-  // A concurrent insert won the uniqueness race.
-  const winner = await lookup();
-  if (winner.error || !winner.data) throw new Error("We could not save this track right now.");
-  return winner.data.id;
-}
-
 export async function POST(req: Request) {
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getUser();
@@ -108,26 +68,28 @@ export async function POST(req: Request) {
   }
 
   try {
-    const entityId = await resolveEntityId(supabase, parsed.data.entity);
-    const { data, error } = await supabase.rpc("set_entity_library_item", {
-      p_active: parsed.data.active,
-      p_entity_id: entityId,
-      p_item_type: parsed.data.itemType,
-      p_source: parsed.data.source,
-    });
-
+    const { data, error } = await setVerifiedLibraryItem(auth.user.id, parsed.data);
     if (error) {
-      const status = error.code === "42501" ? 401 : 400;
-
-      return NextResponse.json(
-        { error: error.message, code: error.code ?? null },
-        { status },
-      );
+      if ((error.code === "CATALOG_UNAVAILABLE" || error.code === "WRITE_UNAVAILABLE")) {
+        return NextResponse.json({ error: error.message, code: error.code },
+          { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
+      }
+      if (error.code === "P0429") {
+        return NextResponse.json({ error: "Too many requests. Please try again.", code: "RATE_LIMITED" },
+          { status: 429, headers: { "Retry-After": String(Math.max(1, Number(error.details) || 60)) } });
+      }
+      const status = error.code === "42501" ? 401 : error.code === "P0409" ? 409 : 400;
+      return NextResponse.json({ error: error.message, code: error.code ?? null }, { status });
     }
 
     const result = Array.isArray(data) ? data[0] : data;
+    if (!result || (parsed.data.active && !result.entity_id)) {
+      return NextResponse.json({ error: "Could not confirm the library change. Try again.", code: "WRITE_UNAVAILABLE" },
+        { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const entityId = result.entity_id;
 
-    revalidateTag(`entity:${entityId}`, "max");
+    if (entityId) revalidateTag(`entity:${entityId}`, "max");
     revalidateTag(
       `entity-provider:${parsed.data.entity.provider}:${parsed.data.entity.type}:${parsed.data.entity.provider_id}`,
       "max",

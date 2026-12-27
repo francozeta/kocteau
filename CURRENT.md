@@ -251,6 +251,38 @@ Forced origin failures may still record React error `419`. Covered canonical
 identity failures now show Retry in the local matrix; this does not claim a fix
 for `419`, legacy/provider policies or the separate private wait in #265.
 
+## Catalog authority candidate
+
+[PR #347](https://github.com/francozeta/kocteau/pull/347) is a draft. The candidate
+retains UUIDs and UI, shares verified
+materialization across Reviews, Library and Studio, and closes legacy browser
+write paths with a separate migration gate. Fixed attempt and committed-write
+quotas reuse the existing limiter. PostgreSQL 17.12 verified the 41 historical
+migrations plus both candidates, on historical and live-shaped limiter keys,
+including four races and related entity/job uniqueness in synthetic data.
+The isolated Next HTTP routes and native DB also passed with simulated auth
+and provider. 420 web tests, typecheck, lint and fixture build passed on the
+first candidate. Official postgres-meta generation on the 43-migration
+synthetic schema verifies the three new RPC signatures; remote-only type
+declarations are preserved. The catalog-integration CI gate starts the pinned
+Supabase CLI locally, runs migration tests and checks the official RPC types,
+Mailpit OTP, browser writes and Studio access against the disposable stack.
+The initial official-stack gate passed (43 migrations, 99 TAP tests, real
+Chromium OTP and PostgREST) on `f62c4f6`. Final acceptance extends the isolated
+CI matrix to the Vinext production Worker bundle on local workerd and WebKit,
+covering social writes, draft recovery, identity change, cache invalidation,
+relationship enrichment and staged cutover. Both runtimes reached the mobile
+Review comment flow and exposed a pre-existing compact-route mismatch: the
+header and comment dock expected the older three-segment route. The candidate
+restores existing detail controls for the compact path without redesign. Full
+matrix rerun is pending.
+The tracked app implements email OTP; WebAuthn is not implemented (only
+commented Supabase configuration and historical references). The Access-protected
+hosted preview is for public visual review only because it points at the live
+Supabase project; no authenticated preview writes. No cloud migration or
+production change. Release requires the final gates and explicit approval. See
+the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
+
 ## Next
 
 Complete the focused Home reliability PR and its preview/failure recovery gates.

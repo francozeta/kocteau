@@ -26,7 +26,7 @@ export type EntityLibraryMutationInput = {
 
 export type EntityLibraryMutationResult = {
   ok: boolean;
-  entityId: string;
+  entityId: string | null;
   itemType: EntityLibraryItemType;
   active: boolean;
   savedAt: string | null;
