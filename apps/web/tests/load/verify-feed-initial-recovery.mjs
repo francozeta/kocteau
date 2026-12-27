@@ -17,7 +17,7 @@ const fixture = await startJourneyFixture({ recommendedFeed: true, secondViewer:
 const base = "http://localhost:3000";
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    /^(?:PATH|HOME|LD_LIBRARY_PATH|PLAYWRIGHT_BROWSERS_PATH|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/.test(key))),
+    /^(?:CI|PNPM_HOME|PATH|HOME|LD_LIBRARY_PATH|PLAYWRIGHT_BROWSERS_PATH|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/.test(key))),
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "isolated-fixture-key",
   SUPABASE_SECRET_KEY: "isolated-fixture-service-only",
