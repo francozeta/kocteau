@@ -1,5 +1,16 @@
 # Current Project State
 
+## Discovery validated cache candidate
+
+Local candidate scopes validated JSON admission to Discovery. Raw HTTP 200
+provider errors and malformed envelopes no longer enter its cache; successful
+resource TTLs and retry budgets are unchanged. The pinned vinext local cache
+fixture preserves 14/16 cold reads/writes, zero warm origin reads or writes,
+and recovers a partial fast lane via explicit retry. Expired entries refresh
+in the foreground (simulated 1 → 43 ms first fast response); do not claim
+identical stale-while-revalidate behavior. Hosted Worker/KV and representative
+latency remain unverified. No deployment or UI change.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,
