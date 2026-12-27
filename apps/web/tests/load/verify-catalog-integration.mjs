@@ -165,9 +165,41 @@ async function signIn(account, existing) {
   const page = existing?.page ?? await ctx.newPage();
   if (!existing) await page.goto(appUrl + "/login");
   assert.equal(new URL(page.url()).pathname, "/login");
-  await page.locator("#auth-email").fill(account.email);
-  await page.locator("form button[type=submit]").click();
-  await page.locator("#auth-code").waitFor({ timeout: 20000 });
+  // The isolated auth page has no persistent network activity. Wait for its
+  // first document/assets to settle before interacting; never resend blindly.
+  await page.waitForLoadState("networkidle", { timeout: 15000 });
+  const otpEndpoint = (req) => new URL(req.url()).origin === supabaseUrl &&
+    new URL(req.url()).pathname === "/auth/v1/otp" && req.method() === "POST";
+  let sends = 0, otpStatus = null, failedSends = 0;
+  const onRequest = (req) => { if (otpEndpoint(req)) sends++; };
+  const onResponse = (res) => { if (otpEndpoint(res.request())) otpStatus = res.status(); };
+  const onFailed = (req) => { if (otpEndpoint(req)) failedSends++; };
+  page.on("request", onRequest);
+  page.on("response", onResponse);
+  page.on("requestfailed", onFailed);
+  try {
+    await page.locator("#auth-email").fill(account.email);
+    const [sent] = await Promise.all([
+      page.waitForResponse((res) => otpEndpoint(res.request()), { timeout: 20000 }),
+      page.locator("form button[type=submit]").click(),
+    ]);
+    assert.equal(sent.status(), 200, "local Auth rejected the OTP send");
+    await page.locator("#auth-code").waitFor({ timeout: 20000 });
+    assert.equal(sends, 1, "exactly one OTP send per real login");
+    console.log("PASS local Auth OTP send HTTP 200 and code step visible");
+  } catch (error) {
+    console.log("CATALOG_OTP_DIAGNOSTIC", { sends, otpStatus, failedSends,
+      path: new URL(page.url()).pathname,
+      emailStep: await page.locator("#auth-email").count(),
+      codeStep: await page.locator("#auth-code").count(),
+      invalidField: await page.locator('[aria-invalid="true"]').count(),
+    });
+    throw error;
+  } finally {
+    page.off("request", onRequest);
+    page.off("response", onResponse);
+    page.off("requestfailed", onFailed);
+  }
   await page.locator("#auth-code").fill(await capturedOtp(account.email));
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.waitForURL((url) => url.pathname !== "/login", { timeout: 30000 });
