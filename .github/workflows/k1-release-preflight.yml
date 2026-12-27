@@ -1,4 +1,4 @@
-name: K1 protected release preflight
+name: K1 protected Session Pooler preflight
 on:
   push:
     branches: [chore/k1-release-preflight]
@@ -41,7 +41,7 @@ jobs:
     if: github.repository == 'francozeta/kocteau' && github.ref == 'refs/heads/chore/k1-release-preflight'
     needs: connectivity
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 20
     environment: K1-Preflight
     steps:
       - name: Checkout only the accepted candidate
@@ -49,7 +49,7 @@ jobs:
         with:
           ref: 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
           persist-credentials: false
-      - name: Install verified official CLI and backup recipient
+      - name: Install verified CLI, PostgreSQL client image and certificates
         shell: bash
         run: |
           set -euo pipefail
@@ -59,6 +59,9 @@ jobs:
           echo "36d87b7fe6b4bcfe89ac47a4354e526cff22480224de426d7b370f6934556976  $RUNNER_TEMP/k1-cli.tar.gz" | sha256sum -c
           tar -xzf "$RUNNER_TEMP/k1-cli.tar.gz" -C "$RUNNER_TEMP/k1-bin" supabase-go
           "$RUNNER_TEMP/k1-bin/supabase-go" --version
+          curl --fail --silent --show-error --location --max-time 30 https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt -o "$RUNNER_TEMP/k1-supabase-ca.crt"
+          echo "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7  $RUNNER_TEMP/k1-supabase-ca.crt" | sha256sum -c
+          docker pull docker.io/library/postgres@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934 >/dev/null
           cat > "$RUNNER_TEMP/k1-recipient.pem" <<'PEM'
           -----BEGIN CERTIFICATE-----
           MIIELTCCApWgAwIBAgIUV34rdZOUIjk11hTXLr8BRO07oKgwDQYJKoZIhvcNAQEL
@@ -90,15 +93,40 @@ jobs:
       - name: Read-only production preflight and encrypted logical backup
         shell: bash
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           umask 077
-          test -n "$SUPABASE_ACCESS_TOKEN" || { echo 'Missing scoped temporary environment secret'; exit 1; }
-          unset SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
+          test -n "$SUPABASE_DB_URL" || { echo 'Missing K1-Preflight SUPABASE_DB_URL secret'; exit 1; }
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
+          unset PGPASSWORD PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS PGSSLROOTCERT
           cli="$RUNNER_TEMP/k1-bin/supabase-go"
           private="$RUNNER_TEMP/k1-private"
-          ref=ytxilnlmvioccfaomizi
+          pgimage='docker.io/library/postgres@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934'
+          export PGHOST=aws-1-sa-east-1.pooler.supabase.com PGPORT=5432 PGDATABASE=postgres PGUSER=postgres.ytxilnlmvioccfaomizi
+          export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/k1-supabase-ca.crt" PGCONNECT_TIMEOUT=12
+          # Validate the whole secret without ever printing it. Reject a different project or arbitrary parameters.
+          if ! python3 - >"$private/password" 2>"$private/validate-url.log" <<'PY'
+          import os, urllib.parse as u
+          raw=os.environ["SUPABASE_DB_URL"]
+          p=u.urlsplit(raw)
+          assert raw == raw.strip() and p.scheme in ("postgresql","postgres")
+          assert p.hostname == os.environ["PGHOST"] and p.port == 5432
+          assert p.username == os.environ["PGUSER"] and p.path == "/postgres"
+          assert not p.fragment and (not p.query or p.query in ("sslmode=require","sslmode=verify-full"))
+          pw=u.unquote(p.password or "",errors="strict")
+          assert pw and pw not in ("[YOUR-DATABASE-PASSWORD]","YOUR-DATABASE-PASSWORD","[YOUR-PASSWORD]") and not any(ord(c)<32 or ord(c)==127 for c in pw)
+          assert not any(c in (p.password or "") for c in ("@","/","?","#"))
+          assert not __import__('re').search(r'%(?![0-9A-Fa-f]{2})', p.password or '')
+          print(pw,end="")
+          PY
+          then echo 'K1_URL_INVALID: expected Kocteau session pooler on 5432 with an encoded database password'; exit 1; fi
+          export PGPASSWORD="$(cat "$private/password")"
+          rm -f "$private/password"
+          unset SUPABASE_DB_URL
+          # PGPASSWORD is kept in environment, never included in CLI arguments.
+          dburl="postgresql://$PGUSER@$PGHOST:$PGPORT/$PGDATABASE"
+          echo 'K1_SESSION_TARGET_VALIDATED'
           test "$(git rev-parse HEAD)" = 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
           run_safely() {
             name="$1"; shift
@@ -132,15 +160,20 @@ jobs:
               exit 1
             fi
           }
-          run_safely link "$cli" link --project-ref "$ref" --agent no
-          test "$(cat supabase/.temp/project-ref)" = "$ref"
-          run_safely history "$cli" migration list --linked --agent no
-          run_safely dry "$cli" db push --linked --dry-run --agent no
+          run_safely postgres_login docker run --rm --network host \
+            -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+            -e PGSSLROOTCERT=/supabase-ca.crt -v "$PGSSLROOTCERT:/supabase-ca.crt:ro" \
+            --entrypoint psql "$pgimage" -X -Atq -v ON_ERROR_STOP=1 -w \
+            -c "BEGIN READ ONLY; SELECT 'K1_POSTGRES_LOGIN_PASS' WHERE current_database() = 'postgres' AND current_user = 'postgres' AND to_regclass('supabase_migrations.schema_migrations') IS NOT NULL; ROLLBACK;"
+          grep -Fxq 'K1_POSTGRES_LOGIN_PASS' "$private/postgres_login.log"
+          echo 'K1_POSTGRES_LOGIN_PASS: authenticated PostgreSQL with verified TLS'
+          run_safely history "$cli" migration list --db-url "$dburl" --agent no
+          run_safely dry "$cli" db push --db-url "$dburl" --dry-run --agent no
           python3 - "$private/history.log" "$private/dry.log" <<'PY'
           import pathlib, re, sys
           local = sorted(p.name.split('_', 1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
-          text = pathlib.Path(sys.argv[1]).read_text()
-          rows = re.findall(r'^\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
+          text = re.sub(r'\x1b\[[0-9;]*m', '', pathlib.Path(sys.argv[1]).read_text()).replace('`','')
+          rows = re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
           assert [a for a,b in rows] == local and len(local) == 43, 'Unexpected local history'
           assert [b for a,b in rows if b] == local[:41], 'Remote history differs'
           assert [a for a,b in rows if not b] == local[41:], 'Unexpected pending migrations'
@@ -148,24 +181,35 @@ jobs:
           expected = ['20261227024932_catalog_authoritative_writes.sql','20261227024938_catalog_write_gate.sql']
           assert all(x in dry for x in expected), 'Dry-run did not list both planned migrations'
           assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b', dry))) == expected, 'Unexpected dry-run migration'
-          print('K1_LINKED_DRY_RUN_PASS: 41 remote migrations, exactly 2 pending')
+          print('K1_SESSION_DRY_RUN_PASS: 41 remote migrations, exactly 2 pending')
           PY
-          # Back up exactly the affected public data/schema and migration history.
-          # No auth/storage contents, no restore or write against the remote.
-          run_safely schema "$cli" db dump --linked --schema public --file "$private/public-schema.sql" --agent no
-          run_safely data "$cli" db dump --linked --schema public --data-only --use-copy --file "$private/public-data.sql" --agent no
-          run_safely history_schema "$cli" db dump --linked --schema supabase_migrations --file "$private/history-schema.sql" --agent no
-          run_safely history_data "$cli" db dump --linked --schema supabase_migrations --data-only --use-copy --file "$private/history-data.sql" --agent no
-          for f in public-schema.sql public-data.sql history-schema.sql history-data.sql; do test -s "$private/$f"; done
+          # Native pg_dump preserves one snapshot across public and migration history.
+          # CLI v2.109.1's Docker dump does not pass PGSSLROOTCERT; use verified TLS explicitly.
+          # Only public schema/data and migration history. No Auth/Storage contents.
+          # The pinned transient client is not a database service; entrypoint is pg_dump.
+          if ! timeout 160 docker run --rm --network host \
+            -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+            -e PGSSLROOTCERT=/supabase-ca.crt \
+            -v "$PGSSLROOTCERT:/supabase-ca.crt:ro" \
+            --entrypoint pg_dump "$pgimage" --format=custom --schema=public --schema=supabase_migrations --no-password \
+            > "$private/k1-backup.dump" 2>"$private/dump.log"; then
+            echo '::error::K1 verified TLS pg_dump failed; raw output withheld.'
+            exit 1
+          fi
+          unset PGPASSWORD
+          test -s "$private/k1-backup.dump"
+          timeout 90 docker run --rm --network none --interactive --entrypoint pg_restore "$pgimage" --list < "$private/k1-backup.dump" > "$private/backup.list" 2>"$private/restore-list.log"
           for t in entities artists reviews entity_library_items; do
-            grep -Eq "CREATE TABLE( IF NOT EXISTS)? (\"public\"\.)?\"?$t\"?" "$private/public-schema.sql"
-            grep -Eq "^COPY (\"public\"\.)?\"?$t\"?" "$private/public-data.sql"
+            grep -Eq " TABLE public $t " "$private/backup.list"
+            grep -Eq " TABLE DATA public $t " "$private/backup.list"
           done
-          grep -q 'schema_migrations' "$private/history-data.sql"
+          grep -Eq ' TABLE DATA supabase_migrations schema_migrations ' "$private/backup.list"
+          # Read/decompress the entire archive, without connecting to any database.
+          timeout 90 docker run --rm --network none --interactive --entrypoint pg_restore "$pgimage" --file=/dev/null < "$private/k1-backup.dump" >"$private/restore-check.log" 2>&1
           (
             cd "$private"
-            sha256sum public-schema.sql public-data.sql history-schema.sql history-data.sql > SHA256SUMS
-            tar -czf k1-backup.tar.gz SHA256SUMS public-schema.sql public-data.sql history-schema.sql history-data.sql
+            sha256sum k1-backup.dump backup.list > SHA256SUMS
+            tar -czf k1-backup.tar.gz SHA256SUMS k1-backup.dump backup.list
           )
           openssl cms -encrypt -binary -aes-256-gcm -in "$private/k1-backup.tar.gz" -outform DER -out "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms" "$RUNNER_TEMP/k1-recipient.pem"
           test -s "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms"
