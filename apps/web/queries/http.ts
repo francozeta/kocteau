@@ -1,7 +1,7 @@
 export class FetchJsonError extends Error {
   status: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, readonly recoverable = false) {
     super(message);
     this.name = "FetchJsonError";
     this.status = status;
@@ -41,6 +41,7 @@ export async function fetchJsonResponse<T>(input: string, init?: RequestInit) {
         ? fallbackMessage
         : "We couldn't load that data right now.",
       response.status,
+      !!payload && typeof payload === "object" && "recoverable" in payload && payload.recoverable === true,
     );
   }
 

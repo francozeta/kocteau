@@ -123,6 +123,22 @@ Check first load, a missing profile, account switching, menu history, and retry 
 a slow connection . Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
 
+## Feed recovery candidate
+
+K1 and KV binding hotfix #348 are deployed; the documentation-only #349 remains
+independent. A transient authenticated feed failure was reproduced in isolated
+Vinext/workerd and mobile WebKit: the server rendered a manual retry state,
+which remained paused after origin recovery. An open-tab transition from
+`fba08ac` to `2f41fc2` navigated successfully; physical Brave/iOS suspension
+and the first white frame are not reproduced. This separate candidate permits
+one automatic recovery only for classified transient initial For You failures,
+with no retry chain, polling, permission change or public cache admission.
+428 unit tests, typecheck and focused lint pass. Seven mobile WebKit journeys
+on isolated Vinext/workerd confirm the read budget and manual recovery; a
+denied refresh retains cards in the real QueryClient test. The final
+refetch-on-remount guard is included in CI replay. No production deployment;
+see the [Feed recovery contract](apps/web/components/feed/README.md#integration-recovery-and-measurement).
+
 ## Public catalog stabilization — 2026-12-19
 
 [Track reviews first](./.plan/track-reviews-first.md) shipped in [#328](https://github.com/francozeta/kocteau/pull/328).

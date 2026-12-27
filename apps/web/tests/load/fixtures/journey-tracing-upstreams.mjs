@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -121,6 +121,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     fail: false,
     failTable: null,
     failRequest: null,
+    recommendedFeedFailures: [],
     failureStatus: 503,
     identityMode: "normal",
     extraEntities: [],
@@ -205,6 +206,21 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       return;
     }
 
+    if (recommendedFeed && table === "get_recommended_feed_bundle") {
+      const failure = state.recommendedFeedFailures.shift();
+      if (failure) {
+        res.writeHead(failure.status).end(JSON.stringify({
+          code: failure.code, message: "Isolated synthetic recommendation failure",
+        }));
+        return;
+      }
+      res.end(JSON.stringify(reviews.slice(0, 8).map((review) => ({
+        ...review, recommendation_score: 1, recommendation_reason: "popular_recent",
+        viewer_has_liked: viewer?.id === authUser.id,
+        viewer_has_bookmarked: false,
+      }))));
+      return;
+    }
     let rows =
       table === "reviews"
         ? reviews

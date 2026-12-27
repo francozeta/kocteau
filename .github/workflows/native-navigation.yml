@@ -3,6 +3,8 @@ name: Native navigation
 on:
   pull_request:
     paths:
+      - 'apps/web/components/feed/**'
+      - 'apps/web/queries/feed.ts'
       - 'apps/web/components/reviews/**'
       - 'apps/web/components/music/**'
       - 'apps/web/lib/queries/**'
@@ -58,6 +60,10 @@ jobs:
         run: |
           export KOCTEAU_PLAYWRIGHT_MODULE="$RUNNER_TEMP/kocteau-browser/node_modules/playwright"
           node apps/web/tests/load/compare-editor-bytes.mjs
+      - name: Verify isolated For You initial failure recovery
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+        run: node apps/web/tests/load/verify-feed-initial-recovery.mjs
       - name: Observe public production scripts
         if: ${{ github.event_name == 'push' || contains(github.event.pull_request.body, '[compare-editor-bytes]') }}
         continue-on-error: true

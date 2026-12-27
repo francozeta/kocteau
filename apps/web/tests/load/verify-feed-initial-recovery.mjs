@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { startJourneyFixture } from "./fixtures/journey-tracing-upstreams.mjs";
+
+// The fixture and real built Worker communicate only with loopback. Never
+// import credentials, contact the hosted project, or write to real accounts.
+const webRoot = resolve(import.meta.dirname, "../..");
+const root = resolve(webRoot, "../..");
+const require = createRequire(webRoot + "/package.json");
+const { createServerClient } = require("@supabase/ssr");
+const { webkit } = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE || "playwright");
+const fixture = await startJourneyFixture({ recommendedFeed: true, secondViewer: true });
+const base = "http://localhost:3000";
+const env = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(?:PATH|HOME|LD_LIBRARY_PATH|PLAYWRIGHT_BROWSERS_PATH|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/.test(key))),
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "isolated-fixture-key",
+  SUPABASE_SECRET_KEY: "isolated-fixture-service-only",
+  NEXT_PUBLIC_SITE_URL: base,
+  NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: "0",
+  NEXT_PUBLIC_SENTRY_DSN: "",
+  NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0",
+  NEXT_TELEMETRY_DISABLED: "1",
+};
+const calls = () => fixture.state.readQueries.filter(({table}) => table === "get_recommended_feed_bundle").length;
+const transient = { status: 503, code: "57014" };
+const denied = { status: 403, code: "42501" };
+const disguisedDenial = { status: 503, code: "42501" };
+const unknown = { status: 503, code: "UNKNOWN" };
+
+let child, browser, output = "";
+try {
+  child = spawn(process.execPath, [resolve(webRoot, "tests/load/fixtures/catalog-integration-vinext.mjs")], {
+    env, cwd: root, detached: true, stdio: ["ignore", "pipe", "pipe"],
+  });
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => {
+    output = (output + chunk).slice(-40_000);
+  });
+  const deadline = Date.now() + 300_000;
+  while (!output.includes("PASS local Vinext production Worker bundle")) {
+    if (child.exitCode !== null || Date.now() >= deadline) throw new Error(output);
+    await delay(200);
+  }
+  browser = await webkit.launch();
+  async function session(token) {
+    let cookies = [];
+    const auth = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+      cookies: { getAll: () => cookies, setAll: (next) => { cookies = next; } },
+    });
+    const { error } = await auth.auth.setSession({ access_token: token, refresh_token: "isolated-refresh-token" });
+    assert.equal(error, null);
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (["127.0.0.1", "localhost"].includes(url.hostname) || url.protocol === "about:")
+        return route.continue();
+      // No telemetry or asset requests may leave the isolated browser.
+      return route.fulfill({ status: 204 });
+    });
+    await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: base, sameSite: "Lax" })));
+    return context;
+  }
+  const review = (page) => page.getByText("Fixture review 1", { exact: true }).first();
+  const unavailable = (page) => page.getByRole("alert").filter({ hasText: "Reviews unavailable" });
+  async function returnFromOtherView(page) {
+    await page.getByRole("button", { name: "For You", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Trending", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("view") === "top-rated");
+    await page.getByRole("button", { name: "Trending", exact: true }).click();
+    await page.getByRole("menuitem", { name: "For You", exact: true }).click();
+    await page.waitForURL(url => url.pathname === "/" && !url.searchParams.has("view"));
+  }
+  async function run(label, failures, expected, healthy, { revisit = false, token = fixture.accessToken } = {}) {
+    fixture.state.recommendedFeedFailures = [...failures];
+    const before = calls();
+    const context = await session(token);
+    const page = await context.newPage();
+    const responses = [];
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname === "/api/feed") responses.push(response);
+    });
+    try {
+      const document = await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+      assert.equal(document.status(), 200);
+      await (healthy ? review(page) : unavailable(page)).waitFor({ timeout: 20_000 });
+      // Longer than normal client retry delay. Focus, persisted pageshow and a
+      // view round-trip must not recreate the one-shot recovery.
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      });
+      if (revisit) {
+        await returnFromOtherView(page);
+        await (healthy ? review(page) : unavailable(page)).waitFor({ timeout: 10_000 });
+      }
+      await delay(5_500);
+      assert.equal(calls() - before, expected, label + " upstream read budget");
+      const initialFeedResponses = responses.filter(r => !new URL(r.url()).searchParams.has("view"));
+      assert.equal(initialFeedResponses.length, expected - 1, label + " browser recovery budget");
+      for (const response of initialFeedResponses) {
+        assert.equal((await response.allHeaders())["cache-control"], "private, no-store");
+      }
+      if (!healthy) {
+        fixture.state.recommendedFeedFailures = [];
+        await page.getByRole("button", { name: "Try again", exact: true }).click();
+        await review(page).waitFor({ timeout: 15_000 });
+        assert.equal(calls() - before, expected + 1, label + " manual recovery budget");
+      }
+      console.log("PASS " + label + ": " + expected + " initial recommendation reads; manual retry only after failure");
+    } finally {
+      await context.close();
+    }
+  }
+  await run("healthy initial feed", [], 1, true, { revisit: true });
+  await run("transient then healthy", [transient], 2, true, { revisit: true });
+  await run("persistent transient", [transient, transient], 2, false, { revisit: true });
+  await run("transient then denied", [transient, denied], 2, false);
+  await run("denied initial feed", [denied], 1, false, { revisit: true });
+  await run("masked denial with 503", [disguisedDenial], 1, false);
+  await run("unclassified 503", [unknown], 1, false, { token: fixture.secondAccessToken });
+} catch (error) {
+  console.error(output.slice(-8_000));
+  throw error;
+} finally {
+  await browser?.close();
+  if (child && child.exitCode === null) {
+    const done = once(child, "exit");
+    try { process.kill(-child.pid, "SIGTERM"); } catch {}
+    await Promise.race([done, delay(5_000)]);
+    if (child.exitCode === null) try { process.kill(-child.pid, "SIGKILL"); } catch {}
+  }
+  await fixture.close();
+}
