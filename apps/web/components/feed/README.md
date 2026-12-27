@@ -28,7 +28,11 @@ read errors offer manual retry; a cached successful list survives failed refresh
 
 The authenticated feed requests reviews only. Do not mount a starter shelf or
 request starter picks. Keep the signed-in shell when profile data is unavailable.
-A failed initial read offers manual retry without starting a second request on mount.
+A failed initial For You read allows at most one automatic recovery only for a
+classified transient recommendation RPC failure. The recovery consumes the
+server render's one-shot claim and cannot enter the normal client retry loop.
+Denials, unknown errors, and other initial views retain manual retry. Keep
+previously loaded cards and do not retry on focus/remount after failure.
 Test the three menu options, Back and an empty result on a narrow viewport. The
 historical primary-render fixture predates the move from /feed to / and is not
 an acceptance test for this screen.
@@ -83,7 +87,10 @@ See [stage evidence](../../../../.plan/authenticated-feed-read-bundle.md).
 Only a missing `get_recommended_feed_bundle` function (`PGRST202`/`42883` with
 that function named in the error) uses the bounded Latest compatibility path.
 Other RPC failures propagate to the existing HTTP 503/private-no-store recovery
-boundary; they do not trigger extra catalog reads or analytics writes.
+boundary with a coarse recoverable flag (no upstream details). A normal client
+retry requires this explicit flag and waits five seconds; a failed SSR read
+gets at most one client read with retries disabled. No additional catalog
+reads or analytics writes are performed on failure.
 Private flags remain outside public card data and shared caches.
 
 `perf:feed:verify` waits for both local apps without warming their authenticated

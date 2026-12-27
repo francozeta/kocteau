@@ -141,7 +141,9 @@ if (faultFile) {
       assert.equal(response.status, 503);
       assert.equal(response.headers.get("cache-control"), "private, no-store");
       assert.equal(response.headers.get("retry-after"), "5");
-      assert.equal((await response.json()).feed, undefined);
+      const errorBody = await response.json();
+      assert.equal(errorBody.feed, undefined);
+      assert.equal(errorBody.recoverable, mode === "unavailable");
       const attempts = trace("candidate").length - before;
       assert.equal(attempts, expectedCalls);
       failures.push({

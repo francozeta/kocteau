@@ -24,6 +24,8 @@ type FeedReviewListViewer = {
 type FeedReviewListProps = {
   view: FeedView;
   initialPage?: FeedBundleQueryData | null;
+  initialRecovery?: boolean;
+  claimInitialRecovery?: () => boolean;
   isAuthenticated: boolean;
   viewer: FeedReviewListViewer;
   enablePagination?: boolean;
@@ -38,6 +40,8 @@ const minimumReadDwellMs = 1200;
 export default function FeedReviewList({
   view,
   initialPage,
+  initialRecovery = false,
+  claimInitialRecovery,
   isAuthenticated,
   viewer,
   enablePagination = true,
@@ -47,11 +51,14 @@ export default function FeedReviewList({
   const reviewNodeRefs = useRef(new Map<string, HTMLDivElement>());
   const trackedReadThresholdsRef = useRef(new Set<string>());
   const reviewVisibleSinceRef = useRef(new Map<string, number>());
-  const [retried, setRetried] = useState(false);
-  const paused = initialPage === null && !retried;
+  const [recoveredView, setRecoveredView] = useState<FeedView | null>(null);
+  const paused = initialPage === null && recoveredView !== view;
   const feedQuery = useInfiniteQuery({
-    enabled: !paused,
     ...feedInfiniteQueryOptions(view),
+    enabled: !paused,
+    // An initial server failure has already consumed the first attempt.
+    // The explicit recovery must not enter TanStack's normal retry loop.
+    ...(paused ? { retry: false } : {}),
     ...(initialPage
       ? {
           initialData: {
@@ -61,8 +68,19 @@ export default function FeedReviewList({
         }
       : {}),
   });
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } =
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending, isFetching, refetch } =
     feedQuery;
+  const recover = useCallback(() => {
+    void refetch({ cancelRefetch: false }).then((result) => {
+      if (paused && result.isSuccess) setRecoveredView(view);
+    });
+  }, [refetch, paused, view]);
+
+  useEffect(() => {
+    if (!initialRecovery || !paused || !claimInitialRecovery?.()) return;
+    // Keep previously successful cards, including an already in-flight read.
+    if (!data && !isFetching) recover();
+  }, [initialRecovery, paused, claimInitialRecovery, data, isFetching, recover]);
   const reviews = useMemo(() => {
     const seen = new Set<string>();
 
@@ -321,19 +339,16 @@ export default function FeedReviewList({
     };
   }, [enablePagination, fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  if (!data && (paused || feedQuery.isError)) {
+  if (!data && (paused || feedQuery.isError) && !isFetching && !initialRecovery) {
     return (
       <div role="alert" className="flex items-center justify-center gap-3 py-12 text-sm">
         Reviews unavailable
-        <Button variant="outline" size="sm" onClick={() => {
-          if (paused) setRetried(true);
-          else void feedQuery.refetch();
-        }}>Try again</Button>
+        <Button variant="outline" size="sm" onClick={recover}>Try again</Button>
       </div>
     );
   }
 
-  if (isPending) {
+  if (isPending || (!data && (isFetching || initialRecovery))) {
     return (
       <div aria-busy="true" aria-label="Loading feed">
         <FeedReviewStackSkeleton signedIn={isAuthenticated} />

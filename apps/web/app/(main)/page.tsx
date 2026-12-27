@@ -6,7 +6,7 @@ import { getCurrentUserId, getCurrentViewerProfile } from "@/lib/auth/server";
 import { getAuthenticatedFeedView } from "@/lib/feed-view";
 import { createPageMetadata } from "@/lib/metadata";
 import { measureServerTask } from "@/lib/perf";
-import { getFeedPageBundle } from "@/lib/queries/feed";
+import { canRecoverFeedRead, getFeedPageBundle } from "@/lib/queries/feed";
 
 export const dynamic = "force-dynamic";
 
@@ -32,18 +32,21 @@ export default async function FeedPage({
   }
 
   const activeView = getAuthenticatedFeedView(params.view);
-  const { feedPage, viewerProfile } = await measureServerTask(
+  const { feedPage, canRecover, viewerProfile } = await measureServerTask(
     "getAuthenticatedFeedData",
     async () => {
       const feedPagePromise = getFeedPageBundle(userId, activeView, {
         includeActiveUsers: false,
-      }).catch(() => null);
+      }).then(
+        (feedPage) => ({ feedPage, canRecover: false }),
+        (error: unknown) => ({ feedPage: null, canRecover: canRecoverFeedRead(error) }),
+      );
       const viewerProfilePromise = getCurrentViewerProfile();
-      const [feedPage, viewerProfile] = await Promise.all([
+      const [feed, viewerProfile] = await Promise.all([
         feedPagePromise,
         viewerProfilePromise,
       ]);
-      return { feedPage, viewerProfile };
+      return { ...feed, viewerProfile };
     },
     { route: "/", view: activeView },
   );
@@ -64,6 +67,7 @@ export default async function FeedPage({
       <AuthenticatedFeedSurface
         initialView={activeView}
         initialPage={feedData}
+        initialRecovery={canRecover}
         viewer={viewerProfile}
       />
     </>
