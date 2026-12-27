@@ -1,19 +1,5 @@
 # Current Project State
 
-## Catalog authority candidate
-
-Local branch `fix/catalog-write-authority` retains UUIDs and UI, shares verified
-materialization across Reviews, Library and Studio, and closes legacy browser
-write paths with a separate migration gate. Fixed attempt and committed-write
-quotas reuse the existing limiter. PostgreSQL 17.12 verified the 41 historical
-migrations plus both candidates, on historical and live-shaped limiter keys,
-including four races and related entity/job uniqueness in synthetic data.
-The isolated Next HTTP routes and native DB also passed with simulated auth
-and provider. 420 web tests, typecheck, lint and fixture build pass; live
-Supabase type generation and authenticated preview remain pending. No cloud migration,
-push or production change. Release requires coordinated gate and compatible
-server build, exact preview/auth and cache checks. See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
-
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,
@@ -264,6 +250,23 @@ recovery plan; raw reports remain ignored.
 Forced origin failures may still record React error `419`. Covered canonical
 identity failures now show Retry in the local matrix; this does not claim a fix
 for `419`, legacy/provider policies or the separate private wait in #265.
+
+## Catalog authority candidate
+
+[PR #347](https://github.com/francozeta/kocteau/pull/347) is a draft. The candidate
+retains UUIDs and UI, shares verified
+materialization across Reviews, Library and Studio, and closes legacy browser
+write paths with a separate migration gate. Fixed attempt and committed-write
+quotas reuse the existing limiter. PostgreSQL 17.12 verified the 41 historical
+migrations plus both candidates, on historical and live-shaped limiter keys,
+including four races and related entity/job uniqueness in synthetic data.
+The isolated Next HTTP routes and native DB also passed with simulated auth
+and provider. 420 web tests, typecheck, lint and fixture build passed on the
+first candidate. Official postgres-meta generation on the 43-migration
+synthetic schema verifies the three new RPC signatures; remote-only type
+declarations are preserved. Isolated cloud authentication remains pending.
+No cloud migration or production change. Release requires a coordinated gate and compatible
+server build, exact preview/auth and cache checks. See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
 
 ## Next
 

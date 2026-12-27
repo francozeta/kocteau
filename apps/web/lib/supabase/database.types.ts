@@ -1806,10 +1806,10 @@ export type Database = {
       is_starter_curator: { Args: never; Returns: boolean }
       materialize_catalog_entity: {
         Args: {
-          p_provider: string
-          p_type: Database["public"]["Enums"]["entity_type"]
-          p_provider_id: string
           p_catalog: Json
+          p_provider: string
+          p_provider_id: string
+          p_type: Database["public"]["Enums"]["entity_type"]
         }
         Returns: string
       }
@@ -1821,14 +1821,14 @@ export type Database = {
       publish_catalog_review: {
         Args: {
           p_actor: string
+          p_catalog?: Json
+          p_is_pinned?: boolean
           p_provider: string
-          p_type: Database["public"]["Enums"]["entity_type"]
           p_provider_id: string
           p_rating: number
-          p_review_title?: string
           p_review_body?: string
-          p_is_pinned?: boolean
-          p_catalog?: Json
+          p_review_title?: string
+          p_type: Database["public"]["Enums"]["entity_type"]
         }
         Returns: {
           entity_id: string
@@ -1933,18 +1933,18 @@ export type Database = {
       }
       set_verified_library_item: {
         Args: {
-          p_actor: string
-          p_provider_id: string
           p_active: boolean
-          p_source: string
-          p_expected_id?: string
+          p_actor: string
           p_catalog?: Json
+          p_expected_id?: string
+          p_provider_id: string
+          p_source: string
         }
         Returns: {
-          entity_id: string | null
-          item_type: string
           active: boolean
-          created_at: string | null
+          created_at: string
+          entity_id: string
+          item_type: string
         }[]
       }
       sync_entity_tags_from_starter_track: {

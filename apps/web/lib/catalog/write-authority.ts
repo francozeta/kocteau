@@ -32,7 +32,14 @@ export function publishCatalogReview(actor: string, review: CreateReviewInput) {
 }
 
 export function setVerifiedLibraryItem(actor: string, input: EntityLibraryMutationInput) {
-  return withVerifiedCatalog(
+  // PostgreSQL RETURNS TABLE does not expose row nullability to the type generator.
+  // Removing a missing item intentionally returns null identity and timestamp.
+  return withVerifiedCatalog<{
+    active: boolean;
+    created_at: string | null;
+    entity_id: string | null;
+    item_type: string;
+  }[]>(
     (catalog) => supabaseAdmin().rpc("set_verified_library_item", {
       p_actor: actor,
       p_provider_id: input.entity.provider_id,
