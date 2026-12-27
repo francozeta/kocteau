@@ -1,0 +1,38 @@
+name: K1 release connectivity preflight
+on:
+  push:
+    branches: [chore/k1-release-preflight]
+    paths: ['.github/workflows/k1-release-preflight.yml']
+permissions:
+  contents: read
+concurrency:
+  group: k1-release-preflight
+  cancel-in-progress: false
+jobs:
+  connectivity:
+    if: github.repository == 'francozeta/kocteau' && github.ref == 'refs/heads/chore/k1-release-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check exact candidate and SQL
+        uses: actions/checkout@v6
+        with:
+          ref: 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
+          persist-credentials: false
+      - name: Verify approved hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
+          sha256sum -c <<'EOF'
+          8701897fc556bac046cccc2c361917b4756829a096aeb5c4756e0bb18c410807  supabase/migrations/20261227024932_catalog_authoritative_writes.sql
+          cb3b16c9bd482a7654d7e58d6a6d3ab8c18dda27eb7b1e0c8d49330d56b1bc6d  supabase/migrations/20261227024938_catalog_write_gate.sql
+          EOF
+      - name: Test PostgreSQL network without a credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          host=aws-1-sa-east-1.pooler.supabase.com
+          getent ahostsv4 "$host" >/dev/null
+          timeout 12 bash -c 'exec 3<>"/dev/tcp/$1/5432"; exec 3>&-; exec 3<&-' _ "$host"
+          echo 'K1_POOLER_CONNECTIVITY_PASS (DNS + TCP only; no login or SQL)'
