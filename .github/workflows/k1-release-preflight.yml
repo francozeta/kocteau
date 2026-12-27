@@ -1,4 +1,4 @@
-name: K1 protected Session Pooler preflight
+name: K1 production stage 1 - expansion ONLY
 on:
   push:
     branches: [chore/k1-release-preflight]
@@ -37,7 +37,7 @@ jobs:
           timeout 12 bash -c 'exec 3<>"/dev/tcp/$1/5432"; exec 3>&-; exec 3<&-' _ "$host"
           echo 'K1_POOLER_CONNECTIVITY_PASS (DNS + TCP only; no login or SQL)'
 
-  backup-and-dry-run:
+  expansion-only:
     if: github.repository == 'francozeta/kocteau' && github.ref == 'refs/heads/chore/k1-release-preflight'
     needs: connectivity
     runs-on: ubuntu-24.04
@@ -49,7 +49,7 @@ jobs:
         with:
           ref: 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
           persist-credentials: false
-      - name: Install verified CLI, PostgreSQL client image and certificates
+      - name: Install verified CLI, PostgreSQL client image and CA
         shell: bash
         run: |
           set -euo pipefail
@@ -62,35 +62,17 @@ jobs:
           curl --fail --silent --show-error --location --max-time 30 https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt -o "$RUNNER_TEMP/k1-supabase-ca.crt"
           echo "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7  $RUNNER_TEMP/k1-supabase-ca.crt" | sha256sum -c
           docker pull docker.io/library/postgres@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934 >/dev/null
-          cat > "$RUNNER_TEMP/k1-recipient.pem" <<'PEM'
-          -----BEGIN CERTIFICATE-----
-          MIIELTCCApWgAwIBAgIUV34rdZOUIjk11hTXLr8BRO07oKgwDQYJKoZIhvcNAQEL
-          BQAwJjEkMCIGA1UEAwwbS29jdGVhdSBLMSBiYWNrdXAgcmVjaXBpZW50MB4XDTI2
-          MTIyNzE2MzMwMFoXDTM2MTIyNDE2MzMwMFowJjEkMCIGA1UEAwwbS29jdGVhdSBL
-          MSBiYWNrdXAgcmVjaXBpZW50MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKC
-          AYEAhcui3zYL4mgE0qkdqt9uifRlLT9PsNzfvgZA8F3X95QEnSiz+6BAtJDZK17z
-          Mq/pKaxCBZAOSz15+WKMJy4NdCz51LGTkriqa9SLnNPjPznMP0iULPXHQijywB7x
-          rEBvmvd1dAG6BkU8XPxZO1233enDoRRa+omGDTBAaWrtsLWH7K/ghC8EhOip6yhb
-          vW0fRxs9owBiIPA2GabnwYBvhfOcZw5UEhxCMeO8ncn4hokotyB5S/enLonHCZw7
-          aTSJA/zs7lEcDdhYIyIjeaAbOs8eyKTsnFYF2xp14QQoHfG1ZqFOJvY16hAEucmq
-          Lzwsk/sUeu1NAkNPNj+0LC+XWVHuOOj6Cc/iOzIDaAbip5hLB/boTyNM98MONseq
-          eCQCv4u2Xh+DjNrk8tSAXqrwQTsie16fm28lg95ez4Q5F+Vhf1FOe8aElWtAovD/
-          Y5311vLqTlm5xGy/5JtOWaA4v0wtrlJW0xfBiWECS3Bk/HgcavN2tFyMZCWeAn0G
-          f5ZlAgMBAAGjUzBRMB0GA1UdDgQWBBS5WKMfRPL+esg7+alC/IVTxlRwNDAfBgNV
-          HSMEGDAWgBS5WKMfRPL+esg7+alC/IVTxlRwNDAPBgNVHRMBAf8EBTADAQH/MA0G
-          CSqGSIb3DQEBCwUAA4IBgQBwX69RMQuINyPg/NclvCIVdEGboj++Oqcu+etWK8RQ
-          7NQK/88Mne0xBkPSNQklQ3NENahMmybVS+x5o9evPdx8eJGE0hp7zU/aipqFLOCk
-          qjQEpbHQbFA6FmrhAbfNhsP8/q7e+cs83pc+rbTlNFfEyy7HLiXeAU1KaeBzHVay
-          U5mhNFqEx3788evOhq5KZcKyc506IAMVnhMnSVvT/0k6l6AoUR1Az0nFq+tXCmHs
-          gIi+ZtZc4vkIYiGM9Ub+FmZwmYhDmsvTtcF1hVKv9A6/oVbRwp3OfUa0Uc8W8EX6
-          7ADINqL9ROQMNB5miF+NfUxSC+okVaPSasZTu12ZoBnE1XV7ssW9Dgxpcnpknibf
-          zai6SViI7PASguhjsBkbSfpneBqMbSx6e82JjH3S/oRCDSAKoJn4/7pZxdH7P4Q4
-          SX0+BIhTQjWP1P6CEm2MfWepkgvve7jHoaLtGDMGOa8ur6zGN8j0mmh8PCWorjQp
-          FMn7XX2BP+8cafXvIuJgjXw=
-          -----END CERTIFICATE-----
-          PEM
-          echo "2681d2b26d6548fa06d3ec908e8fd38136aaa044c4eb7a8080a8a9f072f4a5e1  $RUNNER_TEMP/k1-recipient.pem" | sha256sum -c
-      - name: Read-only production preflight and encrypted logical backup
+      - name: Confirm PR and base before DB access
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/francozeta/kocteau/git/ref/heads/main --jq '.object.sha')" = fba08accbddccab8aee17bdaee24ce2e0f64c530
+          test "$(gh api repos/francozeta/kocteau/pulls/347 --jq '.head.sha')" = 0abd8a3480f890e6fd8a5ecd1bd4471b0c12f191
+          test "$(gh api repos/francozeta/kocteau/pulls/347 --jq '.state')" = open
+          echo 'K1_STAGE1_GITHUB_TARGET_PASS'
+      - name: Apply exact production expansion ONLY and verify history
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -167,64 +149,51 @@ jobs:
             -c "BEGIN READ ONLY; SELECT 'K1_POSTGRES_LOGIN_PASS' WHERE current_database() = 'postgres' AND current_user = 'postgres' AND to_regclass('supabase_migrations.schema_migrations') IS NOT NULL; ROLLBACK;"
           grep -Fxq 'K1_POSTGRES_LOGIN_PASS' "$private/postgres_login.log"
           echo 'K1_POSTGRES_LOGIN_PASS: authenticated PostgreSQL with verified TLS'
+          # Both hashes are pinned. Remove only the gate file from this disposable checkout.
+          sha256sum -c <<'EOF'
+          8701897fc556bac046cccc2c361917b4756829a096aeb5c4756e0bb18c410807  supabase/migrations/20261227024932_catalog_authoritative_writes.sql
+          cb3b16c9bd482a7654d7e58d6a6d3ab8c18dda27eb7b1e0c8d49330d56b1bc6d  supabase/migrations/20261227024938_catalog_write_gate.sql
+          EOF
+          mv supabase/migrations/20261227024938_catalog_write_gate.sql "$private/withheld-gate.sql"
+          test "$(find supabase/migrations -maxdepth 1 -name '*.sql' | wc -l)" = 42
+          test ! -e supabase/migrations/20261227024938_catalog_write_gate.sql
+          run_pg() {
+            run_safely "$1" docker run --rm --network host \
+              -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+              -e PGSSLROOTCERT=/supabase-ca.crt -v "$PGSSLROOTCERT:/supabase-ca.crt:ro" \
+              --entrypoint psql "$pgimage" -X -Atq -v ON_ERROR_STOP=1 -w -c "$2"
+          }
+          run_pg before "BEGIN READ ONLY; SELECT 'K1_STAGE1_BEFORE_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=41 AND to_regnamespace('catalog_private') IS NULL AND (SELECT array_agg(a.attname::text ORDER BY k.ordinality) FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY k(attnum,ordinality) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum WHERE c.conrelid='public.rate_limit_windows'::regclass AND c.contype='p')=ARRAY['scope','identifier'] AND NOT EXISTS (SELECT 1 FROM public.rate_limit_windows GROUP BY scope,identifier HAVING count(*)>1); ROLLBACK;"
+          grep -Fxq K1_STAGE1_BEFORE_PASS "$private/before.log"
           run_safely history "$cli" migration list --db-url "$dburl" --agent no
           run_safely dry "$cli" db push --db-url "$dburl" --dry-run --agent no
           python3 - "$private/history.log" "$private/dry.log" <<'PY'
-          import pathlib, re, sys
-          local = sorted(p.name.split('_', 1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
-          text = re.sub(r'\x1b\[[0-9;]*m', '', pathlib.Path(sys.argv[1]).read_text()).replace('`','')
-          rows = re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
-          assert [a for a,b in rows] == local and len(local) == 43, 'Unexpected local history'
-          assert [b for a,b in rows if b] == local[:41], 'Remote history differs'
-          assert [a for a,b in rows if not b] == local[41:], 'Unexpected pending migrations'
-          dry = pathlib.Path(sys.argv[2]).read_text()
-          expected = ['20261227024932_catalog_authoritative_writes.sql','20261227024938_catalog_write_gate.sql']
-          assert all(x in dry for x in expected), 'Dry-run did not list both planned migrations'
-          assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b', dry))) == expected, 'Unexpected dry-run migration'
-          print('K1_SESSION_DRY_RUN_PASS: 41 remote migrations, exactly 2 pending')
+          import pathlib,re,sys
+          local=sorted(p.name.split('_',1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
+          text=re.sub(r'\x1b\[[0-9;]*m','',pathlib.Path(sys.argv[1]).read_text()).replace('`','')
+          rows=re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|',text,re.M)
+          assert len(local)==42 and [a for a,b in rows]==local and [b for a,b in rows if b]==local[:41]
+          assert [a for a,b in rows if not b]==['20261227024932']
+          dry=pathlib.Path(sys.argv[2]).read_text()
+          assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b',dry)))==['20261227024932_catalog_authoritative_writes.sql']
+          print('K1_STAGE1_DRY_RUN_PASS: expansion only; gate physically withheld')
           PY
-          # Native pg_dump preserves one snapshot across public and migration history.
-          # CLI v2.109.1's Docker dump does not pass PGSSLROOTCERT; use verified TLS explicitly.
-          # Only public schema/data and migration history. No Auth/Storage contents.
-          # The pinned transient client is not a database service; entrypoint is pg_dump.
-          if ! timeout 160 docker run --rm --network host \
-            -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
-            -e PGSSLROOTCERT=/supabase-ca.crt \
-            -v "$PGSSLROOTCERT:/supabase-ca.crt:ro" \
-            --entrypoint pg_dump "$pgimage" --format=custom --schema=public --schema=supabase_migrations --no-password \
-            > "$private/k1-backup.dump" 2>"$private/dump.log"; then
-            echo '::error::K1 verified TLS pg_dump failed; raw output withheld.'
-            exit 1
-          fi
+          # Owner approved this exact stage. No include-all, roles, seed, reset or history repair.
+          run_safely apply_expansion "$cli" db push --db-url "$dburl" --yes --agent no
+          run_safely post_history "$cli" migration list --db-url "$dburl" --agent no
+          python3 - "$private/post_history.log" <<'PY'
+          import pathlib,re,sys
+          local=sorted(p.name.split('_',1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
+          t=re.sub(r'\x1b\[[0-9;]*m','',pathlib.Path(sys.argv[1]).read_text()).replace('`','')
+          rows=re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|',t,re.M)
+          assert len(local)==42 and rows==[(v,v) for v in local] and local[-1]=='20261227024932'
+          print('K1_STAGE1_HISTORY_PASS: exact 42 migrations; gate absent')
+          PY
+          run_pg after "BEGIN READ ONLY; SELECT 'K1_STAGE1_AFTER_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=42 AND EXISTS(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version='20261227024932') AND NOT EXISTS(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version='20261227024938') AND to_regnamespace('catalog_private') IS NOT NULL AND has_function_privilege('authenticated','public.create_review_with_entity(text,text,public.entity_type,text,text,text,text,text,numeric,boolean,text,text,text,text,text,text,date,text)','EXECUTE') AND has_function_privilege('authenticated','public.set_entity_library_item(uuid,text,boolean,text)','EXECUTE') AND has_function_privilege('service_role','public.publish_catalog_review(uuid,text,public.entity_type,text,numeric,text,text,boolean,jsonb)','EXECUTE') AND has_function_privilege('service_role','public.set_verified_library_item(uuid,text,boolean,text,uuid,jsonb)','EXECUTE') AND NOT has_function_privilege('authenticated','public.publish_catalog_review(uuid,text,public.entity_type,text,numeric,text,text,boolean,jsonb)','EXECUTE') AND NOT has_function_privilege('anon','public.set_verified_library_item(uuid,text,boolean,text,uuid,jsonb)','EXECUTE'); ROLLBACK;"
+          grep -Fxq K1_STAGE1_AFTER_PASS "$private/after.log"
           unset PGPASSWORD
-          test -s "$private/k1-backup.dump"
-          timeout 90 docker run --rm --network none --interactive --entrypoint pg_restore "$pgimage" --list < "$private/k1-backup.dump" > "$private/backup.list" 2>"$private/restore-list.log"
-          for t in entities artists reviews entity_library_items; do
-            grep -Eq " TABLE public $t " "$private/backup.list"
-            grep -Eq " TABLE DATA public $t " "$private/backup.list"
-          done
-          grep -Eq ' TABLE DATA supabase_migrations schema_migrations ' "$private/backup.list"
-          # Read/decompress the entire archive, without connecting to any database.
-          timeout 90 docker run --rm --network none --interactive --entrypoint pg_restore "$pgimage" --file=/dev/null < "$private/k1-backup.dump" >"$private/restore-check.log" 2>&1
-          (
-            cd "$private"
-            sha256sum k1-backup.dump backup.list > SHA256SUMS
-            tar -czf k1-backup.tar.gz SHA256SUMS k1-backup.dump backup.list
-          )
-          openssl cms -encrypt -binary -aes-256-gcm -in "$private/k1-backup.tar.gz" -outform DER -out "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms" "$RUNNER_TEMP/k1-recipient.pem"
-          test -s "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms"
-          sha256sum "$RUNNER_TEMP/k1-out/kocteau-k1-backup.cms" | awk '{print $1}' > "$RUNNER_TEMP/k1-out/backup.sha256"
-          echo 'K1_ENCRYPTED_BACKUP_PASS: public schema/data + migration history; no raw commercial artifact'
-      - name: Upload authenticated encrypted backup only
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: kocteau-k1-encrypted-backup
-          path: |
-            ${{ runner.temp }}/k1-out/kocteau-k1-backup.cms
-            ${{ runner.temp }}/k1-out/backup.sha256
-          if-no-files-found: error
-          retention-days: 1
-      - name: Remove credentials and plaintext backup
+          echo 'K1_STAGE1_EXPANSION_PASS: legacy compatible + trusted-only new RPCs; gate not applied'
+      - name: Remove private diagnostics and withheld gate
         if: always()
         shell: bash
         run: |
