@@ -1,5 +1,18 @@
 BEGIN;
 
+-- Supabase's service role bypasses RLS, but still requires explicit table
+-- privileges. Hosted projects may have legacy default grants; a fresh local
+-- stack must not depend on them. Grant only the existing trusted write/read
+-- operations needed by K1 and catalog enrichment; no browser role receives
+-- additional rights.
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.entities,public.artists TO service_role;
+GRANT SELECT, INSERT ON public.reviews TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.entity_library_items TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.rate_limit_windows,public.catalog_enrichment_jobs TO service_role;
+GRANT SELECT ON public.preference_tags,public.user_creator_perks TO service_role;
+REVOKE ALL ON public.rate_limit_windows FROM PUBLIC,anon,authenticated;
+
 -- Production already uses a rolling window keyed by scope + identifier.
 -- Replayed historical schemas use a three-column primary key. Never discard
 -- historical rows silently if conversion would be ambiguous.

@@ -57,7 +57,7 @@ jobs:
         run: |
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
           pnpm exec supabase migration list --local
-          pnpm exec supabase test db --local
+          pnpm exec supabase test db --local supabase/tests/database
       - name: Verify official catalog RPC types and browser journeys
         env:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright

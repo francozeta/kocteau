@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -102,14 +102,21 @@ async function createAccount(role) {
   assert.ifError(error);
   const id = data.user.id;
   const username = "k1_" + role + "_" + id.replaceAll("-", "").slice(0, 10);
-  const profile = await admin.from("profiles").upsert({
-    id, username, display_name: "K1 fixture " + role, onboarded: true, taste_onboarded: true,
+  // Seed authorization only through the disposable database owner, not by
+  // giving service_role an extra product permission to modify profile_roles.
+  assert.match(id, /^[0-9a-f-]{36}$/i);
+  assert.match(username, /^[a-z0-9_]+$/);
+  assert.ok(role === "listener" || role === "curator");
+  const fixtures = `
+    insert into public.profiles(id,username,display_name,onboarded,taste_onboarded)
+      values ('${id}','${username}','K1 fixture ${role}',true,true)
+      on conflict(id) do update set username=excluded.username,
+      display_name=excluded.display_name,onboarded=true,taste_onboarded=true;
+    ${role === "curator" ? `insert into public.profile_roles(user_id,role) values ('${id}','curator');` : ""}
+  `;
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: fixtures, stdio: ["pipe", "pipe", "pipe"],
   });
-  assert.ifError(profile.error);
-  if (role === "curator") {
-    const result = await admin.from("profile_roles").insert({ user_id: id, role });
-    assert.ifError(result.error);
-  }
   return { email, id };
 }
 

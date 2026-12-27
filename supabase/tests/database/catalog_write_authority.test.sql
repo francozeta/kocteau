@@ -36,7 +36,12 @@ BEGIN
   ASSERT NOT has_table_privilege('authenticated','public.entity_library_items','TRIGGER');
   ASSERT NOT has_table_privilege('anon','public.entities','TRUNCATE');
   ASSERT has_table_privilege('authenticated','public.reviews','DELETE');
-  RAISE NOTICE 'K1 PASS: effective privileges (24 assertions)';
+  ASSERT NOT has_table_privilege('authenticated','public.rate_limit_windows','INSERT');
+  ASSERT NOT has_table_privilege('anon','public.rate_limit_windows','SELECT');
+  ASSERT has_table_privilege('service_role','public.rate_limit_windows','UPDATE');
+  ASSERT has_table_privilege('service_role','public.reviews','INSERT');
+  ASSERT has_table_privilege('service_role','public.entity_library_items','DELETE');
+  RAISE NOTICE 'K1 PASS: effective privileges (29 assertions)';
 END;
 $$;
 
