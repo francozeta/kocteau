@@ -103,6 +103,31 @@ jobs:
           run_safely() {
             name="$1"; shift
             if ! timeout 160 "$@" >"$private/$name.log" 2>&1; then
+              # Classify only fixed, predefined failure classes. Never expose raw CLI output.
+              python3 - "$private/$name.log" <<'PY'
+          import pathlib, re, sys
+          s=pathlib.Path(sys.argv[1]).read_text(errors="replace").lower()
+          patterns={
+              'http_401': r'\b(?:http|status|status code)\s*[:=]?\s*401\b|\bunauthorized\b',
+              'http_403': r'\b(?:http|status|status code)\s*[:=]?\s*403\b|\bforbidden\b',
+              'http_404': r'\b(?:http|status|status code)\s*[:=]?\s*404\b|\bnot found\b',
+              'http_429': r'\b429\b|too many requests',
+              'login_role': r'login role|temp role|temporary role',
+              'pooler_config': r'pooler|connection pooling',
+              'dns_or_network': r'hostname resolving|no such host|network is unreachable|connection refused|i/o timeout|dial tcp',
+              'pg_auth': r'password authentication failed|sasl|28p01|invalid password|authentication failed',
+              'permission': r'permission denied|insufficient privilege|42501|not permitted|not authorized|access denied',
+              'tls': r'tls|ssl|certificate',
+              'scope': r'scope|scoped',
+              'missing_token': r'access token not provided|missing access token',
+              'migration_history': r'migration history|schema_migrations',
+              'database_error': r'failed to connect|postgres error|sqlstate',
+              'cli_config': r'failed to parse config|invalid config|unknown flag|project is not linked',
+              'docker': r'docker daemon|docker is not running|docker error',
+          }
+          print('K1_REDACTED_FAILURE_CLASSES=' + ','.join(k for k,v in patterns.items() if re.search(v,s)))
+          print('K1_REDACTED_FAILURE_LOG_LINES=' + str(len(s.splitlines())))
+          PY
               echo "::error::K1 $name failed. Raw output withheld to protect credentials and commercial data."
               exit 1
             fi
