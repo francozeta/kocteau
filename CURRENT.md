@@ -8,20 +8,28 @@ encrypted backup and exact 44-migration ledger; listener global writes denied,
 legacy inference inert, service/curator authority retained. Never undo the SQL gate
 during rollback. #352 deployed at `8ac45f0`: generative context and its dependencies
 removed, deterministic source research and manual curation preserved.
-#345 merged at `8116949` after exact Verify and Native navigation CI, original
-owner-approved preview and reconciled protected preview. Partial groups are
-retained and only incomplete lanes retried. Worker rollout confirmation pending.
-
-## Catalog signal read integrity — dependent candidate
-
-#354 admits only manual editorial assertions at unit weight, excludes durable
-source defaults from Starter and uses canonical Library intent instead of entity
-bookmarks for song preference. Review interactions retain author affinity.
-No new ranking engine or user tracking; historical records and public identity
-stay intact. Original isolated Next/Chromium and Vinext/WebKit tests passed.
-Reconciled combined CI, protected preview, exact migration dry-run and protected
-production review remain gates. No read-quarantine migration applied yet.
+#345 deployed at `8116949`: partial groups are retained and only incomplete
+lanes retried. #354 deployed at `c6075eb` after the encrypted backup and exact
+45-migration ledger, with read functions and unchanged ACL independently verified.
+It admits manual editorial assertions at unit weight, excludes durable source
+defaults and uses canonical Library intent for song preference. Review interactions
+retain author affinity. No new ranking engine, tracking or historical deletion.
 Keep experimental knowledge and ranking offline.
+
+## Initial asset version recovery candidate
+
+After #354, six 404s in one minute concerned five previously served assets.
+Their prior successful responses establish older resource URLs, not the viewer
+or cause of the earlier white screen. Two isolated production Vinext builds
+(`8116949`, `c6075eb`) reproduce missing JS referenced by old HTML and incomplete
+signed-in controls; a manual reload restores the current document. The candidate
+uses the existing [deployment identity](docs/maintainers/release.md#initial-asset-version-recovery)
+only on initial same-origin JS/CSS failures, checking a different build and allowing
+bounded recovery before user interaction. No polling, UI, database or dependency
+changes. Isolated Chromium recovers guest and signed-in documents with one
+version check and one reload; actual title/body and the compose URL survive.
+431 unit tests and eight browser fault checks pass; full CI and protected
+preview pending. Physical Brave/iOS suspension and post-load errors remain separate.
 
 ## Search presentation candidate
 

@@ -31,7 +31,10 @@ function reportClientChunks(): Plugin {
 }
 
 export default defineConfig({
-  define: { __DOCUMENT_VERSION__: JSON.stringify(crypto.randomUUID()) },
+  define: {
+    __DOCUMENT_VERSION__: JSON.stringify(crypto.randomUUID()),
+    __KOCTEAU_BUILD_COMMIT__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA ?? null),
+  },
   plugins: [
     {
       name: "kocteau-public-assets",
