@@ -116,6 +116,15 @@ apply the restrictive gate in a controlled cutover; reconcile the actual
 migration list and use an approved staged release plan. If old/new deployments
 cannot be separated reliably, pause writes during cutover while retaining public
 reads. Do not restore the retired open catalog permissions as rollback.
+Before merging a staged release, inspect the production Supabase GitHub
+integration and its deployment workflows. A main-branch merge may apply all
+pending SQL immediately, independently of Cloudflare's build. Establish and
+verify the intended migration trigger sequence before the merge; if it cannot
+be coordinated, stop rather than rely on a manual CLI dry-run alone. Confirm
+production Worker configuration against existing deployed bindings before the
+cutover; keep existing KV and runtime secrets, never force an unexplained
+configuration override.
+
 The legacy table/RPC maintenance scripts deliberately refuse to run after the
 new authority functions exist. A legacy rate-limit primary key with duplicate
 scope/identifier pairs stops the migration; resolve that transient history

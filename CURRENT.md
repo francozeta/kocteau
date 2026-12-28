@@ -1,5 +1,35 @@
 # Current Project State
 
+## Stabilization — December 27, 2026 to January 26, 2027
+
+Freeze new features. Improve reliability (45%), UX (30%), measured performance
+(20%) and SEO/maintenance (5%) as planning targets, not quotas or measured work.
+Use one functional PR at a time; require an isolated stress test and protected
+preview before requesting production approval. Keep the UI, native navigation,
+canonical URLs, identities and existing authorization intact. No synthetic
+production load, new services, dependencies or unnecessary abstractions.
+
+1. P0 — validate deployed #350, old iOS sessions, telemetry classification and release
+   continuity ([#349](https://github.com/francozeta/kocteau/pull/349)).
+   Stop on reproducible critical regressions or permission violations.
+2. P1 — [#345](https://github.com/francozeta/kocteau/pull/345), preserve available
+   Discovery results when a provider lane fails; retry only incomplete work.
+3. P2 — Library represents explicitly added and reviewed music (deduplicate by
+   canonical UUID); Saved represents bookmarked reviews. Publishing includes
+   music automatically; deleting a review preserves an explicit Library
+   association. No folders, collections or playlists.
+4. P3 — measured performance only; P4 — review the unused renderer
+   [#346](https://github.com/francozeta/kocteau/pull/346) last.
+5. [#344](https://github.com/francozeta/kocteau/pull/344) remains blocked until a
+   supported cache-admission solution or measured production harm justifies it.
+
+Reuse local Supabase CLI and the existing CI/browser fixtures for intermittent
+networks, provider outage, session expiry, cross-tab review mutations and
+repeat Search/Library/Activity/profile navigation. Compare p50/p95, CPU per
+request, database/provider reads, subrequests, cache and errors on equivalent
+workloads; report gaps rather than inventing production results. Physical iOS
+remains a separate acceptance check. Review the actual outcomes after 30 days.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,
@@ -123,10 +153,11 @@ Check first load, a missing profile, account switching, menu history, and retry 
 a slow connection . Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
 
-## Feed recovery candidate
+## Feed recovery — production
 
 K1 and KV binding hotfix #348 are deployed; the documentation-only #349 remains
-independent. A transient authenticated feed failure was reproduced in isolated
+independent of functional work. #350 merged and deployed at 100% on December 27
+18:51 Lima (commit `57c88a7`). A transient authenticated feed failure was reproduced in isolated
 Vinext/workerd and mobile WebKit: the server rendered a manual retry state,
 which remained paused after origin recovery. An open-tab transition from
 `fba08ac` to `2f41fc2` navigated successfully; physical Brave/iOS suspension
@@ -136,8 +167,21 @@ with no retry chain, polling, permission change or public cache admission.
 428 unit tests, typecheck and focused lint pass. Seven mobile WebKit journeys
 on isolated Vinext/workerd confirm the read budget and manual recovery; a
 denied refresh retains cards in the real QueryClient test. The final
-refetch-on-remount guard is included in CI replay. No production deployment;
-see the [Feed recovery contract](apps/web/components/feed/README.md#integration-recovery-and-measurement).
+refetch-on-remount guard passed the exact PR and main CI; the catalog integration
+matrix also passed both Next/Chromium and Vinext/WebKit on the accepted PR.
+Organic telemetry through 21:15 Lima (2h24m): 81 Worker invocations, zero execution
+errors, 482 external HTTP requests, zero external 5xx, 36/36 root HTTP 200; no
+/api/feed samples. All five apparent Help 504s were internal Cache API misses,
+not visitor HTTP errors (24-hour external 5xx: only the earlier feed 503).
+See [edge telemetry](docs/maintainers/edge-security.md#resource-and-release-gates).
+No matching permission, JWT or rate-limit errors in available Supabase logs. CPU p50/p95 for successful
+invocations were 83.7/367.6 ms versus 48.0/315.9 ms in the preceding equal
+window; traffic and cache mix differ, so this is not a performance regression
+or savings attribution. Fresh isolated WebKit account fixture passed 12 checks:
+token refresh, cross-tab sign-out, account switch, pending-read cancellation,
+restored identity, stale restore response and draft retention. It simulates
+auth and restoration events; physical Brave/iOS suspension, signed-in production
+recovery and user-level latency remain unverified. See the [Feed recovery contract](apps/web/components/feed/README.md#integration-recovery-and-measurement).
 
 ## Public catalog stabilization — 2026-12-19
 
@@ -267,45 +311,38 @@ Forced origin failures may still record React error `419`. Covered canonical
 identity failures now show Retry in the local matrix; this does not claim a fix
 for `419`, legacy/provider policies or the separate private wait in #265.
 
-## Catalog authority candidate
+## Catalog authority K1 — production
 
-[PR #347](https://github.com/francozeta/kocteau/pull/347) is a draft. The candidate
-retains UUIDs and UI, shares verified
-materialization across Reviews, Library and Studio, and closes legacy browser
-write paths with a separate migration gate. Fixed attempt and committed-write
-quotas reuse the existing limiter. PostgreSQL 17.12 verified the 41 historical
-migrations plus both candidates, on historical and live-shaped limiter keys,
-including four races and related entity/job uniqueness in synthetic data.
-The isolated Next HTTP routes and native DB also passed with simulated auth
-and provider. 420 web tests, typecheck, lint and fixture build passed on the
-first candidate. Official postgres-meta generation on the 43-migration
-synthetic schema verifies the three new RPC signatures; remote-only type
-declarations are preserved. The catalog-integration CI gate starts the pinned
-Supabase CLI locally, runs migration tests and checks the official RPC types,
-Mailpit OTP, browser writes and Studio access against the disposable stack.
-The initial official-stack gate passed (43 migrations, 99 TAP tests, real
-Chromium OTP and PostgREST) on `f62c4f6`. Final acceptance extends the isolated
-CI matrix to the Vinext production Worker bundle on local workerd and WebKit,
-covering social writes, draft recovery, identity change, cache invalidation,
-relationship enrichment and staged cutover. Both runtimes reached the mobile
-Review comment flow and exposed a pre-existing compact-route mismatch: the
-header and comment dock expected the older three-segment route. The candidate
-restores existing detail controls for the compact path without redesign. Full
-matrix rerun is pending.
-The tracked app implements email OTP; WebAuthn is not implemented (only
-commented Supabase configuration and historical references). The Access-protected
-hosted preview is for public visual review only because it points at the live
-Supabase project; no authenticated preview writes. No cloud migration or
-production change. Release requires the final gates and explicit approval. See
-the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
+[PR #347](https://github.com/francozeta/kocteau/pull/347) and the
+[KV binding hotfix #348](https://github.com/francozeta/kocteau/pull/348)
+are merged. K1 was deployed at 100% with `2f41fc2` (Dec 27),
+superseded by #350 (`57c88a7`) without SQL or permission changes.
+All 43 migrations and restrictive effective privileges are verified; historical
+entity, artist, review and Library identity/association digests match the
+preflight backup. Existing production KV, preview isolation and server-only
+secret are preserved. Guest root, Search, Album, robots and sitemap are 200.
+Local official Supabase matrix passed Next/Chromium and Vinext/WebKit with
+99 TAP tests, OTP, Review CRUD, Library, social actions, Studio, identity and
+draft recovery, cache invalidation, enrichment and fail-closed rehearsal.
+Hosted preview is visual/public only; no authenticated or mutating preview QA.
+Physical Safari, actual commercial authenticated writes and production-wide
+latency remain unverified. The tracked app uses email OTP, not WebAuthn.
+
+The production Supabase GitHub integration applied the gate automatically
+on merge before the compatible Worker; the first Worker build refused upload
+because the existing KV ID was not pinned. #348 fixes that binding without
+creating a resource or forcing deployment. The fail-closed window remained
+readable; available logs showed no permission errors. Before future staged
+schema releases, inspect and coordinate the production Supabase GitHub
+integration before merging. Do not reopen retired permissions as rollback.
+See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
 
 ## Next
 
-Complete the focused Home reliability PR and its preview/failure recovery gates.
-Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence within the product scope approved in
-#305 on November 16 (no FAQ). Evaluate MMR with human listening feedback
-before changing default recommendation ranking.
+Follow the stabilization order above. Do not introduce speculative fixes for the
+physical iOS symptom; reproduce or capture the failure first. SEO [#305](https://github.com/francozeta/kocteau/issues/305) retains its distinct evidence
+and verification gates. Evaluate MMR with human listening feedback before
+changing default recommendation ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,
 #267 React 419 attribution and #228 catalog invalidation. #243, #242,

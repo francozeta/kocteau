@@ -33,6 +33,18 @@ The WAF, Access policy and rate limiting are zone/account controls; this source 
 
 Use existing platform traffic, Worker CPU/latency, errors, cache, transfer and sampled logs; RUM is a distinct signal, not a count of all visitors. Search Console measures discovery, not HTTP requests. No new paid plan, analytics dataset, log export or database-backed telemetry without measured need and approval.
 
+For visitor-facing status/error rates, filter zone Analytics by request source
+`eyeball`; classify internal Cache API and origin subrequests separately.
+Cloudflare records `cache.match()` misses/expiry as 504 with source
+`edgeWorkerCacheAPI`, although the Worker receives an empty match and may
+return HTTP 200. These are not visitor 5xx. Keep the hit-rate denominator,
+request source and workload consistent before comparing windows. The December
+27 post-release Help 504 rows were all internal cache misses; external 5xx
+came only from the earlier, unrelated feed failure. Do not change cache policy
+to suppress those normal log entries.
+See [Cloudflare errors and exceptions](https://developers.cloudflare.com/workers/observability/errors/#504-responses-from-cache-api-lookups).
+
+
 Review CPU per route and external-call fan-out; compare equal windows and workloads. If quotas or budgets approach their agreed limits, first isolate the cause, then narrow admission, caching or provider expansion. Retain useful human and legitimate crawler traffic. Do not set an arbitrary CPU cap until the actual request distribution and failure impact are known.
 
 Before production promotion:
