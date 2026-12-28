@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'apps/web/components/feed/**'
+      - 'apps/web/components/discovery/**'
+      - 'apps/web/hooks/use-discovery-canvas.ts'
+      - 'apps/web/lib/discovery/**'
+      - 'apps/web/tests/discovery/**'
       - 'apps/web/queries/feed.ts'
       - 'apps/web/components/reviews/**'
       - 'apps/web/components/music/**'
@@ -69,6 +73,11 @@ jobs:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
           ANALYTICS_RETIREMENT_BROWSER: webkit
         run: node apps/web/tests/load/verify-analytics-retirement.mjs
+      - name: Verify isolated Discovery partial-lane recovery
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+          GALLERY_BROWSER: webkit
+        run: node apps/web/tests/load/verify-discovery-lane-recovery.mjs
       - name: Observe public production scripts
         if: ${{ github.event_name == 'push' || contains(github.event.pull_request.body, '[compare-editor-bytes]') }}
         continue-on-error: true

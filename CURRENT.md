@@ -1,29 +1,21 @@
 # Current Project State
 
-## Catalog signal write integrity — released SQL, application rollout
-PR #353 merged at `4be8c85`; exact candidate CI passed, including isolated
-Next/Chromium and Vinext/WebKit. The protected release verified the encrypted
-backup, 44-migration ledger, inert legacy inference, denied listener writes
-and retained service authority. Historical tags remain intact. Compatible
-Worker build is pending confirmation; rollback must retain the write gate.
-Read-side quarantine is independent.
+## Active stabilization
 
-## Context generation retirement candidate
-Remove optional context generation and its dependency, preserving deterministic
-research, curator permissions, draft/save flow and historical records. Legacy
-proposal endpoints return unavailable or 410 without DB access. Original
-candidate Verify, Native navigation and local-Supabase browser matrix passed.
-Reconcile against #353 and rerun exact combined CI and protected preview.
-No schema changes; #345 and read-side quarantine remain independent.
+PR #351 retired Health and Discovery Lab and behavioral collection, preserving
+private curator tools and SQL/history. #353 is live at `4be8c85`: 44 migrations,
+encrypted backup verified, legacy inference inert, listener global writes denied
+and service/curator authority preserved. Keep the SQL gate on rollback.
+#352 merged at `8ac45f0` after exact Verify, Native navigation and isolated
+Supabase browser matrix passed. Optional generative context and its dependencies
+are removed; manual curation, deterministic source research and historical
+records remain. Worker deployment confirmation is pending.
 
-## Studio and behavioral analytics retirement candidate
-
-Retire Health and Discovery Lab pages; preserve role-gated Starter/Curators,
-existing SQL/history and enrichment. Remove behavioral events and For You
-scroll-depth tracking. Legacy POST events returns 204 without accessing data.
-Offline ranking runner accepts public captures. No schema, recommendation,
-security, deployment or provider changes. Preview and release gates remain
-required; #345 remains a separate draft.
+[PR #345](https://github.com/francozeta/kocteau/pull/345) preserves partial
+groups and retries only incomplete lanes. The original candidate passed isolated
+CI and its protected preview was reviewed; this reconciliation requires fresh
+combined CI and preview before promotion. No schema or ranking migration.
+Read-side quarantine remains separate; keep experimental knowledge/ranking offline.
 
 ## Search presentation candidate
 
@@ -50,6 +42,13 @@ truthful pending/empty state without changing the two recommendation lanes.
 Trusted touch/mouse checks at 320/390/1280px keep URLs and map calls unchanged
 during browsing, preserve search result scroll and show partial/failing/empty
 fixtures correctly. Physical iOS and signed-in checks remain pending.
+
+Local partial-lane recovery candidate based on integrated #343: degraded 200
+responses no longer freeze frames. Explicit Retry reloads only incomplete
+lanes while retaining usable results; complete empty remains distinct. 53
+focused tests, lint, typecheck and isolated 390/1280px vinext journeys pass
+with one request per failed lane and no extra map/RSC requests on restored
+complete frames. Live provider behavior remains unmeasured; original protected preview was reviewed. Reconciled build must pass before promotion.
 
 ## Album editorial candidate
 
