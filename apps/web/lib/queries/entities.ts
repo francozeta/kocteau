@@ -370,13 +370,14 @@ function loadEntityTasteTags(entityId: string) {
           `,
         )
         .eq("entity_id", entityId)
-        .order("weight", { ascending: false })
+        .eq("source", "manual")
+        .order("tag_id", { ascending: true })
         .returns<EntityPreferenceTagRow[]>();
 
       if (error) throw error;
 
       return (data ?? []).flatMap((row) =>
-        row.preference_tags
+        row.preference_tags && row.source === "manual"
           ? [
               {
                 id: row.preference_tags.id,
@@ -384,7 +385,7 @@ function loadEntityTasteTags(entityId: string) {
                 slug: row.preference_tags.slug,
                 label: row.preference_tags.label,
                 source: row.source,
-                weight: row.weight,
+                weight: 1,
               },
             ]
           : [],
@@ -403,7 +404,7 @@ export async function getEntityTasteTags(entityId: string) {
       unstable_cache(
         // Share the tagged entry between the initial page and Music map route.
         loadEntityTasteTags.bind(null, entityId),
-        ["entity-taste-tags", "v2", entityId],
+        ["entity-taste-tags", "v3", entityId],
         {
           revalidate: 120,
           tags: ["entities", `entity:${entityId}`, `entity:${entityId}:taste-tags`],

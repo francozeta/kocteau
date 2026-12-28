@@ -1,5 +1,14 @@
 # Current Project State
 
+## Catalog signal read integrity — dependent candidate
+
+Dependent on the catalog signal write integrity gate. Read only manual editorial
+assertions at unit weight, exclude durable source defaults from both Starter
+RPCs and read canonical Library intent instead of legacy entity bookmarks.
+Review interactions retain author affinity; no new engine or user tracking.
+Private reads, pagination, historical identities and cache contract must pass
+CI before separate production approval. No deployment.
+
 ## Catalog signal write integrity — review candidate
 
 Legacy listener inference is inert and direct sync/table writes are denied.

@@ -36,6 +36,16 @@ do not erase provenance. It does not create a public recommendation model or
 change historical tags. A source default with unavailable historical provenance
 is not retrospectively certified as musical knowledge.
 
+### Legacy signal read quarantine
+
+The dependent read candidate admits only manual entity-tag assertions at unit
+weight as editorial taste, not verified music facts. It excludes durable
+source-default records from both Starter RPCs even after source removal or
+reimport. For You derives explicit library intent from `entity_library_items`;
+review likes/bookmarks contribute to author affinity rather than song taste.
+Historical rows remain stored and verifiable. No public identity or provider
+call depends on this quarantine.
+
 ## Three Responsibilities
 
 ### Catalog research
