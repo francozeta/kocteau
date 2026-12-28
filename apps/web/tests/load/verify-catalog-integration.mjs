@@ -414,16 +414,21 @@ try {
     title: fixtureTitle(retirementTrackId), artistName: "K1 synthetic artist", researchVersion: 2 });
   execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
     input: `
+      begin;
       insert into public.entities(id,provider,provider_id,type,title,artist_name)
         values ('${retirementEntity}','deezer','${retirementTrackId}','track','${fixtureTitle(retirementTrackId)}','K1 synthetic artist');
+      -- The entity trigger enqueues a job. Reconcile that disposable row
+      -- before other sessions can see it, rather than creating a duplicate.
       insert into public.catalog_enrichment_jobs(id,target_type,target_id,status)
-        values ('${retirementJob}','entity','${retirementEntity}','complete');
+        values ('${retirementJob}','entity','${retirementEntity}','complete')
+        on conflict(target_type,target_id) do update set id=excluded.id,status=excluded.status;
       insert into public.catalog_source_observations(id,job_id,source,source_entity_type,source_entity_id,status,lookup,facts)
         values ('${observationId}','${retirementJob}','deezer','track','${retirementTrackId}','resolved','${lookup}','{"release_date":"2019-01-01"}'),
         (gen_random_uuid(),'${retirementJob}','musicbrainz','recording',null,'no_match','${lookup}','{}');
       insert into public.editorial_proposals(id,entity_id,created_by,input_hash,model,input_snapshot,status,result,finished_at,estimated_max_cost_usd)
         values ('${historyId}','${retirementEntity}','${curator.id}','${historyId.replaceAll("-", "").repeat(2)}','fixture','{}','complete','{}',now(),0);
       insert into public.editorial_proposal_sources values ('${historyId}','${observationId}');
+      commit;
     `, stdio: ["pipe", "pipe", "pipe"],
   });
   const historical = fixtureRows("select * from public.editorial_proposals where id=$1", historyId);
