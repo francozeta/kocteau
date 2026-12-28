@@ -5,6 +5,9 @@ on:
     paths:
       - 'supabase/**'
       - 'apps/web/app/api/**'
+      - 'apps/web/app/layout.tsx'
+      - 'apps/web/lib/initial-asset-recovery*'
+      - 'apps/web/tests/load/verify-initial-asset-recovery.mjs'
       - 'apps/web/worker/**'
       - 'apps/web/vite.config.ts'
       - 'apps/web/cloudflare.config.ts'
@@ -65,6 +68,11 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/kocteau-browser" --no-save --no-package-lock playwright@1.64.1
           "$RUNNER_TEMP/kocteau-browser/node_modules/.bin/playwright" install --with-deps "${{ matrix.browser }}"
+      - name: Verify bounded initial asset recovery
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+          ASSET_RECOVERY_BROWSER: ${{ matrix.browser }}
+        run: node apps/web/tests/load/verify-initial-asset-recovery.mjs
       - name: Start disposable Supabase stack
         run: |
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID
@@ -99,6 +107,7 @@ jobs:
           export NEXT_PUBLIC_SITE_URL="http://localhost:3000"
           export KOCTEAU_GENERATED_TYPES="$RUNNER_TEMP/k1-local.types.ts"
           if [ "$KOCTEAU_RUNTIME" = vinext ]; then
+            export WORKERS_CI_COMMIT_SHA="$GITHUB_SHA"
             export KOCTEAU_RUNTIME_LAUNCHER="$GITHUB_WORKSPACE/apps/web/tests/load/fixtures/catalog-integration-vinext.mjs"
             export KOCTEAU_CUTOVER_SCRIPT="$GITHUB_WORKSPACE/supabase/scripts/rehearse-catalog-cutover.sh"
             bash "$KOCTEAU_CUTOVER_SCRIPT" prepare
