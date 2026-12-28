@@ -215,16 +215,15 @@ Shows:
 - pinned/recent reviews
 - user activity surface
 
-## 9. Lightweight analytics
+## 9. Minimal operational monitoring
 
-Kocteau stores minimal first-party events in Supabase:
-
-- taste onboarding completion
-- For You page loads
-- For You review actions
-- recommendation fallback
-
-Analytics are used to understand whether the feed is working. They avoid sensitive fields like email, IP, and user agent.
+Use aggregate infrastructure metrics, errors and bounded performance diagnostics.
+Do not collect per-listener impressions, reading depth, opens, or behavioral event
+streams. Ratings, explicit taste selections, saves, follows and reviews remain
+product data and recommendation signals. Browser-local discovery history remains
+bounded and local. Historical analytics records are retained, not used as fresh
+observations. Curator publication and evidence research remain private tools;
+the recommendation dashboards are retired.
 
 ## Out of Scope For Now
 

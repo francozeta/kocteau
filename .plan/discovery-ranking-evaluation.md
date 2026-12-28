@@ -3,11 +3,9 @@
 ## Boundary
 
 Independent experiment on `refactor/architecture-foundations`
-(initial audited baseline `main@37138e7`), with an offline runner and an opt-in
-private preview lab. Default Search, For You, their renderers, provider behavior,
+(initial audited baseline `main@37138e7`), with an offline runner. Default Search, For You, their renderers, provider behavior,
 database and listener memory are unchanged. The pure experimental kernel lives
-in `apps/web/lib/discovery/mmr.ts`; only the private lab and evaluation tests
-import it. No new dependencies or runtime service are introduced. This is a
+in `apps/web/lib/discovery/mmr.ts`; only the offline evaluation imports it. No new dependencies or runtime service are introduced. This is a
 reproducible experiment, not an adopted recommendation algorithm.
 
 The offline corpus is deliberately synthetic and frozen: balanced candidates,
@@ -28,60 +26,34 @@ pnpm exec tsx apps/web/tests/discovery/ranking-evaluation/run.ts
 pnpm exec tsx apps/web/tests/discovery/ranking-evaluation/run.ts --blind
 ```
 
-Keep saved reports under ignored `.plan/local/` or `.codex-private/`. The runner
-prints JSON only and performs no fetch, file write, authentication or database
-operation. The built-in fixture version, explicit clock, variation and listener
+Keep saved reports under ignored `.plan/local/` or `.codex-private/`. The runner prints JSON only and performs no fetch, file write, authentication or database operation. The built-in fixture version, explicit clock, variation and listener
 memory make selections replayable. Memory fixtures use the actual
 `recordDiscoveryVisit` contract rather than hard-coded artist keys, including
 when the experiment is rebased onto the stable-artist-identity correction.
 Re-run on the same commit before comparing
 runtime samples; its `current` baseline imports the actual canvas evaluator.
 
-## Private preview feedback
+## Offline capture and replay
 
-`/studio/discovery-lab` is available only when `VERCEL_ENV=preview`, or in local
-development with `?local=1` and no Vercel deployment environment. A production
-deployment cannot be opted in by query. The page lives outside the shared
-Studio route-group layout so the environment gate executes before auth or shell
-reads, then requires a signed-in user and the existing Starter curator role.
-It forces dynamic rendering, declares `noindex`, has no public navigation link
-and is absent from the sitemap.
-
-The curator submits a public `/api/search` query and selects an actual track.
-The lab fetches one `/api/discovery/map?lane=full` pool using the chosen seed and
-bounded variation (0–15). It copies and freezes that public response with one
-clock, seed, rank variation, empty memory and missing album/tag features. All
-three labelled panels consume the same input: current ranking, relevance-only
-control, and MMR at 0.7 or 0.4. Changing lambda reuses the captured pool. The
-live redundancy term uses artist identity only; it makes no audio similarity or
-quality claim. Real titles, artists and artwork support listener feedback.
-
-Degraded/stale search, partial or empty pools, errors, cancellation and explicit
-retry remain visible. Aborted requests cannot replace a newer snapshot. Failed
-replacements retain the earlier snapshot and its own seed label. No Starter
-fallback, listener memory read/write, account persistence, feedback collection,
-new API or database operation is added. Existing source deadlines and public
-cache policy are reused without changes. JSON export contains the public
-snapshot, lambda and selected identities; it downloads locally for replay and
-feedback. The unchanged offline methods can consume its `input` without another
-catalog fetch. Ranking timing and quality claims still require separate evidence.
-
-This labelled exploratory comparison is not blinded evaluation. Before formal
-quality judgement, capture representative public snapshots, freeze the corpus
-and apply the quality decision gate below. Snapshot JSON carries a schema version
-but must also be associated with the reviewed Git commit when results are compared.
-
-The real client component is exercised against loopback public endpoint fixtures:
+The former private preview Lab dashboard is retired. Retain its frozen snapshot
+contract and rankers. Capture one public seed and a complete or explicitly partial
+map response in an isolated environment (existing `/api/search` and
+`/api/discovery/map?lane=full`, no production synthetic traffic), then save
+`{ "seed": ..., "pool": ..., "now": 1700000000000, "variation": 0 }` locally.
+The capture clock and variation must correspond to the request. The runner calls
+`createDiscoveryLabSnapshot`, uses the same bounded pool and empty memory, and
+never makes a network request. Existing version-1 Lab exports replay directly;
+when selected identities are present, exact browser ordering is checked.
 
 ```sh
-node apps/web/tests/load/verify-discovery-lab.mjs
-DISCOVERY_LAB_BROWSER=webkit node apps/web/tests/load/verify-discovery-lab.mjs
+pnpm exec tsx apps/web/tests/discovery/ranking-evaluation/run.ts --pool .plan/local/public-pool.json
+pnpm exec tsx apps/web/tests/discovery/ranking-evaluation/run.ts --snapshot .plan/local/lab-export.json
 ```
 
-These commands require Playwright available to the environment (optionally via
-`KOCTEAU_PLAYWRIGHT_MODULE`); it is not a new project dependency. They do not
-authenticate or contact Supabase, Deezer or a deployed service. Access guards
-are tested separately; live curator login remains a preview acceptance check.
+Either command supports `--blind`; panel assignment is deterministic and must
+be independently randomized for a balanced listening study. Partial/empty
+captures are labelled, not filled with unrelated starter entries. Album and tag
+features are absent from the old lab format. No private listener history.
 
 ## Comparison
 

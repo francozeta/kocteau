@@ -1,4 +1,8 @@
 import { performance } from "node:perf_hooks";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { createDiscoveryLabSnapshot, type DiscoveryLabPool, type DiscoveryLabSnapshot } from "../../../lib/discovery/lab-snapshot.ts";
+import type { DiscoverySeed } from "../../../lib/discovery/seed.ts";
 import { rankDiscoveryCandidates, seedKey } from "../../../lib/discovery/canvas.ts";
 import { rankingFixtures } from "./fixtures.ts";
 import { rankMmr, selectionProxies, type RankingFixture } from "../../../lib/discovery/mmr.ts";
@@ -14,7 +18,36 @@ function rank(fixture: RankingFixture, variant: Variant) {
   return rankMmr(fixture, { lambda: variant === "relevance-only" ? 1 : variant === "mmr-0.7" ? 0.7 : 0.4 });
 }
 
-const selections = rankingFixtures.flatMap((fixture) => variants.map((variant) => {
+// Local captures only: no network requests and no listener history.
+const mode = process.argv.find((arg) => arg === "--snapshot" || arg === "--pool");
+const path = mode && process.argv[process.argv.indexOf(mode) + 1];
+if (mode && (!path || path.startsWith("--"))) throw new Error("A local capture JSON file is required.");
+let snapshot: DiscoveryLabSnapshot | undefined;
+if (path) {
+  const capture = JSON.parse(readFileSync(path, "utf8"));
+  snapshot = mode === "--pool"
+    ? createDiscoveryLabSnapshot(capture.seed as DiscoverySeed, capture.pool as DiscoveryLabPool, capture.now, capture.variation)
+    : capture as DiscoveryLabSnapshot;
+  assert.equal(snapshot.version, 1);
+  assert.equal(typeof snapshot.partial, "boolean");
+  assert.equal(snapshot.input.provenance, "public-snapshot");
+  assert.deepEqual(snapshot.input.memory, []);
+  assert.deepEqual(snapshot.input.features, {});
+  assert.equal(Number.isFinite(snapshot.input.now), true);
+  assert.equal(snapshot.input.variation, `preview:${snapshot.retrievalVariation}`);
+  if (mode === "--snapshot" && capture.selected) {
+    assert([0.7, 0.4].includes(capture.lambda));
+    const keys = (items: ReturnType<typeof rankMmr>) => items.map(({ seed }) => seedKey(seed));
+    assert.deepEqual(capture.selected, {
+      current: keys(rank(snapshot.input, "current")),
+      control: keys(rank(snapshot.input, "relevance-only")),
+      mmr: keys(rankMmr(snapshot.input, { lambda: capture.lambda })),
+    }, "Replay differs from the browser export; compare source revisions.");
+  }
+}
+const inputs = snapshot ? [snapshot.input] : rankingFixtures;
+const provenance = snapshot ? "public-snapshot" : "synthetic";
+const selections = inputs.flatMap((fixture) => variants.map((variant) => {
   const selected = rank(fixture, variant);
   return {
     fixture: fixture.id,
@@ -25,7 +58,7 @@ const selections = rankingFixtures.flatMap((fixture) => variants.map((variant) =
 }));
 
 if (process.argv.includes("--blind")) {
-  const sheets = rankingFixtures.map((fixture, index) => {
+  const sheets = inputs.map((fixture, index) => {
     const order: Variant[] = index % 2 === 0
       ? ["current", "mmr-0.7"] : ["mmr-0.7", "current"];
     return {
@@ -43,7 +76,8 @@ if (process.argv.includes("--blind")) {
     };
   });
   process.stdout.write(JSON.stringify({
-    warning: "Synthetic fixtures test mechanics only. Musical-quality judging needs vetted public snapshots and listening context. Panel assignment is deterministic, not experimental randomization.",
+    warning: "Synthetic fixtures test mechanics only; public snapshots still need listening context. Panel assignment is deterministic, not experimental randomization.",
+    ...(snapshot ? { partial: snapshot.partial } : {}),
     sheets,
   }, null, 2) + "\n");
 } else {
@@ -52,7 +86,7 @@ if (process.argv.includes("--blind")) {
   const perBatch = 50;
   let sink = 0;
   const timingSamples = new Map<string, number[]>();
-  for (const fixture of rankingFixtures) {
+  for (const fixture of inputs) {
     for (const variant of variants) {
       for (let iteration = 0; iteration < warmup; iteration++) sink += rank(fixture, variant).length;
       timingSamples.set(`${fixture.id}:${variant}`, []);
@@ -74,7 +108,8 @@ if (process.argv.includes("--blind")) {
   });
   process.stdout.write(JSON.stringify({
     fixtureVersion: 1,
-    provenance: "synthetic",
+    provenance,
+    ...(snapshot ? { partial: snapshot.partial } : {}),
     quality: {
       status: "not-evaluated",
       warning: "Proxies measure selection mechanics, not relevance, listening satisfaction or serendipity. Compare MMR with relevance-only to isolate its redundancy penalty; current also differs in lane/identity policy.",

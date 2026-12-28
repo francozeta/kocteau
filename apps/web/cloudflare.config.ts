@@ -9,7 +9,6 @@ const publicRuntimeKeys = [
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY",
   "NEXT_PUBLIC_SENTRY_DSN",
   "NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE",
-  "NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED",
   "STUDIO_PROPOSALS_ENABLED",
 ] as const;
 const publicRuntimeEnv = Object.fromEntries(publicRuntimeKeys.flatMap(key =>
@@ -36,7 +35,6 @@ export default defineConfig(({ isPreview }) => ({
         KOCTEAU_CATALOG_MEASUREMENT: bindings.text("1"),
         NEXT_PUBLIC_SENTRY_DSN: bindings.text(""),
         NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: bindings.text("0"),
-        NEXT_PUBLIC_KOCTEAU_ANALYTICS_ENABLED: bindings.text("0"),
         STUDIO_PROPOSALS_ENABLED: bindings.text("0"),
       } : {}),
       ASSETS: bindings.assets(),

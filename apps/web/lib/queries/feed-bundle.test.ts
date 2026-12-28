@@ -101,11 +101,6 @@ const stubs = {
     },
   },
   profiles: { getRecentlyActiveProfiles: async () => profiles },
-  analytics: {
-    trackServerAnalyticsEvent: () => {
-      throw new Error("Bundle failures must not write analytics");
-    },
-  },
 };
 const key = Symbol.for("kocteau.feed-bundle.test");
 const modules = new Map([
@@ -115,7 +110,6 @@ const modules = new Map([
   ["@/lib/supabase/public", "public"],
   ["@/lib/queries/profile-follows", "follows"],
   ["@/lib/queries/profiles", "profiles"],
-  ["@/lib/analytics/server", "analytics"],
 ]);
 let feed: typeof import("./feed");
 before(async () => {

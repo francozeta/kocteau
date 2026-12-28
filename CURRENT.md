@@ -1,5 +1,14 @@
 # Current Project State
 
+## Studio and behavioral analytics retirement candidate
+
+Retire Health and Discovery Lab pages; preserve role-gated Starter/Curators,
+existing SQL/history and enrichment. Remove behavioral events and For You
+scroll-depth tracking. Legacy POST events returns 204 without accessing data.
+Offline ranking runner accepts public captures. No schema, recommendation,
+security, deployment or provider changes. Preview and release gates remain
+required; #345 remains a separate draft.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,

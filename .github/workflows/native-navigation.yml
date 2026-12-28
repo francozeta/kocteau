@@ -64,6 +64,11 @@ jobs:
         env:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
         run: node apps/web/tests/load/verify-feed-initial-recovery.mjs
+      - name: Verify retired behavioral analytics and scrolling
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+          ANALYTICS_RETIREMENT_BROWSER: webkit
+        run: node apps/web/tests/load/verify-analytics-retirement.mjs
       - name: Observe public production scripts
         if: ${{ github.event_name == 'push' || contains(github.event.pull_request.body, '[compare-editor-bytes]') }}
         continue-on-error: true

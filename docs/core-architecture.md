@@ -16,7 +16,7 @@ New code must strengthen that loop or remove friction from it. A feature is not 
 | --- | --- |
 | `apps/web/app` | App Router pages, layouts, metadata, and `api` Route Handlers |
 | `apps/web/components`, `hooks`, `queries` | Product UI, interactions, and client query hooks |
-| `apps/web/lib` | Server queries, auth helpers, catalog, discovery, curation, analytics, and validation |
+| `apps/web/lib` | Server queries, auth helpers, catalog, discovery, curation and validation |
 | `apps/web/lib/supabase` | Browser/server/admin clients, environment readers, and generated database types |
 | `apps/web/proxy.ts` | Session refresh and route redirects; sensitive endpoints authorize independently |
 | `packages/config` | Shared theme and query defaults |
@@ -49,7 +49,7 @@ routes redirect, and Deezer resolver routes handle music without a Kocteau ID.
 Route helpers in `apps/web/lib/seo-routes.ts` own canonical path construction.
 
 `/login`, `/signup`, `/onboarding`, and `/onboarding/taste` implement the OTP/profile/
-taste loop. `/studio/starter`, `/studio/health`, and `/studio/curators` are private
+taste loop. `/studio/starter` and `/studio/curators` are private
 role-gated tools; an official badge is not permission to use them.
 
 Post-auth `next` paths are checked by `apps/web/lib/internal-path.ts` against browser URL

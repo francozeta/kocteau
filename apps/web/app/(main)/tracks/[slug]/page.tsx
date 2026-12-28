@@ -179,10 +179,6 @@ export default async function TrackPage({
       <section className="w-full max-w-6xl space-y-4 sm:space-y-5">
         <TrackPageHeaderBridge
           entityId={entity.id}
-          provider={entity.provider}
-          providerId={entity.provider_id}
-          type={entity.type}
-          isAuthenticated={Boolean(userId)}
           title={entity.title}
           artistName={entity.artist_name}
           deezerUrl={entity.deezer_url}

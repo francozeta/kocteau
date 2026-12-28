@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GeistSans } from "geist/font/sans";
 import localFont from "next/font/local";
@@ -87,10 +86,7 @@ export default function RootLayout({
         <JsonLd data={buildSiteGraphJsonLd()} id="site-structured-data" />
         {children}
         {process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" ? (
-          <>
-            <Analytics />
-            <SpeedInsights />
-          </>
+          <SpeedInsights />
         ) : null}
       </body>
     </html>
