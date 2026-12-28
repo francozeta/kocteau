@@ -46,7 +46,6 @@ type RoutedReviewCardProps = {
   display?: ReviewCardDisplayOptions;
   behavior?: ReviewCardBehaviorOptions;
   permissions?: ReviewCardPermissions;
-  analyticsSource?: string | null;
   viewer?: ReviewCardViewer;
 };
 
@@ -63,7 +62,6 @@ type FeedReviewCardProps = ReviewCardRouteProps & {
   imagePriority?: boolean;
   showInteractionBar?: boolean;
   recommendationEyebrow?: string | null;
-  analyticsSource?: string | null;
 };
 
 function buildTrackReviewCardDisplay(): ReviewCardDisplayOptions {
@@ -184,7 +182,6 @@ function RoutedReviewCard({
   display,
   behavior,
   permissions,
-  analyticsSource = null,
   viewer = null,
 }: RoutedReviewCardProps) {
   const { entityMode = "full" } = display ?? {};
@@ -275,7 +272,6 @@ function RoutedReviewCard({
             viewerHasBookmarked={Boolean(review.viewer_has_bookmarked)}
             isAuthenticated={isAuthenticated}
             viewer={viewer}
-            analyticsSource={analyticsSource}
             commentInlineTarget={commentInlineTarget}
           />
         ) : null,
@@ -295,7 +291,6 @@ export function FeedReviewCard({
   imagePriority = false,
   showInteractionBar = true,
   recommendationEyebrow = null,
-  analyticsSource = null,
   viewer = null,
 }: FeedReviewCardProps) {
   return (
@@ -306,7 +301,6 @@ export function FeedReviewCard({
       display={reviewListDisplay(imagePriority, recommendationEyebrow)}
       behavior={{ showInteractionBar }}
       permissions={{ isAuthenticated, canManage }}
-      analyticsSource={analyticsSource}
       viewer={viewer}
     />
   );

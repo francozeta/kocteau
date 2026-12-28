@@ -27,14 +27,13 @@ const stubs = {
   follows: { getViewerFollowingIds: () => { throw new Error("Public reviews must not read follows"); } },
   profiles: { getRecentlyActiveProfiles: () => { throw new Error("Secondary profiles are disabled"); } },
   viewer: { getViewerReviewCollectionState: () => { throw new Error("Viewer state stays outside the public cache"); } },
-  analytics: { trackServerAnalyticsEvent: () => { throw new Error("Public reads do not write analytics"); } },
 };
 const stubKey = Symbol.for("kocteau.feed-cache.test");
 const modules = new Map([
   ["server-only", "empty"], ["@/lib/perf", "perf"],
   ["@/lib/supabase/public", "public"], ["@/lib/supabase/server", "server"],
   ["@/lib/queries/profile-follows", "follows"], ["@/lib/queries/profiles", "profiles"],
-  ["@/lib/queries/viewer", "viewer"], ["@/lib/analytics/server", "analytics"],
+  ["@/lib/queries/viewer", "viewer"],
 ]);
 let feed: typeof import("./feed");
 let profiles: typeof import("./profiles");

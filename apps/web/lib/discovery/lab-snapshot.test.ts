@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { rankDiscoveryCandidates, seedKey } from "./canvas";
 import { createDiscoveryLabSnapshot, type DiscoveryLabPool } from "./lab-snapshot";
 import { rankMmr } from "./mmr";
@@ -61,4 +66,42 @@ test("an empty or partial pool remains honest rather than falling back to Starte
   assert.deepEqual(snapshot.input.candidates, []);
   assert.deepEqual(rankMmr(snapshot.input), []);
   assert.deepEqual(rankDiscoveryCandidates(seed, [], [], snapshot.input.now, snapshot.input.variation), []);
+});
+
+
+test("the offline runner captures public pools and replays old Lab exports without Studio", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kocteau-ranking-"));
+  try {
+    const file = join(directory, "capture.json");
+    const runner = fileURLToPath(new URL("../../tests/discovery/ranking-evaluation/run.ts", import.meta.url));
+    const run = (mode: string) => spawnSync(process.execPath,
+      ["--import", import.meta.resolve("tsx"), runner, mode, file, "--blind"],
+      { encoding: "utf8" });
+    const now = 1_700_000_000_000;
+    const source = pool(true);
+    const snapshot = createDiscoveryLabSnapshot(seed, source, now, 3);
+    writeFileSync(file, JSON.stringify({ seed, pool: source, now, variation: 3 }));
+    const captured = run("--pool");
+    assert.equal(captured.status, 0, captured.stderr);
+    const data = JSON.parse(captured.stdout);
+    assert.equal(data.partial, true);
+    assert.equal(data.sheets.length, 1);
+    const input = snapshot.input;
+    const keys = (items: ReturnType<typeof rankMmr>) => items.map(({ seed }) => seedKey(seed));
+    const exported = { ...snapshot, lambda: 0.7, selected: {
+      current: keys(rankDiscoveryCandidates(input.seed, [...input.candidates], [], input.now, input.variation).slice(0, 6)),
+      control: keys(rankMmr(input, { lambda: 1 })),
+      mmr: keys(rankMmr(input, { lambda: 0.7 })),
+    } };
+    writeFileSync(file, JSON.stringify(exported));
+    const replayed = run("--snapshot");
+    assert.equal(replayed.status, 0, replayed.stderr);
+    assert.deepEqual(JSON.parse(replayed.stdout), data);
+    writeFileSync(file, JSON.stringify({ ...exported, selected: { ...exported.selected, current: [] } }));
+    assert.notEqual(run("--snapshot").status, 0);
+    writeFileSync(file, JSON.stringify({ ...exported, input: { ...input, memory: [{ key: "private-fixture" }] } }));
+    assert.notEqual(run("--snapshot").status, 0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
