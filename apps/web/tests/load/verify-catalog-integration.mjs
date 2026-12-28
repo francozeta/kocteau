@@ -493,7 +493,9 @@ try {
     await curate.click();
     await sourcePanel.getByText("Saved signals kept. You can edit them below.", { exact: true }).waitFor();
     assert.equal(await b.page.locator("#starter-editorial-note").inputValue(), "Manual curator note, retained without generated context.");
-    await b.page.getByRole("button", { name: "Close starter curation" }).click();
+    // The mobile editor uses a drawer (the labelled Esc button is desktop only).
+    // Leaving the edit flow by navigation works in both actual browser engines.
+    await b.page.goto(appUrl + "/studio/starter");
     assert.ok(researchRequests.includes("GET"), "the editor still inspects stored source evidence");
     assert.equal(proposalRequests.length, 0, "the current editor must not poll or request context");
     assert.deepEqual(fixtureRows("select * from public.editorial_proposals where id=$1", historyId), historical);
