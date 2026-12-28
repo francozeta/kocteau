@@ -1,17 +1,20 @@
 # Current Project State
 
-## Catalog signal write integrity — review candidate
+## Catalog signal write integrity — released SQL, application rollout
+PR #353 merged at `4be8c85`; exact candidate CI passed, including isolated
+Next/Chromium and Vinext/WebKit. The protected release verified the encrypted
+backup, 44-migration ledger, inert legacy inference, denied listener writes
+and retained service authority. Historical tags remain intact. Compatible
+Worker build is pending confirmation; rollback must retain the write gate.
+Read-side quarantine is independent.
 
-Legacy listener inference is inert and direct sync/table writes are denied.
-The authorized curator path retains independent starter projections, with a
-private, monotonic source-default quarantine that survives link removal,
-source edits/deactivation and reimport. Historical global tags remain intact.
-No ranking/read change; the read-side quarantine will be reviewed separately.
-Native PostgreSQL historical replay, K1 assertions, import and ACL/source
-mutation tests passed. Authenticated Next/Chromium and Vinext/WebKit CI,
-including old RPC contracts, private read checks and rollback, are required
-before any authorized release. #345 and Studio context retirement remain
-independent. No remote migration or production deployment.
+## Context generation retirement candidate
+Remove optional context generation and its dependency, preserving deterministic
+research, curator permissions, draft/save flow and historical records. Legacy
+proposal endpoints return unavailable or 410 without DB access. Original
+candidate Verify, Native navigation and local-Supabase browser matrix passed.
+Reconcile against #353 and rerun exact combined CI and protected preview.
+No schema changes; #345 and read-side quarantine remain independent.
 
 ## Studio and behavioral analytics retirement candidate
 

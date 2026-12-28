@@ -3,8 +3,7 @@
 ## Entry Points
 
 - Editor: `starter-studio-client.tsx`; research: `starter-catalog-research.tsx`.
-- Optional context: `starter-editorial-proposal.tsx` and its adjacent CSS module.
-- APIs: `app/api/starter/research`, `app/api/starter/proposals`.
+- API: `app/api/starter/research`. Legacy proposal routes return unavailable/410 without generating context.
 - Domain: `lib/catalog/research.ts`, `lib/catalog/signal-proposals.ts`, `lib/curation`.
 - Offline comparison: `lib/discovery/{lab-snapshot,mmr}.ts` and the existing ranking runner.
 
