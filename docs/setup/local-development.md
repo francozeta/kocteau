@@ -123,8 +123,7 @@ For the affected flow, verify signed-out, authenticated, and denied-role behavio
 
 - Without Docker, web tests/lint/build can still run. Local Supabase, migration
   resets, SQL tests, and local OTP remain unverified; do not replace them with production.
-- Gateway context is optional and needs its own server credential. Manual curation
-  remains available without it; see [Studio rollout](../operations.md#studio-gateway-context-rollout).
+- Source research and manual curation require no context-generation credential. See [Studio rollout](../operations.md#studio-context-retirement).
 - `pnpm --filter web email:dev` previews email templates; k6 belongs to the
   separate [load-readiness workflow](../load-readiness.md).
 - Fresh installs do not run `supabase/scripts/maintenance`; those are reviewed,

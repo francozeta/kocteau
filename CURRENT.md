@@ -1,5 +1,15 @@
 # Current Project State
 
+## Context generation retirement candidate
+Remove optional context generation and its dependency, preserve deterministic
+research, curator permissions, draft/save flow and historical records. Legacy
+proposal endpoints return unavailable or 410 without DB access. Isolated
+verification: 419 unit tests, typecheck, focused lint, docs and isolated Next build.
+Official Verify, Native navigation and local-Supabase matrix remain pending;
+its browser regression covers stored source evidence, manual save/reopen,
+retired endpoints and historical proposal records. No schema change, merge or
+deployment. #345 and catalog provenance repair remain independent.
+
 ## Studio and behavioral analytics retirement candidate
 
 Retire Health and Discovery Lab pages; preserve role-gated Starter/Curators,

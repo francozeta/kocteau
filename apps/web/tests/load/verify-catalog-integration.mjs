@@ -405,6 +405,100 @@ try {
   assert.equal(studioEntity.data.title, fixtureTitle(researchId));
   console.log("PASS real Studio role separation and catalog materialization (provider fixture; background enrichment not asserted)");
 
+  // Test retirement with stored, current deterministic evidence. Seed a
+  // separate disposable row so the actual background research job above
+  // cannot race fixture preparation. No live catalog, model or user data.
+  const retirementTrackId = "991000007";
+  const retirementEntity = randomUUID(), retirementJob = randomUUID(), observationId = randomUUID(), historyId = randomUUID();
+  const lookup = JSON.stringify({ provider: "deezer", providerId: retirementTrackId, type: "track",
+    title: fixtureTitle(retirementTrackId), artistName: "K1 synthetic artist", researchVersion: 2 });
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: `
+      insert into public.entities(id,provider,provider_id,type,title,artist_name)
+        values ('${retirementEntity}','deezer','${retirementTrackId}','track','${fixtureTitle(retirementTrackId)}','K1 synthetic artist');
+      insert into public.catalog_enrichment_jobs(id,target_type,target_id,status)
+        values ('${retirementJob}','entity','${retirementEntity}','complete');
+      insert into public.catalog_source_observations(id,job_id,source,source_entity_type,source_entity_id,status,lookup,facts)
+        values ('${observationId}','${retirementJob}','deezer','track','${retirementTrackId}','resolved','${lookup}','{"release_date":"2019-01-01"}'),
+        (gen_random_uuid(),'${retirementJob}','musicbrainz','recording',null,'no_match','${lookup}','{}');
+      insert into public.editorial_proposals(id,entity_id,created_by,input_hash,model,input_snapshot,status,result,finished_at,estimated_max_cost_usd)
+        values ('${historyId}','${retirementEntity}','${curator.id}','${historyId.replaceAll("-", "").repeat(2)}','fixture','{}','complete','{}',now(),0);
+      insert into public.editorial_proposal_sources values ('${historyId}','${observationId}');
+    `, stdio: ["pipe", "pipe", "pipe"],
+  });
+  const historical = fixtureRows("select * from public.editorial_proposals where id=$1", historyId);
+  const historicalSources = fixtureRows("select * from public.editorial_proposal_sources where proposal_id=$1", historyId);
+  const retirementGuest = await context();
+  const retirementGuestPage = await retirementGuest.newPage();
+  await retirementGuestPage.goto(appUrl + "/login");
+  try {
+    for (const page of [retirementGuestPage, a.page, b.page]) {
+      const legacy = await page.evaluate(async ({ id, historyId }) => {
+        const responses = await Promise.all([
+          fetch("/api/starter/proposals?provider_id=" + id),
+          fetch("/api/starter/proposals", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider_id: id }) }),
+          fetch("/api/starter/proposals/" + historyId),
+        ]);
+        return Promise.all(responses.map(async (response) => ({
+          status: response.status, cache: response.headers.get("cache-control"), body: await response.json(),
+        })));
+      }, { id: retirementTrackId, historyId });
+      assert.deepEqual(legacy.map(({ status }) => status), [200, 410, 410]);
+      assert.ok(legacy.every(({ cache }) => cache === "private, no-store"));
+      assert.deepEqual(legacy[0].body, { proposal: null, available: false, stale: false, needsResearch: false });
+      assert.ok(legacy.slice(1).every(({ body }) => Object.keys(body).join() === "error"));
+    }
+  } finally { await retirementGuest.close(); }
+  const curatorPick = {
+    provider: "deezer", provider_id: retirementTrackId, type: "track", title: fixtureTitle(retirementTrackId),
+    artist_name: "K1 synthetic artist", is_featured: true, is_active: true, tag_ids: [],
+    collection_slug: "starter-picks",
+  };
+  assert.equal((await request(a.page, "/api/starter/tracks", curatorPick)).status, 403);
+  assert.equal((await request(b.page, "/api/starter/tracks", curatorPick)).status, 200);
+  const researchReady = await request(b.page, "/api/starter/research?provider_id=" + retirementTrackId);
+  assert.equal(researchReady.status, 200);
+  assert.equal(researchReady.json.job.status, "complete");
+  assert.ok(researchReady.json.proposal.signals.length > 0);
+  const proposalRequests = [], researchRequests = [];
+  const countStudioRequests = (req) => {
+    const path = new URL(req.url()).pathname;
+    if (path.startsWith("/api/starter/proposals")) proposalRequests.push(path);
+    if (path === "/api/starter/research") researchRequests.push(req.method());
+  };
+  b.page.on("request", countStudioRequests);
+  try {
+    await b.page.goto(appUrl + "/studio/starter");
+    const curate = b.page.getByRole("button", { name: "Curate " + fixtureTitle(retirementTrackId), exact: true });
+    await curate.click();
+    const sourcePanel = b.page.getByRole("region", { name: "Catalog research" });
+    await sourcePanel.getByText("Signals filled from sources. Adjust anything before saving.", { exact: true }).waitFor();
+    await sourcePanel.getByText("Deezer · track", { exact: true }).click();
+    await sourcePanel.getByText("2019-01-01", { exact: true }).waitFor();
+    assert.equal(await b.page.getByRole("button", { name: "Prepare context", exact: true }).count(), 0);
+    await b.page.locator("#starter-editorial-note").fill("Manual curator note, retained without generated context.");
+    await uiMutation(b.page, "/api/starter/tracks", "POST", () =>
+      b.page.getByRole("button", { name: "Update pick", exact: true }).click());
+    const [pick] = fixtureRows("select id,editorial_note from public.starter_tracks where provider_id='991000007' and provider='deezer' and type='track'");
+    assert.equal(pick.editorial_note, "Manual curator note, retained without generated context.");
+    const storedTags = fixtureRows("select tag_id from public.starter_track_tags where starter_track_id=$1", pick.id);
+    assert.deepEqual(storedTags.map(({ tag_id }) => tag_id).sort(), researchReady.json.proposal.signals.map(({ tagId }) => tagId).sort());
+    await b.page.goto(appUrl + "/studio/starter");
+    await curate.click();
+    await sourcePanel.getByText("Saved signals kept. You can edit them below.", { exact: true }).waitFor();
+    assert.equal(await b.page.locator("#starter-editorial-note").inputValue(), "Manual curator note, retained without generated context.");
+    await b.page.getByRole("button", { name: "Close starter curation" }).click();
+    assert.ok(researchRequests.includes("GET"), "the editor still inspects stored source evidence");
+    assert.equal(proposalRequests.length, 0, "the current editor must not poll or request context");
+    assert.deepEqual(fixtureRows("select * from public.editorial_proposals where id=$1", historyId), historical);
+    assert.deepEqual(fixtureRows("select * from public.editorial_proposal_sources where proposal_id=$1", historyId), historicalSources);
+    assert.equal(fixtureRows("select id from public.editorial_proposals where entity_id=$1", retirementEntity).length, 1);
+  } finally {
+    b.page.off("request", countStudioRequests);
+  }
+  console.log("PASS context retirement: legacy unavailable/410, real curator evidence and manual save/reopen, zero context calls, history preserved");
+
   // Legacy incomplete catalog row is a synthetic DB-owner fixture, not a
   // product bypass. Warm write must preserve it; only explicit Studio research
   // is allowed to invoke the existing enrichment path to repair relations.
