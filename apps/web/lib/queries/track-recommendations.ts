@@ -252,7 +252,8 @@ async function getLocalSignalCandidates({
     return [];
   }
 
-  const currentTags = new Map(tags.map((tag) => [tag.id, tag]));
+  const currentTags = new Map(tags.filter((tag) => tag.source === "manual").map((tag) => [tag.id, tag]));
+  if (currentTags.size === 0) return [];
   const tagIds = Array.from(currentTags.keys());
   const supabase = supabasePublic();
   const { data, error } = await supabase
@@ -278,6 +279,7 @@ async function getLocalSignalCandidates({
       `,
     )
     .in("tag_id", tagIds)
+    .eq("source", "manual")
     .neq("entity_id", currentEntityId)
     .eq("entities.provider", "deezer")
     .eq("entities.type", "track")
@@ -311,8 +313,8 @@ async function getLocalSignalCandidates({
       return;
     }
 
-    const currentTag = currentTags.get(row.preference_tags.id);
-    const score = Math.max(0.1, row.weight) * Math.max(0.1, currentTag?.weight ?? 1);
+    if (!currentTags.has(row.preference_tags.id)) return;
+    const score = 1;
     const existing = scoredByEntityId.get(row.entities.id);
 
     if (!existing) {

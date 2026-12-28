@@ -2,20 +2,26 @@
 
 ## Active stabilization
 
-PR #351 retired Health and Discovery Lab and behavioral collection, preserving
-private curator tools and SQL/history. #353 is live at `4be8c85`: 44 migrations,
-encrypted backup verified, legacy inference inert, listener global writes denied
-and service/curator authority preserved. Keep the SQL gate on rollback.
-#352 merged at `8ac45f0` after exact Verify, Native navigation and isolated
-Supabase browser matrix passed. Optional generative context and its dependencies
-are removed; manual curation, deterministic source research and historical
-records remain. Worker deployment confirmation is pending.
+#351 retired recommendation dashboards and behavioral collection while retaining
+private research and historical data. #353 deployed at `4be8c85` after verified
+encrypted backup and exact 44-migration ledger; listener global writes denied,
+legacy inference inert, service/curator authority retained. Never undo the SQL gate
+during rollback. #352 deployed at `8ac45f0`: generative context and its dependencies
+removed, deterministic source research and manual curation preserved.
+#345 merged at `8116949` after exact Verify and Native navigation CI, original
+owner-approved preview and reconciled protected preview. Partial groups are
+retained and only incomplete lanes retried. Worker rollout confirmation pending.
 
-[PR #345](https://github.com/francozeta/kocteau/pull/345) preserves partial
-groups and retries only incomplete lanes. The original candidate passed isolated
-CI and its protected preview was reviewed; this reconciliation requires fresh
-combined CI and preview before promotion. No schema or ranking migration.
-Read-side quarantine remains separate; keep experimental knowledge/ranking offline.
+## Catalog signal read integrity — dependent candidate
+
+#354 admits only manual editorial assertions at unit weight, excludes durable
+source defaults from Starter and uses canonical Library intent instead of entity
+bookmarks for song preference. Review interactions retain author affinity.
+No new ranking engine or user tracking; historical records and public identity
+stay intact. Original isolated Next/Chromium and Vinext/WebKit tests passed.
+Reconciled combined CI, protected preview, exact migration dry-run and protected
+production review remain gates. No read-quarantine migration applied yet.
+Keep experimental knowledge and ranking offline.
 
 ## Search presentation candidate
 

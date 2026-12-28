@@ -361,11 +361,13 @@ test("a failed taste-tag lookup does not cache its empty fallback", async (t) =>
   ]);
   queryStatus = 200;
   queryRows = () => [{
-    source: "human", weight: 1,
+    source: "manual", weight: 2.8,
     preference_tags: { id: "dream-pop", kind: "genre", slug: "dream-pop", label: "Dream pop" },
   }];
   const recovered = await entities.getEntityTasteTags(id);
   assert.equal(recovered[0]?.label, "Dream pop");
+  assert.equal(recovered[0]?.weight, 1);
+  assert.equal(requests.at(-1)?.searchParams.get("source"), "eq.manual");
   assert.equal(calls.filter((call) => call === "entity_preference_tags").length, 2);
 });
 

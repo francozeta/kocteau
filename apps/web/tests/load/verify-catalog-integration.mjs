@@ -427,6 +427,34 @@ try {
   assert.equal(curatorLibrary.json.saved, true);
   for (const read of [listenerLibrary, curatorLibrary]) assert.match(read.cacheControl, /private.*no-store/);
   console.log("PASS legacy tag RPCs fail closed with real OTP; For You, Starter and Library reads remain private and isolated");
+  // Seed only the disposable owner database to make the existing 8-item
+  // cursor cross a page boundary. No fake activity reaches a hosted project.
+  assert.match(curator.id, /^[0-9a-f-]{36}$/i);
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: `
+      WITH inserted AS (
+        INSERT INTO public.entities(provider,provider_id,type,title,artist_name)
+        SELECT 'deezer', (992001000+i)::text, 'track', 'Cursor fixture '||i, 'Cursor fixture artist'
+        FROM generate_series(1,10) i RETURNING id
+      )
+      INSERT INTO public.reviews(author_id,entity_id,rating,title)
+      SELECT '${curator.id}',id,4,'Pagination fixture' FROM inserted;
+    `, stdio: ["pipe", "pipe", "pipe"],
+  });
+  const firstFeed = await request(a.page, "/api/feed?view=for-you");
+  assert.equal(firstFeed.status, 200);
+  assert.equal(firstFeed.json.feed.length, 8);
+  assert.ok(firstFeed.json.nextCursor, "expected a second page of synthetic reviews");
+  const secondFeed = await request(a.page, "/api/feed?view=for-you&cursor=" + encodeURIComponent(firstFeed.json.nextCursor));
+  assert.equal(secondFeed.status, 200);
+  assert.ok(secondFeed.json.feed.length > 0);
+  const paged = [...firstFeed.json.feed, ...secondFeed.json.feed].map(row => row.id);
+  assert.equal(new Set(paged).size, paged.length, "For You pages repeated a review");
+  assert.match(secondFeed.cacheControl, /private.*no-store/);
+  const repeatedFeed = await request(a.page, "/api/feed?view=for-you");
+  assert.deepEqual(repeatedFeed.json.feed.map(row => row.id), firstFeed.json.feed.map(row => row.id));
+  console.log("PASS real For You pagination and warm private read after signal read quarantine");
+
 
 
   assert.equal((await a.page.goto(appUrl + "/studio/starter")).status(), 404);
