@@ -10,10 +10,6 @@ import {
 import { findEntityByProvider } from "@/lib/queries/entities";
 import { getViewerReview } from "@/lib/queries/reviews";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
-import {
-  inferEntityPreferenceTagsFromReview,
-  syncEntityPreferenceTagsFromStarterTrack,
-} from "@/lib/recommendations/entity-tags";
 import { supabaseServer } from "@/lib/supabase/server";
 import { createReviewSchema } from "@/lib/validation/schemas";
 import { validationErrorResponse } from "@/lib/validation/server";
@@ -169,20 +165,6 @@ export async function POST(req: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   let creatorPerkUnlocked = false;
-
-  await syncEntityPreferenceTagsFromStarterTrack(supabase, {
-    entityId,
-    provider: review.provider,
-    providerId: review.provider_id,
-    type: review.type,
-    context: "reviews.create",
-  });
-
-  await inferEntityPreferenceTagsFromReview(supabase, {
-    entityId,
-    rating: review.rating,
-    context: "reviews.create",
-  });
 
   if (reviewId) {
     const { data: persistedCreatorPerk, error: persistedCreatorPerkError } =

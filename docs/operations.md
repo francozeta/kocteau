@@ -120,7 +120,7 @@ supabase/seeds
 Current migration responsibilities:
 
 - base schema, RLS, explicit grants, storage policies, and core RPCs
-- recommendation v2 and inferred entity taste tags
+- recommendation v2 and historical inferred entity taste tags (new listener-to-entity inference retired)
 - editorial starter picks and curator RPCs
 - analytics events
 - creator perks
@@ -224,7 +224,19 @@ when needed, and archives picks without deleting historical rows.
 Starter tags affect recommendations in two stages:
 
 1. `get_starter_tracks()` ranks starter picks against the viewer's onboarding taste.
-2. `sync_entity_tags_from_starter_track()` copies starter tags to `entity_preference_tags` when a user reviews that track. If a curator edits the starter tags later, stale `system` tags are removed while manual tags are preserved.
+2. The private, role-gated curator upsert can project non-default starter assertions into `entity_preference_tags`. Listener review creation/editing never writes global taste tags. Existing inferred, imported and manual rows are preserved; source defaults are quarantined rather than copied or removed. The private quarantine uses stable catalog provider/type/ID and tag slug/ID, and captures source edits and links monotonically; source removal or reimport cannot clear it. An explicit curator edit can still replace ordinary system projections.
+
+### Signal write gate release and rollback
+
+Apply the approved SQL before the compatible web build. The old inference RPC
+remains callable but returns zero without accessing data; its old sync calls
+are denied and the legacy helper handles the denial without undoing a review.
+New servers make neither call. The existing curator upsert remains role-gated.
+Rollback only the application if necessary; never reinstall the legacy grant,
+replace either RPC with a historical implementation, or delete quarantine
+records. The historical starter patch is guarded. Read-side rank and historical
+tag quarantine are a separate change; preserving records is not proof of their
+musical validity.
 
 ## Recommendation Health Checks
 
