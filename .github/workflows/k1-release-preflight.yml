@@ -1,4 +1,4 @@
-name: R2 catalog write gate - production stage 1
+name: R2 catalog read quarantine - production stage 2
 on:
   push:
     branches: [chore/k1-release-preflight]
@@ -18,15 +18,16 @@ jobs:
       - name: Check exact candidate and SQL
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: f291e9e9cc070e235ae32717a44eb573b47299fc
+          ref: 3a4531988e7df92bec0c38c083b555fced574083
           persist-credentials: false
       - name: Verify approved hashes
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = f291e9e9cc070e235ae32717a44eb573b47299fc
+          test "$(git rev-parse HEAD)" = 3a4531988e7df92bec0c38c083b555fced574083
           sha256sum -c <<'EOF'
           8b3d650fa068fb19d4fb88b3101ca5ec55801d8211b9d928127eee398b314f7b  supabase/migrations/20261228142652_separate_listener_taste_from_catalog_knowledge.sql
+          44390e48bb10667502c14dd68c8915e9a9b2cb034a07690c168f2c223f5958b5  supabase/migrations/20261228145930_quarantine_legacy_catalog_signals.sql
           EOF
       - name: Test PostgreSQL network without a credential
         shell: bash
@@ -47,7 +48,7 @@ jobs:
       - name: Checkout only the accepted candidate
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: f291e9e9cc070e235ae32717a44eb573b47299fc
+          ref: 3a4531988e7df92bec0c38c083b555fced574083
           persist-credentials: false
       - name: Install verified CLI, PostgreSQL client image and certificates
         shell: bash
@@ -96,12 +97,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api repos/francozeta/kocteau/git/ref/heads/main --jq '.object.sha')" = 408e8eb610d0a3fca3a133fa84342671a9b07c4a
-          test "$(gh api repos/francozeta/kocteau/pulls/353 --jq '.head.sha')" = f291e9e9cc070e235ae32717a44eb573b47299fc
-          test "$(gh api repos/francozeta/kocteau/pulls/353 --jq '.state')" = open
-          test "$(git rev-parse HEAD)" = f291e9e9cc070e235ae32717a44eb573b47299fc
+          test "$(gh api repos/francozeta/kocteau/git/ref/heads/main --jq '.object.sha')" = 811694992cd90054b7cc5944ef87f5130e7db1af
+          test "$(gh api repos/francozeta/kocteau/pulls/354 --jq '.head.sha')" = 3a4531988e7df92bec0c38c083b555fced574083
+          test "$(gh api repos/francozeta/kocteau/pulls/354 --jq '.state')" = open
+          test "$(git rev-parse HEAD)" = 3a4531988e7df92bec0c38c083b555fced574083
           sha256sum -c <<'EOF'
           8b3d650fa068fb19d4fb88b3101ca5ec55801d8211b9d928127eee398b314f7b  supabase/migrations/20261228142652_separate_listener_taste_from_catalog_knowledge.sql
+          44390e48bb10667502c14dd68c8915e9a9b2cb034a07690c168f2c223f5958b5  supabase/migrations/20261228145930_quarantine_legacy_catalog_signals.sql
           EOF
       - name: Read-only production preflight and encrypted logical backup
         shell: bash
@@ -140,7 +142,7 @@ jobs:
           # PGPASSWORD is kept in environment, never included in CLI arguments.
           dburl="postgresql://$PGUSER@$PGHOST:$PGPORT/$PGDATABASE"
           echo 'K1_SESSION_TARGET_VALIDATED'
-          test "$(git rev-parse HEAD)" = f291e9e9cc070e235ae32717a44eb573b47299fc
+          test "$(git rev-parse HEAD)" = 3a4531988e7df92bec0c38c083b555fced574083
           run_safely() {
             name="$1"; shift
             if ! timeout 160 "$@" >"$private/$name.log" 2>&1; then
@@ -187,14 +189,14 @@ jobs:
           local = sorted(p.name.split('_', 1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
           text = re.sub(r'\x1b\[[0-9;]*m', '', pathlib.Path(sys.argv[1]).read_text()).replace('`','')
           rows = re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
-          assert [a for a,b in rows] == local and len(local) == 44, 'Unexpected local history'
-          assert [b for a,b in rows if b] == local[:43], 'Remote history differs'
-          assert [a for a,b in rows if not b] == local[43:], 'Unexpected pending migrations'
+          assert [a for a,b in rows] == local and len(local) == 45, 'Unexpected local history'
+          assert [b for a,b in rows if b] == local[:44], 'Remote history differs'
+          assert [a for a,b in rows if not b] == local[44:], 'Unexpected pending migrations'
           dry = pathlib.Path(sys.argv[2]).read_text()
-          expected = ['20261228142652_separate_listener_taste_from_catalog_knowledge.sql']
+          expected = ['20261228145930_quarantine_legacy_catalog_signals.sql']
           assert all(x in dry for x in expected), 'Dry-run did not list the planned migration'
           assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b', dry))) == expected, 'Unexpected dry-run migration'
-          print('R2_SESSION_DRY_RUN_PASS: 43 remote migrations, exactly 1 pending')
+          print('R2_SESSION_DRY_RUN_PASS: 44 remote migrations, exactly 1 pending')
           PY
           # Native pg_dump preserves one snapshot across public and migration history.
           # CLI v2.109.1's Docker dump does not pass PGSSLROOTCERT; use verified TLS explicitly.
@@ -224,16 +226,16 @@ jobs:
             sha256sum k1-backup.dump backup.list > SHA256SUMS
             tar -czf k1-backup.tar.gz SHA256SUMS k1-backup.dump backup.list
           )
-          openssl cms -encrypt -binary -aes-256-gcm -in "$private/k1-backup.tar.gz" -outform DER -out "$RUNNER_TEMP/k1-out/kocteau-r2-write-gate-backup.cms" "$RUNNER_TEMP/k1-recipient.pem"
-          test -s "$RUNNER_TEMP/k1-out/kocteau-r2-write-gate-backup.cms"
-          sha256sum "$RUNNER_TEMP/k1-out/kocteau-r2-write-gate-backup.cms" | awk '{print $1}' > "$RUNNER_TEMP/k1-out/backup.sha256"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$private/k1-backup.tar.gz" -outform DER -out "$RUNNER_TEMP/k1-out/kocteau-r2-read-quarantine-backup.cms" "$RUNNER_TEMP/k1-recipient.pem"
+          test -s "$RUNNER_TEMP/k1-out/kocteau-r2-read-quarantine-backup.cms"
+          sha256sum "$RUNNER_TEMP/k1-out/kocteau-r2-read-quarantine-backup.cms" | awk '{print $1}' > "$RUNNER_TEMP/k1-out/backup.sha256"
           echo 'R2_ENCRYPTED_BACKUP_PASS: public and catalog_private schema/data + migration history; no raw commercial artifact'
       - name: Upload authenticated encrypted backup only
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: kocteau-r2-write-gate-encrypted-backup
+          name: kocteau-r2-read-quarantine-encrypted-backup
           path: |
-            ${{ runner.temp }}/k1-out/kocteau-r2-write-gate-backup.cms
+            ${{ runner.temp }}/k1-out/kocteau-r2-read-quarantine-backup.cms
             ${{ runner.temp }}/k1-out/backup.sha256
           if-no-files-found: error
           retention-days: 1
@@ -243,14 +245,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api repos/francozeta/kocteau/git/ref/heads/main --jq '.object.sha')" = 408e8eb610d0a3fca3a133fa84342671a9b07c4a
-          test "$(gh api repos/francozeta/kocteau/pulls/353 --jq '.head.sha')" = f291e9e9cc070e235ae32717a44eb573b47299fc
-          test "$(gh api repos/francozeta/kocteau/pulls/353 --jq '.state')" = open
-          test "$(git rev-parse HEAD)" = f291e9e9cc070e235ae32717a44eb573b47299fc
+          test "$(gh api repos/francozeta/kocteau/git/ref/heads/main --jq '.object.sha')" = 811694992cd90054b7cc5944ef87f5130e7db1af
+          test "$(gh api repos/francozeta/kocteau/pulls/354 --jq '.head.sha')" = 3a4531988e7df92bec0c38c083b555fced574083
+          test "$(gh api repos/francozeta/kocteau/pulls/354 --jq '.state')" = open
+          test "$(git rev-parse HEAD)" = 3a4531988e7df92bec0c38c083b555fced574083
           sha256sum -c <<'EOF'
           8b3d650fa068fb19d4fb88b3101ca5ec55801d8211b9d928127eee398b314f7b  supabase/migrations/20261228142652_separate_listener_taste_from_catalog_knowledge.sql
+          44390e48bb10667502c14dd68c8915e9a9b2cb034a07690c168f2c223f5958b5  supabase/migrations/20261228145930_quarantine_legacy_catalog_signals.sql
           EOF
-      - name: Apply exact R2 write gate ONLY and verify history
+      - name: Apply exact R2 read quarantine ONLY and verify history
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -287,7 +290,7 @@ jobs:
           # PGPASSWORD is kept in environment, never included in CLI arguments.
           dburl="postgresql://$PGUSER@$PGHOST:$PGPORT/$PGDATABASE"
           echo 'K1_SESSION_TARGET_VALIDATED'
-          test "$(git rev-parse HEAD)" = f291e9e9cc070e235ae32717a44eb573b47299fc
+          test "$(git rev-parse HEAD)" = 3a4531988e7df92bec0c38c083b555fced574083
           run_safely() {
             name="$1"; shift
             if ! timeout 160 "$@" >"$private/$name.log" 2>&1; then
@@ -333,7 +336,7 @@ jobs:
               -e PGSSLROOTCERT=/supabase-ca.crt -v "$PGSSLROOTCERT:/supabase-ca.crt:ro" \
               --entrypoint psql "$pgimage" -X -Atq -v ON_ERROR_STOP=1 -w -c "$2"
           }
-          run_pg before "BEGIN READ ONLY; SELECT 'R2_BEFORE_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=43 AND to_regclass('catalog_private.starter_default_quarantine') IS NULL AND has_function_privilege('authenticated','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE'); ROLLBACK;"
+          run_pg before "BEGIN READ ONLY; SELECT 'R2_BEFORE_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=44 AND (SELECT max(version) FROM supabase_migrations.schema_migrations)='20261228142652' AND to_regclass('catalog_private.starter_default_quarantine') IS NOT NULL AND public.infer_entity_preference_tags_from_user(NULL,99)=0 AND NOT has_function_privilege('authenticated','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE') AND NOT has_table_privilege('authenticated','public.entity_preference_tags','INSERT,UPDATE,DELETE'); ROLLBACK;"
           grep -Fxq R2_BEFORE_PASS "$private/before.log"
           run_safely history "$cli" migration list --db-url "$dburl" --agent no
           run_safely dry "$cli" db push --db-url "$dburl" --dry-run --agent no
@@ -342,30 +345,45 @@ jobs:
           local = sorted(p.name.split('_', 1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
           text = re.sub(r'\x1b\[[0-9;]*m', '', pathlib.Path(sys.argv[1]).read_text()).replace('`','')
           rows = re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|', text, re.M)
-          assert [a for a,b in rows] == local and len(local) == 44, 'Unexpected local history'
-          assert [b for a,b in rows if b] == local[:43], 'Remote history differs'
-          assert [a for a,b in rows if not b] == local[43:], 'Unexpected pending migrations'
+          assert [a for a,b in rows] == local and len(local) == 45, 'Unexpected local history'
+          assert [b for a,b in rows if b] == local[:44], 'Remote history differs'
+          assert [a for a,b in rows if not b] == local[44:], 'Unexpected pending migrations'
           dry = pathlib.Path(sys.argv[2]).read_text()
-          expected = ['20261228142652_separate_listener_taste_from_catalog_knowledge.sql']
+          expected = ['20261228145930_quarantine_legacy_catalog_signals.sql']
           assert all(x in dry for x in expected), 'Dry-run did not list the planned migration'
           assert sorted(set(re.findall(r'\b\d{14}_[a-z0-9_]+\.sql\b', dry))) == expected, 'Unexpected dry-run migration'
-          print('R2_SESSION_DRY_RUN_PASS: 43 remote migrations, exactly 1 pending')
+          print('R2_SESSION_DRY_RUN_PASS: 44 remote migrations, exactly 1 pending')
           PY
+          run_pg before_acl "BEGIN READ ONLY; SELECT oid::regprocedure::text,coalesce(proacl::text,''),prosecdef,provolatile,coalesce(proconfig::text,'') FROM pg_proc WHERE oid IN ('public.get_recommended_review_ids(integer,numeric,timestamptz,uuid)'::regprocedure,'public.get_starter_tracks_for_surface(integer,text,text,text[])'::regprocedure,'public.get_starter_tracks(integer)'::regprocedure) ORDER BY oid; ROLLBACK;"
+          test "$(wc -l < "$private/before_acl.log")" = 3
           # Exact reviewed migration only; no include-all, seeds or history repair.
-          run_safely apply_write_gate "$cli" db push --db-url "$dburl" --yes --agent no
+          run_safely apply_read_quarantine "$cli" db push --db-url "$dburl" --yes --agent no
           run_safely post_history "$cli" migration list --db-url "$dburl" --agent no
           python3 - "$private/post_history.log" <<'PY'
           import pathlib,re,sys
           local=sorted(p.name.split('_',1)[0] for p in pathlib.Path('supabase/migrations').glob('*.sql'))
           t=re.sub(r'\x1b\[[0-9;]*m','',pathlib.Path(sys.argv[1]).read_text()).replace('`','')
           rows=re.findall(r'^\s*\|?\s*(\d{14})\s*\|\s*(\d{14})?\s*\|',t,re.M)
-          assert len(local)==44 and rows==[(v,v) for v in local] and local[-1]=='20261228142652'
-          print('R2_HISTORY_PASS: exact 44 migrations')
+          assert len(local)==45 and rows==[(v,v) for v in local] and local[-1]=='20261228145930'
+          print('R2_HISTORY_PASS: exact 45 migrations')
           PY
-          run_pg after "BEGIN READ ONLY; SELECT 'R2_WRITE_GATE_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=44 AND to_regclass('catalog_private.starter_default_quarantine') IS NOT NULL AND public.infer_entity_preference_tags_from_user(NULL,99)=0 AND NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.infer_entity_preference_tags_from_user(uuid,numeric)'::regprocedure) AND NOT has_function_privilege('authenticated','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE') AND has_function_privilege('service_role','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE') AND NOT has_table_privilege('authenticated','public.entity_preference_tags','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('anon','public.entity_preference_tags','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('authenticated','catalog_private.starter_default_quarantine','SELECT,INSERT,UPDATE,DELETE') AND NOT EXISTS (SELECT 1 FROM public.starter_source_items i JOIN public.starter_tracks st ON st.id=i.starter_track_id JOIN public.starter_sources src ON src.id=i.source_id CROSS JOIN LATERAL unnest(src.default_tag_slugs) slug(value) WHERE slug.value IS NOT NULL AND NOT EXISTS (SELECT 1 FROM catalog_private.starter_default_quarantine q WHERE (q.provider,q.provider_id,q.type,q.tag_slug)=(st.provider,st.provider_id,st.type,slug.value))); ROLLBACK;"
+          run_pg after "BEGIN READ ONLY; SELECT 'R2_WRITE_GATE_PASS' WHERE (SELECT count(*) FROM supabase_migrations.schema_migrations)=45 AND to_regclass('catalog_private.starter_default_quarantine') IS NOT NULL AND public.infer_entity_preference_tags_from_user(NULL,99)=0 AND NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.infer_entity_preference_tags_from_user(uuid,numeric)'::regprocedure) AND NOT has_function_privilege('authenticated','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE') AND has_function_privilege('service_role','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE') AND NOT has_table_privilege('authenticated','public.entity_preference_tags','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('anon','public.entity_preference_tags','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('authenticated','catalog_private.starter_default_quarantine','SELECT,INSERT,UPDATE,DELETE') AND NOT EXISTS (SELECT 1 FROM public.starter_source_items i JOIN public.starter_tracks st ON st.id=i.starter_track_id JOIN public.starter_sources src ON src.id=i.source_id CROSS JOIN LATERAL unnest(src.default_tag_slugs) slug(value) WHERE slug.value IS NOT NULL AND NOT EXISTS (SELECT 1 FROM catalog_private.starter_default_quarantine q WHERE (q.provider,q.provider_id,q.type,q.tag_slug)=(st.provider,st.provider_id,st.type,slug.value))); ROLLBACK;"
           grep -Fxq R2_WRITE_GATE_PASS "$private/after.log"
+          run_pg after_acl "BEGIN READ ONLY; SELECT oid::regprocedure::text,coalesce(proacl::text,''),prosecdef,provolatile,coalesce(proconfig::text,'') FROM pg_proc WHERE oid IN ('public.get_recommended_review_ids(integer,numeric,timestamptz,uuid)'::regprocedure,'public.get_starter_tracks_for_surface(integer,text,text,text[])'::regprocedure,'public.get_starter_tracks(integer)'::regprocedure) ORDER BY oid; ROLLBACK;"
+          cmp -s "$private/before_acl.log" "$private/after_acl.log"
+          run_pg actual_read_bodies "BEGIN READ ONLY; SELECT proname,md5(prosrc) FROM pg_proc WHERE oid IN ('public.get_recommended_review_ids(integer,numeric,timestamptz,uuid)'::regprocedure,'public.get_starter_tracks_for_surface(integer,text,text,text[])'::regprocedure,'public.get_starter_tracks(integer)'::regprocedure) ORDER BY proname; ROLLBACK;"
+          python3 - "$private/actual_read_bodies.log" <<'PY'
+          import hashlib,pathlib,re,sys
+          sql=pathlib.Path('supabase/migrations/20261228145930_quarantine_legacy_catalog_signals.sql').read_text()
+          entries=re.findall(r'CREATE OR REPLACE FUNCTION public\.(\w+)\(.*?AS \$\$(.*?)\$\$;',sql,re.S)
+          assert len(entries)==3
+          expected={name:hashlib.md5(body.encode()).hexdigest() for name,body in entries}
+          actual=dict(line.strip().split('|',1) for line in pathlib.Path(sys.argv[1]).read_text().splitlines())
+          assert actual==expected
+          print('R2_READ_GATE_PASS: exact three function bodies and unchanged ACL/security configuration')
+          PY
           unset PGPASSWORD
-          echo 'R2_WRITE_GATE_PASS: legacy no-op, direct writes denied, monotonic quarantine complete'
+          echo 'R2_WRITE_GATE_PASS: legacy no-op, direct writes denied, monotonic quarantine remains intact'
       - name: Remove credentials and plaintext backup
         if: always()
         shell: bash
