@@ -11,6 +11,13 @@
 
 BEGIN;
 
+-- Historical maintenance must never restore the retired listener write grant.
+DO $$ BEGIN
+  IF to_regclass('catalog_private.starter_default_quarantine') IS NOT NULL THEN
+    RAISE EXCEPTION 'Catalog signal write gate is installed; this historical script is retired.';
+  END IF;
+END $$;
+
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '90s';
 

@@ -2,14 +2,20 @@
 
 ## Active stabilization
 
-PR #351 is deployed at `408e8eb`: Health and Discovery Lab retired, behavioral
-collection removed, private curator tools and SQL/history unchanged. Version
-asset confirmed. [PR #345](https://github.com/francozeta/kocteau/pull/345) is the
-only active functional draft, now reconciled with main. Recovery preserves
-partial groups and does not retry successful lanes. Full isolated suite: 425 tests,
-TypeScript, docs and Chromium/Vinext 1440/390px pass; WebKit CI and protected
-preview remain gates. Keep R1 knowledge/ranking
-research offline until validated; no recommendation-runtime migration included.
+PR #351 retired Health and Discovery Lab and behavioral collection, preserving
+private curator tools and SQL/history. #353 is live at `4be8c85`: 44 migrations,
+encrypted backup verified, legacy inference inert, listener global writes denied
+and service/curator authority preserved. Keep the SQL gate on rollback.
+#352 merged at `8ac45f0` after exact Verify, Native navigation and isolated
+Supabase browser matrix passed. Optional generative context and its dependencies
+are removed; manual curation, deterministic source research and historical
+records remain. Worker deployment confirmation is pending.
+
+[PR #345](https://github.com/francozeta/kocteau/pull/345) preserves partial
+groups and retries only incomplete lanes. The original candidate passed isolated
+CI and its protected preview was reviewed; this reconciliation requires fresh
+combined CI and preview before promotion. No schema or ranking migration.
+Read-side quarantine remains separate; keep experimental knowledge/ranking offline.
 
 ## Search presentation candidate
 
@@ -42,7 +48,7 @@ responses no longer freeze frames. Explicit Retry reloads only incomplete
 lanes while retaining usable results; complete empty remains distinct. 53
 focused tests, lint, typecheck and isolated 390/1280px vinext journeys pass
 with one request per failed lane and no extra map/RSC requests on restored
-complete frames. Live provider behavior and hosted preview remain unverified.
+complete frames. Live provider behavior remains unmeasured; original protected preview was reviewed. Reconciled build must pass before promotion.
 
 ## Album editorial candidate
 

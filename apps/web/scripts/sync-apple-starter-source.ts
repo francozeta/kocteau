@@ -12,7 +12,6 @@ type CliOptions = {
   url: string | null;
   out: string | null;
   collectionSlug: string;
-  tagSlugs: string[];
   minScore: number;
   limit: number;
   preferApi: boolean;
@@ -22,26 +21,7 @@ type ParsedCliOptions = Omit<CliOptions, "url"> & {
   url: string;
 };
 
-const defaultTagSlugs = [
-  "electronic",
-  "nocturnal",
-  "uk-underground",
-  "textural",
-  "deep-cuts",
-] as const;
-
 const defaultCollectionSlug = "starter-picks";
-
-function parseTagSlugs(value: string | null | undefined) {
-  if (!value) {
-    return [...defaultTagSlugs];
-  }
-
-  return value
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-}
 
 function parseNumberOption(value: string | undefined, fallback: number) {
   const parsed = Number(value);
@@ -53,7 +33,6 @@ function parseArgs(argv: string[]): ParsedCliOptions {
     url: null,
     out: null,
     collectionSlug: defaultCollectionSlug,
-    tagSlugs: [...defaultTagSlugs],
     minScore: 0.78,
     limit: 5,
     preferApi: false,
@@ -75,9 +54,7 @@ function parseArgs(argv: string[]): ParsedCliOptions {
     }
 
     if (arg === "--tag-slugs") {
-      options.tagSlugs = parseTagSlugs(argv[index + 1]);
-      index += 1;
-      continue;
+      throw new Error("Playlist defaults are not track evidence. Curate individual tracks instead.");
     }
 
     if (arg === "--min-score") {
@@ -106,7 +83,7 @@ function parseArgs(argv: string[]): ParsedCliOptions {
 
   if (!options.url) {
     throw new Error(
-      "Usage: pnpm sync:apple-starter-source <apple-music-playlist-url> --out supabase/scripts/generated/vert-starter-sync.sql",
+      "Usage: pnpm sync:apple-starter-source <apple-music-playlist-url> --out tmp/apple-music/vert-starter-sync.sql",
     );
   }
 
@@ -169,7 +146,6 @@ async function main() {
     importResult,
     matches,
     collectionSlug: options.collectionSlug,
-    tagSlugs: options.tagSlugs,
     minMatchScore: options.minScore,
   });
 
