@@ -299,7 +299,7 @@ export default function DiscoveryMap({
           No related music found.
         </p>
       ) : null}
-      {canvas.hasError ? (
+      {canvas.hasError && !mobileSelectedSearching && !desktopSearchActive && !seedQuery.trim() ? (
         <button
           type="button"
           onClick={canvas.retry}

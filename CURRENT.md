@@ -1,35 +1,27 @@
 # Current Project State
 
+## Active stabilization
+
+#351 retired recommendation dashboards and behavioral collection while retaining
+private research and historical data. #353 deployed at `4be8c85` after verified
+encrypted backup and exact 44-migration ledger; listener global writes denied,
+legacy inference inert, service/curator authority retained. Never undo the SQL gate
+during rollback. #352 deployed at `8ac45f0`: generative context and its dependencies
+removed, deterministic source research and manual curation preserved.
+#345 merged at `8116949` after exact Verify and Native navigation CI, original
+owner-approved preview and reconciled protected preview. Partial groups are
+retained and only incomplete lanes retried. Worker rollout confirmation pending.
+
 ## Catalog signal read integrity — dependent candidate
 
-Dependent on the catalog signal write integrity gate. Read only manual editorial
-assertions at unit weight, exclude durable source defaults from both Starter
-RPCs and read canonical Library intent instead of legacy entity bookmarks.
-Review interactions retain author affinity; no new engine or user tracking.
-Private reads, pagination, historical identities and cache contract must pass
-CI before separate production approval. No deployment.
-
-## Catalog signal write integrity — review candidate
-
-Legacy listener inference is inert and direct sync/table writes are denied.
-The authorized curator path retains independent starter projections, with a
-private, monotonic source-default quarantine that survives link removal,
-source edits/deactivation and reimport. Historical global tags remain intact.
-No ranking/read change; the read-side quarantine will be reviewed separately.
-Native PostgreSQL historical replay, K1 assertions, import and ACL/source
-mutation tests passed. Authenticated Next/Chromium and Vinext/WebKit CI,
-including old RPC contracts, private read checks and rollback, are required
-before any authorized release. #345 and Studio context retirement remain
-independent. No remote migration or production deployment.
-
-## Studio and behavioral analytics retirement candidate
-
-Retire Health and Discovery Lab pages; preserve role-gated Starter/Curators,
-existing SQL/history and enrichment. Remove behavioral events and For You
-scroll-depth tracking. Legacy POST events returns 204 without accessing data.
-Offline ranking runner accepts public captures. No schema, recommendation,
-security, deployment or provider changes. Preview and release gates remain
-required; #345 remains a separate draft.
+#354 admits only manual editorial assertions at unit weight, excludes durable
+source defaults from Starter and uses canonical Library intent instead of entity
+bookmarks for song preference. Review interactions retain author affinity.
+No new ranking engine or user tracking; historical records and public identity
+stay intact. Original isolated Next/Chromium and Vinext/WebKit tests passed.
+Reconciled combined CI, protected preview, exact migration dry-run and protected
+production review remain gates. No read-quarantine migration applied yet.
+Keep experimental knowledge and ranking offline.
 
 ## Search presentation candidate
 
@@ -56,6 +48,13 @@ truthful pending/empty state without changing the two recommendation lanes.
 Trusted touch/mouse checks at 320/390/1280px keep URLs and map calls unchanged
 during browsing, preserve search result scroll and show partial/failing/empty
 fixtures correctly. Physical iOS and signed-in checks remain pending.
+
+Local partial-lane recovery candidate based on integrated #343: degraded 200
+responses no longer freeze frames. Explicit Retry reloads only incomplete
+lanes while retaining usable results; complete empty remains distinct. 53
+focused tests, lint, typecheck and isolated 390/1280px vinext journeys pass
+with one request per failed lane and no extra map/RSC requests on restored
+complete frames. Live provider behavior remains unmeasured; original protected preview was reviewed. Reconciled build must pass before promotion.
 
 ## Album editorial candidate
 

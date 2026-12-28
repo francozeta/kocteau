@@ -9,7 +9,6 @@ const publicRuntimeKeys = [
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY",
   "NEXT_PUBLIC_SENTRY_DSN",
   "NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE",
-  "STUDIO_PROPOSALS_ENABLED",
 ] as const;
 const publicRuntimeEnv = Object.fromEntries(publicRuntimeKeys.flatMap(key =>
   process.env[key] === undefined ? [] : [[key, bindings.text(process.env[key]!)]],
@@ -31,11 +30,11 @@ export default defineConfig(({ isPreview }) => ({
     },
     env: {
       ...publicRuntimeEnv,
+      STUDIO_PROPOSALS_ENABLED: bindings.text("0"),
       ...(isPreview ? {
         KOCTEAU_CATALOG_MEASUREMENT: bindings.text("1"),
         NEXT_PUBLIC_SENTRY_DSN: bindings.text(""),
         NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: bindings.text("0"),
-        STUDIO_PROPOSALS_ENABLED: bindings.text("0"),
       } : {}),
       ASSETS: bindings.assets(),
       // Keep staging cache isolated; reuse the existing production namespace.
