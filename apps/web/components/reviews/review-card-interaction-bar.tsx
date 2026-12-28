@@ -13,7 +13,6 @@ type ReviewCardInteractionBarProps = {
   viewerHasBookmarked: boolean;
   isAuthenticated?: boolean;
   bookmarkButtonRef?: Ref<HTMLButtonElement>;
-  analyticsSource?: string | null;
   commentInlineTarget?: {
     targetId: string;
     composerId?: string;
@@ -34,7 +33,6 @@ export default function ReviewCardInteractionBar({
   viewerHasBookmarked,
   isAuthenticated = false,
   bookmarkButtonRef,
-  analyticsSource = null,
   commentInlineTarget = null,
   viewer = null,
 }: ReviewCardInteractionBarProps) {
@@ -45,13 +43,11 @@ export default function ReviewCardInteractionBar({
         initialCount={likesCount}
         initialLiked={viewerHasLiked}
         isAuthenticated={isAuthenticated}
-        analyticsSource={analyticsSource}
       />
       <ReviewCommentsButton
         reviewId={reviewId}
         initialCount={commentsCount}
         isAuthenticated={isAuthenticated}
-        analyticsSource={analyticsSource}
         viewer={viewer}
         inlineTarget={commentInlineTarget}
       />
@@ -60,7 +56,6 @@ export default function ReviewCardInteractionBar({
         initialBookmarked={viewerHasBookmarked}
         isAuthenticated={isAuthenticated}
         buttonRef={bookmarkButtonRef}
-        analyticsSource={analyticsSource}
       />
     </div>
   );

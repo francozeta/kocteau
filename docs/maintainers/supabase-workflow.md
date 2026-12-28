@@ -106,6 +106,53 @@ pnpm supabase:types
 - Do not run `supabase/scripts/maintenance` unless the script is reviewed for that target environment.
 - Regenerate types after migrations are applied to the environment being verified.
 
+### Catalog authority gate (candidate)
+
+Do not apply the two pending catalog authority migrations blindly as a batch to
+a running deployment. Verify the additive RPCs and the fixed rolling-window
+schema first on an isolated database, then verify a compatible server build with
+a server-only Supabase secret. After the compatible build is serving writes,
+apply the restrictive gate in a controlled cutover; reconcile the actual
+migration list and use an approved staged release plan. If old/new deployments
+cannot be separated reliably, pause writes during cutover while retaining public
+reads. Do not restore the retired open catalog permissions as rollback.
+The legacy table/RPC maintenance scripts deliberately refuse to run after the
+new authority functions exist. A legacy rate-limit primary key with duplicate
+scope/identifier pairs stops the migration; resolve that transient history
+explicitly rather than silently deleting rows.
+
+### Isolated catalog CI
+
+The catalog integration workflow runs the pinned Supabase CLI on a disposable
+GitHub runner with the repository migrations and seed fixtures. It verifies
+database tests, official RPC signatures, captured OTP via Mailpit, browser
+Review/Library concurrency and Studio access using actual local
+Auth/PostgREST/Postgres. The Deezer transport is a loopback fixture. No hosted
+project, linked CLI command, external email or production credential is used.
+The matrix pairs Next/Chromium and the built Vinext Worker/WebKit. The latter
+uses the existing Vite plugin's Miniflare/workerd runtime and disposable local
+KV/assets/rate-limit bindings; all outbound service calls are restricted to the
+local Supabase and synthetic provider. It is not a multi-region Cloudflare test.
+
+For the Vinext staged rehearsal, after the fully migrated database checks and
+type generation, reset **only the disposable runner** to the historical schema,
+seed synthetic history, and apply the exact expansion SQL with
+`supabase/scripts/rehearse-catalog-cutover.sh`. The compatible build publishes
+one review before applying the restrictive gate in the same running process;
+the rest of the journeys run post-gate. The last phase rehearses fail-closed
+write suspension in a local SQL transaction (not an actual Worker version
+rollback) and verifies legacy permissions remain denied. The rehearsal does not
+modify migration history manually or target an externally supplied database.
+
+The hosted visual preview remains Access protected but shares the production
+Supabase URL. Do not log in or perform any authenticated action or write there.
+Use the disposable CI for OTP (Mailpit), review and social interactions,
+identity isolation, draft recovery and relationship repair. No active
+WebAuthn implementation exists in tracked application code; historical
+references and commented Auth config are not a passkey flow. Do not add
+another Auth system for K1. Physical Safari and real distributed cache
+invalidation are not established by local WebKit/workerd.
+
 ## Development Workflow
 
 For normal product work:

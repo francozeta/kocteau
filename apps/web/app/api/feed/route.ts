@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { isFeedView } from "@/lib/feed-view";
 import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
-import { getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
+import { canRecoverFeedRead, getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
 import { getViewerFollowingProfileIds } from "@/lib/queries/profile-follows";
 import { measureServerTask } from "@/lib/perf";
 
@@ -26,9 +26,9 @@ async function getFeedResponse(req: Request) {
       cursor,
       includeActiveUsers: false,
     });
-  } catch {
+  } catch (error) {
     return NextResponse.json(
-      { error: "Reviews are temporarily unavailable. Please try again." },
+      { error: "Reviews are temporarily unavailable. Please try again.", recoverable: canRecoverFeedRead(error) },
       {
         status: 503,
         headers: { "Cache-Control": "private, no-store", "Retry-After": "5" },

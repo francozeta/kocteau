@@ -12,7 +12,6 @@ type ReviewBookmarkButtonProps = {
   initialBookmarked: boolean;
   isAuthenticated: boolean;
   buttonRef?: Ref<HTMLButtonElement>;
-  analyticsSource?: string | null;
 };
 
 export default function ReviewBookmarkButton({
@@ -20,7 +19,6 @@ export default function ReviewBookmarkButton({
   initialBookmarked,
   isAuthenticated,
   buttonRef,
-  analyticsSource = null,
 }: ReviewBookmarkButtonProps) {
   const initialState = useMemo(
     () => ({
@@ -31,7 +29,6 @@ export default function ReviewBookmarkButton({
   const { state, toggleBookmark, isPending } = useReviewBookmark({
     reviewId,
     initialState,
-    source: analyticsSource,
   });
 
   const handleClick = useReviewAction("bookmark", isAuthenticated, toggleBookmark);

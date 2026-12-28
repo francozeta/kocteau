@@ -7,7 +7,6 @@ import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeleton
 import { Button } from "@/components/ui/button";
 import { FeedReviewCard } from "@/components/reviews/review-route-cards";
 import { Spinner } from "@/components/ui/spinner";
-import { trackAnalyticsEvent } from "@/lib/analytics/client";
 import type { FeedView } from "@/lib/feed-view";
 import {
   feedInfiniteQueryOptions,
@@ -24,34 +23,31 @@ type FeedReviewListViewer = {
 type FeedReviewListProps = {
   view: FeedView;
   initialPage?: FeedBundleQueryData | null;
+  initialRecovery?: boolean;
+  claimInitialRecovery?: () => boolean;
   isAuthenticated: boolean;
   viewer: FeedReviewListViewer;
   enablePagination?: boolean;
 };
 
-const reviewReadThresholds = [
-  { depth: 50, eventType: "review_read_50" },
-  { depth: 90, eventType: "review_read_90" },
-] as const;
-const minimumReadDwellMs = 1200;
-
 export default function FeedReviewList({
   view,
   initialPage,
+  initialRecovery = false,
+  claimInitialRecovery,
   isAuthenticated,
   viewer,
   enablePagination = true,
 }: FeedReviewListProps) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const trackedPageKeysRef = useRef(new Set<string>());
-  const reviewNodeRefs = useRef(new Map<string, HTMLDivElement>());
-  const trackedReadThresholdsRef = useRef(new Set<string>());
-  const reviewVisibleSinceRef = useRef(new Map<string, number>());
-  const [retried, setRetried] = useState(false);
-  const paused = initialPage === null && !retried;
+  const [recoveredView, setRecoveredView] = useState<FeedView | null>(null);
+  const paused = initialPage === null && recoveredView !== view;
   const feedQuery = useInfiniteQuery({
-    enabled: !paused,
     ...feedInfiniteQueryOptions(view),
+    enabled: !paused,
+    // An initial server failure has already consumed the first attempt.
+    // The explicit recovery must not enter TanStack's normal retry loop.
+    ...(paused ? { retry: false } : {}),
     ...(initialPage
       ? {
           initialData: {
@@ -61,8 +57,19 @@ export default function FeedReviewList({
         }
       : {}),
   });
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } =
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending, isFetching, refetch } =
     feedQuery;
+  const recover = useCallback(() => {
+    void refetch({ cancelRefetch: false }).then((result) => {
+      if (paused && result.isSuccess) setRecoveredView(view);
+    });
+  }, [refetch, paused, view]);
+
+  useEffect(() => {
+    if (!initialRecovery || !paused || !claimInitialRecovery?.()) return;
+    // Keep previously successful cards, including an already in-flight read.
+    if (!data && !isFetching) recover();
+  }, [initialRecovery, paused, claimInitialRecovery, data, isFetching, recover]);
   const reviews = useMemo(() => {
     const seen = new Set<string>();
 
@@ -77,223 +84,6 @@ export default function FeedReviewList({
       }),
     );
   }, [data?.pages]);
-  const forYouReadAnalyticsReviews = useMemo(
-    () =>
-      reviews.map((review, position) => ({
-        id: review.id,
-        entityId: review.entities?.id ?? null,
-        reason: review.recommendation_reason ?? null,
-        position,
-      })),
-    [reviews],
-  );
-  const setReviewNodeRef = useCallback(
-    (reviewId: string) => (node: HTMLDivElement | null) => {
-      if (node) {
-        reviewNodeRefs.current.set(reviewId, node);
-        return;
-      }
-
-      reviewNodeRefs.current.delete(reviewId);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (view !== "for-you" || !isAuthenticated) {
-      return;
-    }
-
-    let reviewPositionOffset = 0;
-
-    (data?.pages ?? []).forEach((page, pageIndex) => {
-      const reviewIds = page.feed.map((review) => review.id);
-      const pageStartPosition = reviewPositionOffset;
-      reviewPositionOffset += page.feed.length;
-
-      if (reviewIds.length === 0) {
-        return;
-      }
-
-      const pageKey = `${view}:${pageIndex}:${reviewIds.join(",")}`;
-
-      if (trackedPageKeysRef.current.has(pageKey)) {
-        return;
-      }
-
-      trackedPageKeysRef.current.add(pageKey);
-      trackAnalyticsEvent({
-        eventType: "feed_loaded",
-        source: "feed:for-you",
-        metadata: {
-          view,
-          page_index: pageIndex,
-          review_count: reviewIds.length,
-          starter_count: 0,
-          review_ids: reviewIds,
-          has_cursor: Boolean(page.nextCursor),
-          has_next_page: Boolean(page.nextCursor),
-        },
-      });
-
-      page.feed.forEach((review, reviewIndex) => {
-        trackAnalyticsEvent({
-          eventType: "review_impression",
-          source: "feed:for-you",
-          metadata: {
-            review_id: review.id,
-            entity_id: review.entities?.id ?? null,
-            reason: review.recommendation_reason ?? null,
-            page_index: pageIndex,
-            position: pageStartPosition + reviewIndex,
-          },
-        });
-      });
-    });
-  }, [data?.pages, isAuthenticated, view]);
-
-  useEffect(() => {
-    if (
-      view !== "for-you" ||
-      !isAuthenticated ||
-      forYouReadAnalyticsReviews.length === 0
-    ) {
-      return;
-    }
-
-    const scrollRoot = document.querySelector<HTMLElement>(
-      "[data-kocteau-scroll-main]",
-    );
-    const reviewById = new Map(
-      forYouReadAnalyticsReviews.map((review) => [review.id, review]),
-    );
-    let frame = 0;
-    let dwellTimer = 0;
-
-    function getViewportBounds() {
-      if (scrollRoot) {
-        const rect = scrollRoot.getBoundingClientRect();
-        return {
-          top: rect.top,
-          bottom: rect.bottom,
-        };
-      }
-
-      return {
-        top: 0,
-        bottom: window.innerHeight,
-      };
-    }
-
-    function measureReadDepth() {
-      frame = 0;
-      const now = performance.now();
-      const viewport = getViewportBounds();
-
-      for (const review of reviewById.values()) {
-        const node = reviewNodeRefs.current.get(review.id);
-
-        if (!node) {
-          continue;
-        }
-
-        const rect = node.getBoundingClientRect();
-
-        if (
-          rect.height <= 0 ||
-          rect.bottom <= viewport.top ||
-          rect.top >= viewport.bottom
-        ) {
-          reviewVisibleSinceRef.current.delete(review.id);
-          continue;
-        }
-
-        if (!reviewVisibleSinceRef.current.has(review.id)) {
-          reviewVisibleSinceRef.current.set(review.id, now);
-        }
-
-        const visibleFor =
-          now - (reviewVisibleSinceRef.current.get(review.id) ?? now);
-
-        const progress = Math.max(
-          0,
-          Math.min(1, (viewport.bottom - rect.top) / rect.height),
-        );
-
-        for (const threshold of reviewReadThresholds) {
-          if (progress < threshold.depth / 100) {
-            continue;
-          }
-
-          if (visibleFor < minimumReadDwellMs) {
-            scheduleMeasureReadDepthAfter(minimumReadDwellMs - visibleFor);
-            continue;
-          }
-
-          const thresholdKey = `${review.id}:${threshold.depth}`;
-
-          if (trackedReadThresholdsRef.current.has(thresholdKey)) {
-            continue;
-          }
-
-          trackedReadThresholdsRef.current.add(thresholdKey);
-          trackAnalyticsEvent({
-            eventType: threshold.eventType,
-            source: "feed:for-you",
-            metadata: {
-              review_id: review.id,
-              entity_id: review.entityId,
-              reason: review.reason,
-              position: review.position,
-              read_depth: threshold.depth,
-            },
-          });
-        }
-      }
-    }
-
-    function scheduleMeasureReadDepthAfter(delay: number) {
-      if (dwellTimer) {
-        return;
-      }
-
-      dwellTimer = window.setTimeout(
-        () => {
-          dwellTimer = 0;
-          scheduleMeasureReadDepth();
-        },
-        Math.max(0, delay),
-      );
-    }
-
-    function scheduleMeasureReadDepth() {
-      if (frame) {
-        return;
-      }
-
-      frame = window.requestAnimationFrame(measureReadDepth);
-    }
-
-    scheduleMeasureReadDepth();
-    window.addEventListener("resize", scheduleMeasureReadDepth);
-    scrollRoot?.addEventListener("scroll", scheduleMeasureReadDepth, {
-      passive: true,
-    });
-
-    return () => {
-      if (frame) {
-        window.cancelAnimationFrame(frame);
-      }
-
-      if (dwellTimer) {
-        window.clearTimeout(dwellTimer);
-      }
-
-      window.removeEventListener("resize", scheduleMeasureReadDepth);
-      scrollRoot?.removeEventListener("scroll", scheduleMeasureReadDepth);
-    };
-  }, [forYouReadAnalyticsReviews, isAuthenticated, view]);
-
   useEffect(() => {
     const node = sentinelRef.current;
 
@@ -321,19 +111,16 @@ export default function FeedReviewList({
     };
   }, [enablePagination, fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  if (!data && (paused || feedQuery.isError)) {
+  if (!data && (paused || feedQuery.isError) && !isFetching && !initialRecovery) {
     return (
       <div role="alert" className="flex items-center justify-center gap-3 py-12 text-sm">
         Reviews unavailable
-        <Button variant="outline" size="sm" onClick={() => {
-          if (paused) setRetried(true);
-          else void feedQuery.refetch();
-        }}>Try again</Button>
+        <Button variant="outline" size="sm" onClick={recover}>Try again</Button>
       </div>
     );
   }
 
-  if (isPending) {
+  if (isPending || (!data && (isFetching || initialRecovery))) {
     return (
       <div aria-busy="true" aria-label="Loading feed">
         <FeedReviewStackSkeleton signedIn={isAuthenticated} />
@@ -351,7 +138,7 @@ export default function FeedReviewList({
         const author = review.author;
 
         return (
-          <div key={review.id} ref={setReviewNodeRef(review.id)} className="kocteau-review-card-list-item">
+          <div key={review.id} className="kocteau-review-card-list-item">
             <FeedReviewCard
               review={review}
               entity={review.entities}
@@ -360,7 +147,6 @@ export default function FeedReviewList({
               isAuthenticated={isAuthenticated}
               canManage={Boolean(viewer?.id && author?.id === viewer.id)}
               imagePriority={index === 0}
-              analyticsSource={view === "for-you" ? "feed:for-you" : null}
               viewer={viewer}
             />
           </div>

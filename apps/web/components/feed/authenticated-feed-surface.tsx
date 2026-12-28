@@ -1,7 +1,7 @@
 "use client";
 
 import { reviewColumn } from "@/components/reviews/review-layout";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import FeedReviewList from "@/components/feed/feed-review-list";
 import FeedViewTabs from "@/components/feed/feed-view-tabs";
 import {
@@ -18,6 +18,7 @@ import type { FeedBundleQueryData } from "@/queries/feed";
 type AuthenticatedFeedSurfaceProps = {
   initialView: Exclude<FeedView, "latest">;
   initialPage: FeedBundleQueryData | null;
+  initialRecovery: boolean;
   viewer: CurrentViewerProfile | null;
 };
 
@@ -29,11 +30,20 @@ function readViewFromLocation() {
 export default function AuthenticatedFeedSurface({
   initialView,
   initialPage,
+  initialRecovery,
   viewer,
 }: AuthenticatedFeedSurfaceProps) {
   const { feedSlot } = useRouteHeader();
   const present = useIsPresent();
   const [activeView, setActiveView] = useState(initialView);
+  const recoveryClaim = useRef(initialRecovery);
+  const [recoveryAvailable, setRecoveryAvailable] = useState(initialRecovery);
+  const claimInitialRecovery = useCallback(() => {
+    if (!recoveryClaim.current) return false;
+    recoveryClaim.current = false;
+    setRecoveryAvailable(false);
+    return true;
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => setActiveView(readViewFromLocation());
@@ -70,6 +80,8 @@ export default function AuthenticatedFeedSurface({
         <FeedReviewList
           view={activeView}
           initialPage={activeView === initialView ? initialPage : undefined}
+          initialRecovery={activeView === initialView && recoveryAvailable}
+          claimInitialRecovery={claimInitialRecovery}
           isAuthenticated
           viewer={viewer}
         />

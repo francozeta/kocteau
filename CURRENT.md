@@ -1,5 +1,16 @@
 # Current Project State
 
+## Active stabilization
+
+PR #351 is deployed at `408e8eb`: Health and Discovery Lab retired, behavioral
+collection removed, private curator tools and SQL/history unchanged. Version
+asset confirmed. [PR #345](https://github.com/francozeta/kocteau/pull/345) is the
+only active functional draft, now reconciled with main. Recovery preserves
+partial groups and does not retry successful lanes. Full isolated suite: 425 tests,
+TypeScript, docs and Chromium/Vinext 1440/390px pass; WebKit CI and protected
+preview remain gates. Keep R1 knowledge/ranking
+research offline until validated; no recommendation-runtime migration included.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,
@@ -130,6 +141,22 @@ Check first load, a missing profile, account switching, menu history, and retry 
 a slow connection . Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
 
+## Feed recovery candidate
+
+K1 and KV binding hotfix #348 are deployed; the documentation-only #349 remains
+independent. A transient authenticated feed failure was reproduced in isolated
+Vinext/workerd and mobile WebKit: the server rendered a manual retry state,
+which remained paused after origin recovery. An open-tab transition from
+`fba08ac` to `2f41fc2` navigated successfully; physical Brave/iOS suspension
+and the first white frame are not reproduced. This separate candidate permits
+one automatic recovery only for classified transient initial For You failures,
+with no retry chain, polling, permission change or public cache admission.
+428 unit tests, typecheck and focused lint pass. Seven mobile WebKit journeys
+on isolated Vinext/workerd confirm the read budget and manual recovery; a
+denied refresh retains cards in the real QueryClient test. The final
+refetch-on-remount guard is included in CI replay. No production deployment;
+see the [Feed recovery contract](apps/web/components/feed/README.md#integration-recovery-and-measurement).
+
 ## Public catalog stabilization — 2026-12-19
 
 [Track reviews first](./.plan/track-reviews-first.md) shipped in [#328](https://github.com/francozeta/kocteau/pull/328).
@@ -257,6 +284,38 @@ recovery plan; raw reports remain ignored.
 Forced origin failures may still record React error `419`. Covered canonical
 identity failures now show Retry in the local matrix; this does not claim a fix
 for `419`, legacy/provider policies or the separate private wait in #265.
+
+## Catalog authority candidate
+
+[PR #347](https://github.com/francozeta/kocteau/pull/347) is a draft. The candidate
+retains UUIDs and UI, shares verified
+materialization across Reviews, Library and Studio, and closes legacy browser
+write paths with a separate migration gate. Fixed attempt and committed-write
+quotas reuse the existing limiter. PostgreSQL 17.12 verified the 41 historical
+migrations plus both candidates, on historical and live-shaped limiter keys,
+including four races and related entity/job uniqueness in synthetic data.
+The isolated Next HTTP routes and native DB also passed with simulated auth
+and provider. 420 web tests, typecheck, lint and fixture build passed on the
+first candidate. Official postgres-meta generation on the 43-migration
+synthetic schema verifies the three new RPC signatures; remote-only type
+declarations are preserved. The catalog-integration CI gate starts the pinned
+Supabase CLI locally, runs migration tests and checks the official RPC types,
+Mailpit OTP, browser writes and Studio access against the disposable stack.
+The initial official-stack gate passed (43 migrations, 99 TAP tests, real
+Chromium OTP and PostgREST) on `f62c4f6`. Final acceptance extends the isolated
+CI matrix to the Vinext production Worker bundle on local workerd and WebKit,
+covering social writes, draft recovery, identity change, cache invalidation,
+relationship enrichment and staged cutover. Both runtimes reached the mobile
+Review comment flow and exposed a pre-existing compact-route mismatch: the
+header and comment dock expected the older three-segment route. The candidate
+restores existing detail controls for the compact path without redesign. Full
+matrix rerun is pending.
+The tracked app implements email OTP; WebAuthn is not implemented (only
+commented Supabase configuration and historical references). The Access-protected
+hosted preview is for public visual review only because it points at the live
+Supabase project; no authenticated preview writes. No cloud migration or
+production change. Release requires the final gates and explicit approval. See
+the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-authority-gate-candidate).
 
 ## Next
 

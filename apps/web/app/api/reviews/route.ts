@@ -1,3 +1,4 @@
+import { publishCatalogReview } from "@/lib/catalog/write-authority";
 import { REVIEW_PUBLIC_METADATA_TAG } from "@/lib/publication/canonical-identity";
 import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";
 import { revalidatePath, revalidateTag } from "next/cache";
@@ -105,29 +106,17 @@ export async function POST(req: Request) {
 
   const hadCreatorPerkBefore = Boolean(existingCreatorPerk);
 
-  const { data, error } = await supabase.rpc("create_review_with_entity", {
-    p_provider: review.provider,
-    p_provider_id: review.provider_id,
-    p_type: review.type,
-    p_title: review.title,
-    p_artist_name: review.artist_name ?? undefined,
-    p_artist_provider_id: review.artist_provider_id ?? undefined,
-    p_artist_image_url: review.artist_picture_url ?? undefined,
-    p_album_provider_id: review.album_provider_id ?? undefined,
-    p_album_title: review.album_title ?? undefined,
-    p_album_cover_url: review.album_cover_url ?? undefined,
-    p_album_deezer_url: review.album_deezer_url ?? undefined,
-    p_album_release_date: review.album_release_date ?? undefined,
-    p_album_record_type: review.album_record_type ?? undefined,
-    p_cover_url: review.cover_url ?? undefined,
-    p_deezer_url: review.deezer_url ?? undefined,
-    p_review_title: review.review_title ?? undefined,
-    p_review_body: review.review_body ?? undefined,
-    p_rating: review.rating,
-    p_is_pinned: review.is_pinned,
-  });
+  const { data, error } = await publishCatalogReview(auth.user.id, review);
 
   if (error) {
+    if ((error.code === "CATALOG_UNAVAILABLE" || error.code === "WRITE_UNAVAILABLE")) {
+      return NextResponse.json({ error: error.message, code: error.code },
+        { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
+    }
+    if (error.code === "P0429") {
+      return NextResponse.json({ error: "Too many requests. Please try again.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(Math.max(1, Number(error.details) || 600)) } });
+    }
     logReviewCreationError(error, {
       userId: auth.user.id,
       providerId: review.provider_id,
@@ -175,6 +164,10 @@ export async function POST(req: Request) {
   const result = Array.isArray(data) ? data[0] : data;
   const reviewId = result?.review_id ?? null;
   const entityId = result?.entity_id ?? null;
+  if (!reviewId || !entityId) {
+    return NextResponse.json({ error: "Could not confirm the review. Try again.", code: "WRITE_UNAVAILABLE" },
+      { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   let creatorPerkUnlocked = false;
 
   await syncEntityPreferenceTagsFromStarterTrack(supabase, {

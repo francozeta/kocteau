@@ -25,6 +25,29 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const FEED_PAGE_SIZE = 8;
 
+// Do not infer recoverability from the outward HTTP 503: permission failures,
+// missing objects and unknown errors also use that private response boundary.
+class RecommendedFeedUnavailable extends Error {
+  constructor(readonly recoverable: boolean) {
+    super("Recommended feed unavailable");
+  }
+}
+
+export function canRecoverFeedRead(error: unknown): boolean {
+  return error instanceof RecommendedFeedUnavailable && error.recoverable;
+}
+
+function isTransientRecommendationFailure(error: { code?: string; message?: string }, status: number): boolean {
+  const { code, message } = error;
+  if (status === 401 || status === 403 || status === 429) return false;
+  if (status >= 500 && (code === "57014" || code === "PGRST000" || code === "PGRST001" ||
+      code === "PGRST002" || code === "PGRST003")) return true;
+  // The pinned PostgREST SDK returns status 0 with an empty code for timeouts
+  // as well as unrelated client errors. Only recognize the timeout/abort case.
+  if (status === 0) return code === "" && /^(?:TimeoutError|AbortError):/.test(message ?? "");
+  return code === "" && [502, 503, 504].includes(status);
+}
+
 export type FeedReview = {
   id: ReviewCardData["id"];
   title: ReviewCardData["title"];
@@ -244,7 +267,9 @@ async function queryRecommendedFeedBundle({
     const missingFunction =
       (result.error.code === "PGRST202" || result.error.code === "42883") &&
       result.error.message.includes("get_recommended_feed_bundle");
-    if (!missingFunction) throw result.error;
+    if (!missingFunction) throw new RecommendedFeedUnavailable(
+      isTransientRecommendationFailure(result.error, result.status),
+    );
     const fallback = await queryFeedPage({
       view: "latest",
       cursor,

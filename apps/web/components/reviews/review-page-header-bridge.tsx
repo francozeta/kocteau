@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import type { EditReviewDialogSeed } from "@/components/reviews/edit-review-dialog";
 import { useRouteHeader } from "@/components/shell/route-header-context";
-import { trackAnalyticsEvent } from "@/lib/analytics/client";
 
 type ReviewPageHeaderBridgeProps = {
   reviewId: string;
@@ -84,21 +83,6 @@ export default function ReviewPageHeaderBridge({
     sharePath,
     title,
   ]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    trackAnalyticsEvent({
-      eventType: "review_open",
-      source: "review:page",
-      metadata: {
-        review_id: reviewId,
-        entity_id: entityId ?? null,
-      },
-    });
-  }, [entityId, isAuthenticated, reviewId]);
 
   return null;
 }

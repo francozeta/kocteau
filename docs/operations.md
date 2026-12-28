@@ -160,18 +160,7 @@ After deploying auth or recommendation changes:
 9. Complete taste onboarding if needed.
 10. Confirm `/` loads For You.
 11. Like, bookmark, and open comments from For You.
-12. Check Supabase for analytics events.
-
-Useful analytics check:
-
-```sql
-select event_type, source, count(*)
-from public.analytics_events
-group by event_type, source
-order by count(*) desc;
-```
-
-Before adding broad analytics instrumentation, update the signal contract in `docs/discovery-curation.md`. Events should stay product-specific and should not store email, IP address, user agent, or raw review text in metadata.
+12. Verify that the browser sends no behavioral analytics and the legacy event endpoint returns 204 without storing payloads.
 
 Useful recommendation health check:
 
@@ -237,31 +226,15 @@ Starter tags affect recommendations in two stages:
 1. `get_starter_tracks()` ranks starter picks against the viewer's onboarding taste.
 2. `sync_entity_tags_from_starter_track()` copies starter tags to `entity_preference_tags` when a user reviews that track. If a curator edits the starter tags later, stale `system` tags are removed while manual tags are preserved.
 
-The feed presents these picks as a lightweight taste queue. Impressions, passes, review intent, and published reviews record `starter_impression`, `starter_pass`, `starter_review_cta`, and `starter_review_published` in analytics.
-
 ## Recommendation Health Checks
 
-Use `supabase/scripts/maintenance/recommendation-health-checks.sql` to inspect aggregate For You and starter health from the Supabase SQL editor.
-
-Before changing `get_recommended_review_ids()`, run `supabase/scripts/maintenance/feed-tuning-baseline-snapshot.sql` and keep the aggregate output in the PR notes. Run the same script again 7-14 days after deployment before making another ranking change.
-
-Curators can use the internal route:
-
-```text
-/studio/health
-```
-
-That route reads the same kind of aggregate signal through `get_recommendation_health_snapshot()`. Apply `supabase/migrations/20260601180027_recommendation_health_rpc.sql` before deploying the route to production.
-
-These checks are read-only and should be interpreted directionally:
-
-- `fallback_rate` above 0 means For You is falling back to latest reviews.
-- Low review open rate by reason means a reason may be surfacing weak matches.
-- High starter pass rate means a curated pick may be mistagged, too repetitive, or not editorially useful.
-- Starter impressions without review CTAs may mean the pick is visible but not inviting.
-- Entity opens show which tracks become discovery destinations.
-
-Do not export raw analytics rows. Share only aggregate counts and rates.
+Use Cloudflare aggregate traffic, status, CPU and subrequest metrics for reliability.
+Historical `supabase/scripts/maintenance/recommendation-health-checks.sql` and
+`feed-tuning-baseline-snapshot.sql` remain read-only historical reports; new
+behavioral events are not collected. Do not interpret zero new events as zero
+listeners or as proof of recommendation quality. No raw analytics export.
+For musical quality, use the offline ranking evaluation plan and blind reviews.
+The former Health and Lab dashboards are retired; curator operations remain.
 
 If the full starter migration has already landed but a legacy environment needs only the starter tag/RPC patch, review `supabase/scripts/maintenance/starter-algorithm-signals-patch.sql`. It updates only the starter tag table and related RPC functions, so it takes fewer schema locks.
 

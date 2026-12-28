@@ -87,7 +87,7 @@ export default function MobileBottomBar({ profile, isAuthenticated }: MobileBott
     detailHeader?.kind === "review" &&
     Boolean(detailHeader.reviewId) &&
     ((pathSegments[0] === "review" && pathSegments.length === 2) ||
-      (pathSegments[0] === "reviews" && pathSegments.length === 3));
+      (pathSegments[0] === "reviews" && (pathSegments.length === 2 || pathSegments.length === 3)));
 
   const { home, search, tabs } = primaryNavigation(pathname, isAuthenticated);
   const isSearchRoute = isWithin(pathname, search.url);

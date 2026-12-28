@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { KocteauCommentIcon } from "@/components/icons/kocteau-icons";
 import { useReviewCommentsCount } from "@/hooks/use-review-comments-count";
-import { trackAnalyticsEvent } from "@/lib/analytics/client";
 import { toastAuthRequired } from "@/lib/feedback";
 import { reviewActionClass } from "@/components/reviews/review-layout";
 
@@ -26,7 +25,6 @@ type ReviewCommentsButtonProps = {
   reviewId: string;
   initialCount: number;
   isAuthenticated: boolean;
-  analyticsSource?: string | null;
   viewer?: {
     id: string;
     username: string;
@@ -43,7 +41,6 @@ export default function ReviewCommentsButton({
   reviewId,
   initialCount,
   isAuthenticated,
-  analyticsSource = null,
   viewer = null,
   inlineTarget = null,
 }: ReviewCommentsButtonProps) {
@@ -79,16 +76,6 @@ export default function ReviewCommentsButton({
     const nextOpen = !open;
     if (nextOpen) {
       setHasOpened(true);
-      if (analyticsSource === "feed:for-you") {
-        trackAnalyticsEvent({
-          eventType: "for_you_review_action",
-          source: analyticsSource,
-          metadata: {
-            action: "open_comments",
-            review_id: reviewId,
-          },
-        });
-      }
     }
     setOpen(nextOpen);
   }

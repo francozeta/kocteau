@@ -29,6 +29,11 @@ try {
       isMobile: viewport.width < 768,
       hasTouch: viewport.width < 768,
       locale: "en-US",
+      reducedMotion: "reduce",
+    });
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      return ["127.0.0.1", "localhost"].includes(url.hostname) ? route.continue() : route.abort();
     });
     const page = await context.newPage();
     const errors = [];
@@ -78,7 +83,7 @@ try {
         lane: params.get("lane"),
         variation: params.get("variation"),
       });
-      if (mode === "failure")
+      if (mode === "failure" || (mode === "failed-deep" && params.get("lane") === "deep"))
         return route.fulfill({
           status: 503,
           json: { error: "Fixture provider unavailable" },
@@ -87,7 +92,8 @@ try {
       const covers = initialSeeds.filter(
         (seed) => seed.provider_id !== params.get("providerId"),
       );
-      const recommendations = Array.from({ length: 8 }, (_, index) => ({
+      const partial = mode === "partial-fast" && params.get("lane") === "fast";
+      const recommendations = Array.from({ length: mode === "empty" ? 0 : partial ? 2 : 8 }, (_, index) => ({
         id: `deezer-discovery:${2_000_000_000 + base * 10 + index}`,
         provider: "deezer",
         provider_id: String(2_000_000_000 + base * 10 + index),
@@ -107,6 +113,7 @@ try {
       );
       await route.fulfill({
         json: {
+          partial,
           groups: [
             {
               id: "nearby",
@@ -221,7 +228,40 @@ try {
     assert.equal(routeReads.length, routeReadsBeforeHistory, "Canvas traversal must not fetch another RSC tree");
     assert.equal(await initialGallery.evaluate((element) => element === document.querySelector("[data-discovery-gallery]")), true);
 
+    // A healthy deep lane and a useful but partial fast lane must not resolve.
+    mode = "partial-fast";
+    const beforePartial = requests.length;
+    await page.locator('[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])').first().click();
+    const retry = page.getByRole("button", { name: "Some paths couldn’t load. Retry" });
+    await retry.waitFor();
+    await settle();
+    const partialFrame = await snapshot();
+    assert.equal(partialFrame.resolved, false);
+    assert.ok(partialFrame.nodes.length >= 6);
+    assert.equal(requests.length - beforePartial, 2);
+    await page.waitForTimeout(600);
+    assert.equal(requests.length - beforePartial, 2, "No implicit retries");
+    mode = "success";
+    await retry.click();
+    const completeFrame = await expanded();
+    assert.equal(requests.length - beforePartial, 3);
+    assert.equal(requests.at(-1).lane, "fast");
+    assert.ok(partialFrame.nodes.every(node => completeFrame.nodes.some(next => next.seed.provider_id === node.seed.provider_id)));
+
+    mode = "failed-deep";
+    const beforeDeep = requests.length;
+    await page.locator('[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])').first().click();
+    await retry.waitFor();
+    assert.ok((await snapshot()).nodes.length >= 6);
+    assert.equal(requests.length - beforeDeep, 2);
+    mode = "success";
+    await retry.click();
+    await expanded();
+    assert.equal(requests.length - beforeDeep, 3);
+    assert.equal(requests.at(-1).lane, "deep");
+
     mode = "failure";
+    const beforeFailure = requests.length;
     await page
       .locator(
         '[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])',
@@ -242,12 +282,21 @@ try {
       .getByRole("button", { name: "Some paths couldn’t load. Retry" })
       .click();
     const recovered = await expanded();
+    assert.equal(requests.length - beforeFailure, 4, "Total failure retries exactly both missing lanes");
     assert.ok(recovered.nodes.length >= 6);
     assert.ok(
       recovered.nodes.every(
         (node) => !initialIds.includes(node.seed.provider_id),
       ),
     );
+    mode = "empty";
+    const beforeEmpty = requests.length;
+    await page.locator('[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])').first().click();
+    const empty = await expanded();
+    assert.deepEqual(empty.nodes, []);
+    assert.equal(requests.length - beforeEmpty, 2);
+    assert.equal(await retry.count(), 0);
+    await page.getByText("No related music found.", {exact: true}).waitFor();
     const maximum = await page.evaluate(() => window.headerMaximum);
     assert.ok(
       Object.values(maximum).every((count) => count <= 1),
@@ -270,6 +319,10 @@ try {
         seedsIsolated: true,
         historyRestored: true,
         failureRecovery: true,
+        partialRetryRequests: 1,
+        singleFailedLaneRetryRequests: 1,
+        completeEmpty: true,
+        totalFailureRetryRequests: 2,
       }),
     );
     await context.close();

@@ -31,7 +31,10 @@ distinct from empty lists. Never persist ownership flags in browser storage.
 
 Track identity, reviewer, rating, and take come before engagement. Rating-only
 reviews remain valid. Writes authorize in the route/RPC and retain RLS. Preserve
-draft recovery and optimistic rollback. See [the product loop](../../../../PRODUCT.md).
+draft recovery and optimistic rollback. In the catalog authority candidate,
+publication reuses the stable entity identity or verifies only missing provider
+metadata. A provider outage or ambiguous write response must not clear the draft.
+See [the product loop](../../../../PRODUCT.md).
 Guest drafts return to `/feed?compose=1&draft=review` after login/onboarding.
 Read the saved draft before opening its session; returning to search restores
 focus to the search input.
