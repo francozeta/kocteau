@@ -29,8 +29,7 @@ Starter Picks through Deezer matches:
 
 ```bash
 pnpm sync:apple-starter-source "https://music.apple.com/pe/playlist/v%C3%A9rt/pl.u-BNA6yAXtRPWAWdv" \
-  --out supabase/scripts/generated/apple-vert-starter-sync.sql \
-  --tag-slugs electronic,nocturnal,uk-underground,textural,deep-cuts \
+  --out tmp/apple-music/vert-starter-sync.sql \
   --min-score 0.78 \
   --limit 5
 ```
@@ -38,7 +37,7 @@ pnpm sync:apple-starter-source "https://music.apple.com/pe/playlist/v%C3%A9rt/pl
 Run order for Supabase Cloud:
 
 1. Run `supabase/scripts/maintenance/starter-source-playlists.sql` in the SQL Editor.
-2. Run `supabase/scripts/generated/apple-vert-starter-sync.sql` in the SQL Editor.
+2. Review the newly generated SQL in `tmp/` before running it against the authorized environment. The archived Vért script is historical provenance and deliberately cannot be replayed.
 3. Open Starter Studio and review `match_failed` rows separately if needed.
 
 The generated SQL:
@@ -46,9 +45,11 @@ The generated SQL:
 - upserts the Apple Music source into `starter_sources`;
 - upserts matched Deezer tracks into `starter_tracks`;
 - links every source row in `starter_source_items`;
-- applies the playlist-level starter tags;
+- preserves source membership and historical default-tag metadata, but does not apply playlist defaults to songs; only date-derived release-era context is added;
 - marks removed Apple playlist rows as `removed`;
 - archives removed starter picks only when no active source row still points at them.
+
+Do not treat a playlist tag as a fact about each track, or a release-era tag as proof of the original recording date. Review specific musical links separately from source membership.
 
 Current production schema notes:
 

@@ -44,6 +44,10 @@ DO $$
 BEGIN
   PERFORM k1_cutover_rehearsal.assert_gate();
   PERFORM k1_cutover_rehearsal.assert_historical_rows();
+  ASSERT NOT has_function_privilege('authenticated','public.sync_entity_tags_from_starter_track(uuid,text,text,public.entity_type,numeric)','EXECUTE');
+  ASSERT NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.infer_entity_preference_tags_from_user(uuid,numeric)'::regprocedure);
+  ASSERT public.infer_entity_preference_tags_from_user(NULL,99)=0;
+  ASSERT NOT has_table_privilege('authenticated','public.entity_preference_tags','INSERT,UPDATE,DELETE');
   ASSERT has_function_privilege('service_role','public.publish_catalog_review(uuid,text,public.entity_type,text,numeric,text,text,boolean,jsonb)','EXECUTE');
   ASSERT has_function_privilege('service_role','public.set_verified_library_item(uuid,text,boolean,text,uuid,jsonb)','EXECUTE');
   ASSERT has_function_privilege('service_role','public.materialize_catalog_entity(text,public.entity_type,text,jsonb)','EXECUTE');

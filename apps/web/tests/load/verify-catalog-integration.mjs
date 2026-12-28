@@ -217,7 +217,7 @@ async function request(page, path, body, method = body === undefined ? "GET" : "
     });
     let json = null;
     try { json = await response.json(); } catch { /* test response status separately */ }
-    return { status: response.status, json };
+    return { status: response.status, json, cacheControl: response.headers.get("cache-control") };
   }, { path, body, method });
   return result;
 }
@@ -391,6 +391,43 @@ try {
   assert.ok([401, 403].includes(denial.status), "direct listener metadata update must be denied");
   assert.equal((await entityById(entityId)).title, fixtureTitle(trackId));
   console.log("PASS actual PostgREST role cannot alter the shared catalog");
+  // Exercise the old deployed RPC shapes with the real listener access token.
+  // The inference RPC deliberately returns zero; sync remains denied. Neither
+  // may mutate any existing global tags, even with a valid canonical UUID.
+  const rpcHeaders = { apikey: publicKey, Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const tagsBefore = fixtureRows("select tag_id, source, weight from public.entity_preference_tags where entity_id=$1 order by tag_id", entityId);
+  const legacyInfer = await fetch(supabaseUrl + "/rest/v1/rpc/infer_entity_preference_tags_from_user", {
+    method: "POST", headers: rpcHeaders, body: JSON.stringify({ p_entity_id: entityId, p_signal_weight: 99 }),
+  });
+  assert.equal(legacyInfer.status, 200);
+  assert.equal(await legacyInfer.json(), 0);
+  const legacySync = await fetch(supabaseUrl + "/rest/v1/rpc/sync_entity_tags_from_starter_track", {
+    method: "POST", headers: rpcHeaders,
+    body: JSON.stringify({ p_entity_id: entityId, p_provider: "deezer", p_provider_id: trackId, p_type: "track", p_signal_weight: 99 }),
+  });
+  assert.ok([401, 403].includes(legacySync.status), "legacy sync must fail closed");
+  assert.deepEqual(fixtureRows("select tag_id, source, weight from public.entity_preference_tags where entity_id=$1 order by tag_id", entityId), tagsBefore);
+
+  // The gate changes writes, not the existing private read contracts. Repeat
+  // reads in two sessions to avoid mistaking a shared cache for user state.
+  for (const page of [a.page, b.page]) {
+    for (const path of ["/api/feed?view=for-you", "/api/starter/rail?surface=home&context=signal-gate&limit=4"]) {
+      const read = await request(page, path);
+      assert.equal(read.status, 200);
+      assert.match(read.cacheControl, /private.*no-store/);
+      assert.ok(Array.isArray(path.includes("feed") ? read.json?.feed : read.json?.tracks));
+    }
+  }
+  const libraryPath = "/api/entities/library?providerId=" + trackId;
+  const listenerLibrary = await request(a.page, libraryPath);
+  const curatorLibrary = await request(b.page, libraryPath);
+  assert.equal(listenerLibrary.status, 200);
+  assert.equal(curatorLibrary.status, 200);
+  assert.equal(listenerLibrary.json.saved, false);
+  assert.equal(curatorLibrary.json.saved, true);
+  for (const read of [listenerLibrary, curatorLibrary]) assert.match(read.cacheControl, /private.*no-store/);
+  console.log("PASS legacy tag RPCs fail closed with real OTP; For You, Starter and Library reads remain private and isolated");
+
 
   assert.equal((await a.page.goto(appUrl + "/studio/starter")).status(), 404);
   assert.equal((await request(a.page, "/api/starter/research", { provider_id: researchId })).status, 403);

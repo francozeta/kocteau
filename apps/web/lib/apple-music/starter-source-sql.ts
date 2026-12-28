@@ -5,7 +5,6 @@ export type GenerateStarterSourceSqlOptions = {
   importResult: AppleMusicPlaylistImportResult;
   matches: AppleMusicDeezerMatch[];
   collectionSlug: string;
-  tagSlugs: string[];
   minMatchScore: number;
 };
 
@@ -23,14 +22,6 @@ function sqlNumber(value: number | null | undefined) {
 
 function sqlJson(value: unknown) {
   return `${sqlString(JSON.stringify(value))}::jsonb`;
-}
-
-function sqlTextArray(values: string[]) {
-  if (values.length === 0) {
-    return "ARRAY[]::text[]";
-  }
-
-  return `ARRAY[${values.map((value) => sqlString(value)).join(", ")}]::text[]`;
 }
 
 function getStarterEditorialNote(playlistTitle: string | null) {
@@ -85,7 +76,6 @@ export function generateStarterSourceSql({
   importResult,
   matches,
   collectionSlug,
-  tagSlugs,
   minMatchScore,
 }: GenerateStarterSourceSqlOptions) {
   if (matches.length === 0) {
@@ -117,7 +107,6 @@ WITH source_upsert AS (
     title,
     url,
     sync_mode,
-    default_tag_slugs,
     is_active,
     last_synced_at,
     updated_at
@@ -128,7 +117,6 @@ WITH source_upsert AS (
     ${sqlString(playlistTitle)},
     ${sqlString(sourceUrl)},
     'mirror',
-    ${sqlTextArray(tagSlugs)},
     true,
     now(),
     now()
@@ -138,11 +126,10 @@ WITH source_upsert AS (
     title = EXCLUDED.title,
     url = EXCLUDED.url,
     sync_mode = EXCLUDED.sync_mode,
-    default_tag_slugs = EXCLUDED.default_tag_slugs,
     is_active = true,
     last_synced_at = now(),
     updated_at = now()
-  RETURNING id, default_tag_slugs
+  RETURNING id
 ),
 collection_upsert AS (
   INSERT INTO public.editorial_collections (
@@ -337,24 +324,12 @@ tagged AS (
   SELECT
     source_items.starter_track_id,
     preference.id,
-    CASE
-      WHEN preference.kind = 'genre' THEN 1.45
-      WHEN preference.kind IN ('mood', 'scene', 'style') THEN 1.25
-      ELSE 1
-    END
+    1
   FROM source_items
-  CROSS JOIN source_upsert
-  JOIN incoming
-    ON incoming.source_item_id = source_items.source_item_id
-  CROSS JOIN LATERAL unnest(
-    source_upsert.default_tag_slugs ||
-    CASE
-      WHEN incoming.matched_era_slug IS NULL THEN ARRAY[]::text[]
-      ELSE ARRAY[incoming.matched_era_slug]::text[]
-    END
-  ) requested(slug)
+  JOIN incoming ON incoming.source_item_id = source_items.source_item_id
   JOIN public.preference_tags preference
-    ON preference.slug = requested.slug
+    ON preference.slug = incoming.matched_era_slug
+    AND preference.kind = 'era'
   WHERE source_items.starter_track_id IS NOT NULL
   ON CONFLICT (starter_track_id, tag_id)
   DO UPDATE SET
@@ -364,9 +339,6 @@ tagged AS (
 missing_tags AS (
   SELECT DISTINCT requested.slug
   FROM (
-    SELECT unnest(source_upsert.default_tag_slugs) AS slug
-    FROM source_upsert
-    UNION
     SELECT incoming.matched_era_slug AS slug
     FROM incoming
     WHERE incoming.matched_era_slug IS NOT NULL
@@ -374,7 +346,7 @@ missing_tags AS (
   WHERE NOT EXISTS (
     SELECT 1
     FROM public.preference_tags preference
-    WHERE preference.slug = requested.slug
+    WHERE preference.slug = requested.slug AND preference.kind = 'era'
   )
 ),
 removed_items AS (
