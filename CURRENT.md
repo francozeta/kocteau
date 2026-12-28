@@ -1,5 +1,35 @@
 # Current Project State
 
+## Stabilization — December 27, 2026 to January 26, 2027
+
+Freeze new features. Improve reliability (45%), UX (30%), measured performance
+(20%) and SEO/maintenance (5%) as planning targets, not quotas or measured work.
+Use one functional PR at a time; require an isolated stress test and protected
+preview before requesting production approval. Keep the UI, native navigation,
+canonical URLs, identities and existing authorization intact. No synthetic
+production load, new services, dependencies or unnecessary abstractions.
+
+1. P0 — validate deployed #350, old iOS sessions, telemetry classification and release
+   continuity ([#349](https://github.com/francozeta/kocteau/pull/349)).
+   Stop on reproducible critical regressions or permission violations.
+2. P1 — [#345](https://github.com/francozeta/kocteau/pull/345), preserve available
+   Discovery results when a provider lane fails; retry only incomplete work.
+3. P2 — Library represents explicitly added and reviewed music (deduplicate by
+   canonical UUID); Saved represents bookmarked reviews. Publishing includes
+   music automatically; deleting a review preserves an explicit Library
+   association. No folders, collections or playlists.
+4. P3 — measured performance only; P4 — review the unused renderer
+   [#346](https://github.com/francozeta/kocteau/pull/346) last.
+5. [#344](https://github.com/francozeta/kocteau/pull/344) remains blocked until a
+   supported cache-admission solution or measured production harm justifies it.
+
+Reuse local Supabase CLI and the existing CI/browser fixtures for intermittent
+networks, provider outage, session expiry, cross-tab review mutations and
+repeat Search/Library/Activity/profile navigation. Compare p50/p95, CPU per
+request, database/provider reads, subrequests, cache and errors on equivalent
+workloads; report gaps rather than inventing production results. Physical iOS
+remains a separate acceptance check. Review the actual outcomes after 30 days.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,
@@ -122,6 +152,36 @@ Verify [Feed to Reviews](apps/web/components/reviews/README.md#list-navigation) 
 Check first load, a missing profile, account switching, menu history, and retry on
 a slow connection . Real login and latency
 remain unverified. See [Feed](apps/web/components/feed/README.md).
+
+## Feed recovery — production
+
+K1 and KV binding hotfix #348 are deployed; the documentation-only #349 remains
+independent of functional work. #350 merged and deployed at 100% on December 27
+18:51 Lima (commit `57c88a7`). A transient authenticated feed failure was reproduced in isolated
+Vinext/workerd and mobile WebKit: the server rendered a manual retry state,
+which remained paused after origin recovery. An open-tab transition from
+`fba08ac` to `2f41fc2` navigated successfully; physical Brave/iOS suspension
+and the first white frame are not reproduced. This separate candidate permits
+one automatic recovery only for classified transient initial For You failures,
+with no retry chain, polling, permission change or public cache admission.
+428 unit tests, typecheck and focused lint pass. Seven mobile WebKit journeys
+on isolated Vinext/workerd confirm the read budget and manual recovery; a
+denied refresh retains cards in the real QueryClient test. The final
+refetch-on-remount guard passed the exact PR and main CI; the catalog integration
+matrix also passed both Next/Chromium and Vinext/WebKit on the accepted PR.
+Organic telemetry through 21:15 Lima (2h24m): 81 Worker invocations, zero execution
+errors, 482 external HTTP requests, zero external 5xx, 36/36 root HTTP 200; no
+/api/feed samples. All five apparent Help 504s were internal Cache API misses,
+not visitor HTTP errors (24-hour external 5xx: only the earlier feed 503).
+See [edge telemetry](docs/maintainers/edge-security.md#resource-and-release-gates).
+No matching permission, JWT or rate-limit errors in available Supabase logs. CPU p50/p95 for successful
+invocations were 83.7/367.6 ms versus 48.0/315.9 ms in the preceding equal
+window; traffic and cache mix differ, so this is not a performance regression
+or savings attribution. Fresh isolated WebKit account fixture passed 12 checks:
+token refresh, cross-tab sign-out, account switch, pending-read cancellation,
+restored identity, stale restore response and draft retention. It simulates
+auth and restoration events; physical Brave/iOS suspension, signed-in production
+recovery and user-level latency remain unverified. See the [Feed recovery contract](apps/web/components/feed/README.md#integration-recovery-and-measurement).
 
 ## Public catalog stabilization — 2026-12-19
 
@@ -255,7 +315,8 @@ for `419`, legacy/provider policies or the separate private wait in #265.
 
 [PR #347](https://github.com/francozeta/kocteau/pull/347) and the
 [KV binding hotfix #348](https://github.com/francozeta/kocteau/pull/348)
-are merged. Production Worker `2f41fc2` serves 100% traffic (Dec 27).
+are merged. K1 was deployed at 100% with `2f41fc2` (Dec 27),
+superseded by #350 (`57c88a7`) without SQL or permission changes.
 All 43 migrations and restrictive effective privileges are verified; historical
 entity, artist, review and Library identity/association digests match the
 preflight backup. Existing production KV, preview isolation and server-only
@@ -278,11 +339,10 @@ See the [migration workflow](docs/maintainers/supabase-workflow.md#catalog-autho
 
 ## Next
 
-Complete the focused Home reliability PR and its preview/failure recovery gates.
-Then continue [SEO #305](https://github.com/francozeta/kocteau/issues/305): verify
-indexability/Search Console evidence within the product scope approved in
-#305 on November 16 (no FAQ). Evaluate MMR with human listening feedback
-before changing default recommendation ranking.
+Follow the stabilization order above. Do not introduce speculative fixes for the
+physical iOS symptom; reproduce or capture the failure first. SEO [#305](https://github.com/francozeta/kocteau/issues/305) retains its distinct evidence
+and verification gates. Evaluate MMR with human listening feedback before
+changing default recommendation ranking.
 
 #261 retains primary/optional track dependencies, #265 the private fault wait,
 #267 React 419 attribution and #228 catalog invalidation. #243, #242,
