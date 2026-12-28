@@ -38,6 +38,12 @@ original time windows; they cannot measure current engagement or validate musica
 quality. Never export raw listener events. Use the offline ranking evaluation and
 vetted blind listening panels instead of a dashboard.
 
+Knowledge facts, editorial associations and listener preferences are distinct
+responsibilities. A listener’s review or rating must not mutate global tags.
+Historical inferred and playlist-default tags are not standalone evidence for
+R1 candidate admission. Legacy For You signals remain a separate validation
+question; do not adopt a new ranker before blinded human evaluation.
+
 ## Contribution Boundaries
 
 UI accessibility, empty states, metadata mapping and candidate-scoring tests are useful focused contributions. Coordinate changes to RLS,

@@ -9,6 +9,10 @@
 -- It mirrors this Apple Music playlist into starter_tracks through Deezer matches.
 
 BEGIN;
+-- Historical provenance only. Prevent replay from reinstating playlist defaults.
+DO $$ BEGIN
+  RAISE EXCEPTION 'Historical Vért import: generate a new source draft without playlist defaults';
+END $$;
 
 WITH source_upsert AS (
   INSERT INTO public.starter_sources (

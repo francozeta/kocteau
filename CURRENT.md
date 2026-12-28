@@ -1,5 +1,18 @@
 # Current Project State
 
+## Catalog signal write integrity — review candidate
+
+Legacy listener inference is inert and direct sync/table writes are denied.
+The authorized curator path retains independent starter projections, with a
+private, monotonic source-default quarantine that survives link removal,
+source edits/deactivation and reimport. Historical global tags remain intact.
+No ranking/read change; the read-side quarantine will be reviewed separately.
+Native PostgreSQL historical replay, K1 assertions, import and ACL/source
+mutation tests passed. Authenticated Next/Chromium and Vinext/WebKit CI,
+including old RPC contracts, private read checks and rollback, are required
+before any authorized release. #345 and Studio context retirement remain
+independent. No remote migration or production deployment.
+
 ## Studio and behavioral analytics retirement candidate
 
 Retire Health and Discovery Lab pages; preserve role-gated Starter/Curators,

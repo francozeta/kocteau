@@ -22,10 +22,19 @@ discovery application. Delivery and deployment status belong in `CURRENT.md`.
 | Editorial publication | `upsert_starter_track`, `starter_tracks`, `starter_track_tags`, `editorial_collections`, `editorial_collection_items` | Version proposals and decisions; add explicit destination selection and atomic acceptance. Current form uses `starter-picks`. |
 | Candidate decisions | `editorial_candidates`, candidate routes and helpers | The current Search/Scout editor does not provide an integrated candidate research queue. Reuse only matching concepts. |
 | Listener discovery | For You SQL ranking; Search catalog lanes and local evaluator; private library | These are existing baselines. Browser-local opens/revisits are not account-wide taste; saves do not yet train the canvas evaluator. |
-| Measurement | `analytics_events`, event validation, recommendation health | Add editorial outcome events with actual consumers; do not duplicate review/save rows or store raw searches by default. |
+| Measurement | Aggregate infrastructure metrics and offline evaluation | Behavioral events retired; no new per-user collection. |
 
 Paths above are relative to `apps/web` where applicable. Schema source lives in
 `supabase/migrations`; the presence of a migration does not prove cloud deployment.
+
+### Historical source provenance
+
+The signal write boundary records known playlist-default associations in the
+existing private catalog schema, keyed by provider/type/ID and tag slug/ID.
+New links and default edits append to it; deletion, deactivation, and reimport
+do not erase provenance. It does not create a public recommendation model or
+change historical tags. A source default with unavailable historical provenance
+is not retrospectively certified as musical knowledge.
 
 ## Three Responsibilities
 
@@ -75,6 +84,9 @@ with deterministic ranking and bounded browser-local memory.
 Editorial selections define useful entry points. Reviews, ratings, saves, follows,
 and intentional exploration determine a listener's path. Ignoring a cover is not
 a dislike, and saving a track is not the same action as bookmarking a review.
+A review author’s preferences never write a global music assertion. Keep historic
+inferred rows for auditing, but exclude them and imported defaults from R1
+knowledge evaluation. Source membership is curation, not an acoustic fact.
 Keep shared public candidate responses unpersonalized; account-specific ranking
 must not leak into a shared cache.
 

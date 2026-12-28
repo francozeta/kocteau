@@ -48,6 +48,7 @@ case "$phase" in
     run_sql supabase/tests/rehearsal/catalog-cutover-before-gate.sql
     run_sql supabase/migrations/20261227024938_catalog_write_gate.sql
     run_sql supabase/tests/rehearsal/catalog-cutover-gated.sql
+    run_sql supabase/migrations/20261228142652_separate_listener_taste_from_catalog_knowledge.sql
     reload_schema
     ;;
   rollback)
