@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectCatalogSource, type CatalogSourceObservation } from "./source-evidence";
+import { collectCatalogSource, priorRecordingProjection, type CatalogSourceObservation } from "./source-evidence";
 import {
   normalizeDeezerTrack,
   normalizeMusicBrainzArtist,
@@ -117,4 +117,50 @@ test("normalization keeps provider fields separate and does not infer absent sig
     id: match.id, score: 90, type: "Group", countryCode: "GB",
     disambiguation: null, lifeSpanBegin: null, lifeSpanEnd: null, genres: [],
   }).facts, { artist_type: "Group", country_code: "GB" });
+});
+
+const previousRecording = {
+  musicbrainz_recording_id: "00000000-0000-4000-8000-000000000002",
+  musicbrainz_match_score: 100,
+  musicbrainz_synced_at: "2026-09-27T05:00:00.000Z",
+  disambiguation: "live",
+  first_release_date: "1998",
+  record_type: "recording",
+  genres: ["historical"],
+};
+
+test("a prior local projection is preserved without declaring it resolved source evidence", async () => {
+  const priorProjection = priorRecordingProjection(previousRecording);
+  assert.deepEqual(priorProjection, {
+    authority: "unverified-previous-projection",
+    recordingId: previousRecording.musicbrainz_recording_id,
+    matchScore: 100, syncedAt: previousRecording.musicbrainz_synced_at,
+    disambiguation: "live", firstReleaseDate: "1998",
+    recordType: "recording", genres: ["historical"],
+  });
+  assert.notEqual(priorProjection?.genres, previousRecording.genres);
+  for (const status of ["resolved", "no_match", "failed"] as const) {
+    const observations: CatalogSourceObservation[] = [];
+    const collect = () => collectCatalogSource({
+      ...context,
+      lookup: { ...context.lookup, priorProjection },
+      fetchSource: async () => {
+        if (status === "failed") throw new Error("offline");
+        return status === "no_match" ? null : match;
+      },
+      persist: async (observation) => { observations.push(observation); },
+    });
+    if (status === "failed") await assert.rejects(collect());
+    else await collect();
+    assert.equal(observations[0].status, status);
+    assert.deepEqual(observations[0].lookup.priorProjection, priorProjection);
+    assert.equal("priorProjection" in observations[0].facts, false);
+  }
+});
+
+test("an empty or merely timestamped no-match does not create a historical snapshot", () => {
+  assert.equal(priorRecordingProjection({
+    ...previousRecording, musicbrainz_recording_id: null, musicbrainz_match_score: null,
+    disambiguation: null, first_release_date: null, genres: [],
+  }), undefined);
 });

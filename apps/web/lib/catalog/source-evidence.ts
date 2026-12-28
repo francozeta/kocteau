@@ -7,6 +7,32 @@ export type CatalogSourceEntityType =
   | "recording"
   | "release-group";
 
+type RecordingProjectionFields = {
+  musicbrainz_recording_id: string | null;
+  musicbrainz_match_score: number | null;
+  musicbrainz_synced_at: string | null;
+  disambiguation: string | null;
+  first_release_date: string | null;
+  record_type: string | null;
+  genres: string[];
+};
+
+export function priorRecordingProjection(entity: RecordingProjectionFields) {
+  if (!entity.musicbrainz_recording_id && entity.musicbrainz_match_score === null &&
+      !entity.disambiguation && !entity.first_release_date &&
+      !entity.genres.length) return undefined;
+  return {
+    authority: "unverified-previous-projection" as const,
+    recordingId: entity.musicbrainz_recording_id,
+    matchScore: entity.musicbrainz_match_score,
+    syncedAt: entity.musicbrainz_synced_at,
+    disambiguation: entity.disambiguation,
+    firstReleaseDate: entity.first_release_date,
+    recordType: entity.record_type,
+    genres: [...entity.genres],
+  };
+}
+
 export type CatalogLookup = {
   provider: string;
   providerId: string;
@@ -14,6 +40,7 @@ export type CatalogLookup = {
   title: string;
   artistName: string | null;
   researchVersion?: number;
+  priorProjection?: ReturnType<typeof priorRecordingProjection>;
 };
 
 type CatalogFacts = Record<string, string | number | string[]>;
