@@ -72,7 +72,7 @@ function mapPublicStarterTrack(track: PublicStarterTrackRow): StarterTrack {
     prompt: track.prompt,
     editorial_note: track.editorial_note,
     collection_slug: "starter-picks",
-    collection_title: "Starter picks",
+    collection_title: "Selections",
     matched_tag_count: 0,
     score: track.is_featured ? 0.35 : 0,
   };
@@ -89,7 +89,11 @@ export async function getPublicStarterTracks({
 } = {}): Promise<StarterTrack[]> {
   const requestedLimit = Math.max(1, Math.min(limit, 32));
   const rotationSeed = `${seed ?? createStarterRotationSeed()}:${contextKey ?? "public"}`;
-  const lookupLimit = Math.max(24, Math.min(requestedLimit * 12, 120));
+  // Rotate the current Selections catalog server-side. Keep the smaller
+  // shared pools on other surfaces and the existing 32-item response cap.
+  const lookupLimit = contextKey === "search-orbit"
+    ? 256
+    : Math.max(24, Math.min(requestedLimit * 12, 120));
 
   // The SQL pool depends on its size, not on caller-controlled rotation context.
   const loader = getOrCreateLoader(

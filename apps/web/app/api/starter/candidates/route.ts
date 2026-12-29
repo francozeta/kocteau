@@ -34,7 +34,7 @@ export async function GET(req: Request) {
 
   if (activeStarterResult.error) {
     return NextResponse.json(
-      { error: "We could not check active starter picks." },
+      { error: "We could not check active selections." },
       { status: 500 },
     );
   }

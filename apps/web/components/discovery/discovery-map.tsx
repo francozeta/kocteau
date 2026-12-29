@@ -9,6 +9,7 @@ import DiscoverySearch from "@/components/discovery/discovery-search";
 import DiscoveryEmptyState from "@/components/discovery/discovery-empty-state";
 import DiscoveryNavigation from "@/components/discovery/discovery-navigation";
 import DiscoveryActions from "@/components/discovery/discovery-actions";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { LoaderCircle } from "@/components/ui/icons";
 import { OPEN_SEARCH_LAUNCHER_SHORTCUT_EVENT } from "@/hooks/use-global-shortcuts";
 import { useDiscoverySearchState } from "@/hooks/use-discovery-search-state";
@@ -127,6 +128,8 @@ export default function DiscoveryMap({
     () => (selectedSeed ? toOrbitItem(selectedSeed) : null),
     [selectedSeed],
   );
+
+  const showSelections = !selectedSeed && orbitItems.length > 0 && !seedQuery.trim() && !mobileSearchActive;
 
   const chooseResult = (result: KocteauSearchResult) => {
     const accepted = canvas.explore(
@@ -269,7 +272,10 @@ export default function DiscoveryMap({
           data-kocteau-search-results-surface
           className="pointer-events-none absolute inset-0 z-30 [&>*]:pointer-events-auto"
         />
-        <div className="h-full" inert={seedQuery.trim().length >= 2}>
+        <div
+          className={showSelections ? "h-full pb-[calc(env(safe-area-inset-bottom)+2rem)] md:pb-0 md:[@media(max-height:740px)]:pb-12" : "h-full"}
+          inert={seedQuery.trim().length >= 2}
+        >
           <DiscoveryOrbit
             seed={orbitSeed}
             items={orbitItems}
@@ -277,6 +283,17 @@ export default function DiscoveryMap({
             onSelect={selectCover}
           />
         </div>
+        {showSelections ? (
+          <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-4 z-20 space-y-1 text-xs text-muted-foreground md:bottom-5 md:left-6">
+            <p className="font-pixel text-sm text-foreground">Selections</p>
+            <p className="md:hidden">Swipe to browse · Tap to explore</p>
+            <div className="hidden items-center gap-4 md:flex">
+              <KbdGroup><Kbd>←</Kbd><Kbd>→</Kbd> Browse</KbdGroup>
+              <KbdGroup><Kbd>Enter</Kbd> Explore</KbdGroup>
+              <KbdGroup><Kbd>/</Kbd> Search</KbdGroup>
+            </div>
+          </div>
+        ) : null}
         {!orbitItems.length && !selectedSeed && seedQuery.trim().length < 2 ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] flex items-center justify-center md:hidden">
             <DiscoveryEmptyState kind="idle" label="Search for music to start exploring." />

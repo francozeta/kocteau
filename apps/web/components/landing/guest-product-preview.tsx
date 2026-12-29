@@ -94,7 +94,7 @@ const libraryItems = [
 ] as const;
 
 const studioItems = [
-  { label: "Starter", icon: KocteauStarterIcon },
+  { label: "Selections", icon: KocteauStarterIcon },
   { label: "Health", icon: KocteauHealthIcon },
 ] as const;
 
@@ -248,7 +248,7 @@ export function GuestPreviewStarterPicks({ starterTracks }: { starterTracks: Sta
   return (
       <section className="mt-auto space-y-2.5 pt-5">
         <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Starter picks
+          Selections
         </p>
         <div className="flex gap-2 overflow-hidden px-1">
           {visibleStarterTracks.map((track) => (

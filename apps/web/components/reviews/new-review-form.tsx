@@ -124,7 +124,7 @@ async function fetchComposeStarterSuggestions(seed: string) {
   const response = await fetch(`/api/starter/rail?${params.toString()}`);
 
   if (!response.ok) {
-    throw new Error("Could not load starter suggestions.");
+    throw new Error("Could not load Selections.");
   }
 
   const payload = (await response.json()) as { tracks?: StarterTrack[] };

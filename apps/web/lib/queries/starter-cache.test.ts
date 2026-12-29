@@ -160,3 +160,19 @@ test("100 rotation contexts share a bounded pool while retaining the original or
   assert.equal(requests.length, 2);
   assert.equal(requests[1].searchParams.get("limit"), "84");
 });
+
+test("Search rotates beyond the first 120 selections without growing the response", async () => {
+  const fixture = Array.from({ length: 215 }, (_, i) => ({
+    ...pick, id: "selection-" + i, provider_id: String(i + 1),
+  }));
+  rows = fixture;
+  for (const seed of ["morning", "evening"]) {
+    const contextKey = "search-orbit";
+    const result = await starter.getPublicStarterTracks({ limit: 32, seed, contextKey });
+    const expected = rotateStarterTracks(fixture, seed + ":" + contextKey).slice(0, 32);
+    assert.deepEqual(result.map(x => x.id), expected.map(x => x.id));
+    assert.ok(result.some(x => Number(x.provider_id) > 120));
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("limit"), "256");
+});

@@ -3,11 +3,11 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type PointerEvent,
 } from "react";
 import {
@@ -178,8 +178,14 @@ export default function DiscoveryOrbit({
     }
   };
 
-  const onGalleryKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!count) return;
+  const onGalleryKeyDown = (event: KeyboardEvent) => {
+    if (!count || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!seed && event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) selectCard(activeItem);
+      return;
+    }
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       event.preventDefault();
       step(1);
@@ -192,8 +198,24 @@ export default function DiscoveryOrbit({
     } else if (event.key === "End") {
       event.preventDefault();
       focusAt(count - 1);
+    } else {
+      return;
     }
+    if (!seed) galleryRef.current?.focus({ preventScroll: true });
   };
+
+  // Support the first keystroke before the visitor tabs into the gallery.
+  const onPageKey = useEffectEvent((event: KeyboardEvent) => {
+    const host = galleryRef.current;
+    if (seed || event.target !== document.body || !host || host.closest("[inert]")) return;
+    if (["ArrowLeft", "ArrowRight", "Enter"].includes(event.key)) onGalleryKeyDown(event);
+  });
+
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => onPageKey(event);
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
 
   useEffect(() => {
     const host = galleryRef.current;
@@ -341,7 +363,7 @@ export default function DiscoveryOrbit({
       data-dragging={dragging ? "true" : "false"}
       data-gallery-composition={dragging ? "wheel" : composition}
       className="relative h-full min-h-0 [touch-action:pinch-zoom] select-none overflow-hidden bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-      onKeyDown={onGalleryKeyDown}
+      onKeyDown={(event) => onGalleryKeyDown(event.nativeEvent)}
       onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         if (!event.isPrimary || pointerRef.current) return;
