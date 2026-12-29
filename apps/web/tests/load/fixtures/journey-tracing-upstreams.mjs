@@ -122,6 +122,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     failTable: null,
     failRequest: null,
     recommendedFeedFailures: [],
+    recommendedFeedPagination: false,
     failureStatus: 503,
     identityMode: "normal",
     extraEntities: [],
@@ -214,7 +215,17 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
         }));
         return;
       }
-      res.end(JSON.stringify(reviews.slice(0, 8).map((review) => ({
+      let page = reviews.slice(0, 8);
+      if (state.recommendedFeedPagination) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const params = JSON.parse(Buffer.concat(chunks).toString());
+        const start = params.p_cursor_id
+          ? reviews.findIndex((review) => review.id === params.p_cursor_id) + 1
+          : 0;
+        page = reviews.slice(start, start + params.p_limit + 1);
+      }
+      res.end(JSON.stringify(page.map((review) => ({
         ...review, recommendation_score: 1, recommendation_reason: "popular_recent",
         viewer_has_liked: viewer?.id === authUser.id,
         viewer_has_bookmarked: false,

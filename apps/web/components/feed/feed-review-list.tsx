@@ -57,7 +57,7 @@ export default function FeedReviewList({
         }
       : {}),
   });
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending, isFetching, refetch } =
+  const { data, fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage, isPending, isFetching, refetch } =
     feedQuery;
   const recover = useCallback(() => {
     void refetch({ cancelRefetch: false }).then((result) => {
@@ -87,7 +87,7 @@ export default function FeedReviewList({
   useEffect(() => {
     const node = sentinelRef.current;
 
-    if (!enablePagination || !node || !hasNextPage) {
+    if (!enablePagination || !node || !hasNextPage || isFetching || isFetchNextPageError) {
       return;
     }
 
@@ -95,8 +95,8 @@ export default function FeedReviewList({
       (entries) => {
         const [entry] = entries;
 
-        if (entry?.isIntersecting && !isFetchingNextPage) {
-          void fetchNextPage();
+        if (entry?.isIntersecting) {
+          void fetchNextPage({ cancelRefetch: false });
         }
       },
       {
@@ -109,7 +109,7 @@ export default function FeedReviewList({
     return () => {
       observer.disconnect();
     };
-  }, [enablePagination, fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [enablePagination, fetchNextPage, hasNextPage, isFetchNextPageError, isFetching]);
 
   if (!data && (paused || feedQuery.isError) && !isFetching && !initialRecovery) {
     return (
@@ -160,6 +160,8 @@ export default function FeedReviewList({
         >
           {isFetchingNextPage ? (
             <Spinner className="size-4 text-muted-foreground/70" />
+          ) : isFetchNextPageError ? (
+            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void fetchNextPage({ cancelRefetch: false })}>Try again</Button>
           ) : null}
         </div>
       ) : null}
