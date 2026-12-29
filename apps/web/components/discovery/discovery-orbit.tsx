@@ -455,7 +455,7 @@ export default function DiscoveryOrbit({
             tabIndex={central ? 0 : -1}
             onClick={() => present && selectCard(item)}
             style={style}
-            className="absolute block min-w-0 cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/80"
+            className="absolute block min-w-0 cursor-pointer text-center outline-none focus-visible:ring-2 focus-visible:ring-ring/80"
           >
             <DiscoveryCoverImage
               src={item.coverUrl}

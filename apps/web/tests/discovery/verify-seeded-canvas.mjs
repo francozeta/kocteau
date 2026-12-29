@@ -98,8 +98,12 @@ try {
         provider: "deezer",
         provider_id: String(2_000_000_000 + base * 10 + index),
         type: "track",
-        title: `Seed ${params.get("providerId")} neighbor ${index}`,
-        artist_name: `Related artist ${index}`,
+        title: index === 7
+          ? `Seed ${params.get("providerId")} neighbor ${index} — a deliberately long fixture title that must remain on a single line under its cover`
+          : `Seed ${params.get("providerId")} neighbor ${index}`,
+        artist_name: index === 7
+          ? "Related artist with a deliberately long name that must remain on a single line"
+          : `Related artist ${index}`,
         cover_url: mode === "artwork" && index === 7
           ? null
           : mode === "artwork" && (index === 5 || index === 6)
@@ -165,7 +169,66 @@ try {
       await settle();
       return snapshot();
     }
+    const labelViewports = viewport.width < 768
+      ? [{ width: 375, height: 667 }, { width: 430, height: 932 }]
+      : [{ width: 1024, height: 640 }, { width: 1366, height: 768 }];
+    async function checkLabels({ initial = false, long = false } = {}) {
+      for (const size of labelViewports) {
+        await page.setViewportSize(size);
+        await page.waitForFunction(() => {
+          const gallery = document.querySelector("[data-discovery-gallery]");
+          const card = document.querySelector('[data-gallery-center="true"]');
+          if (!gallery || !card) return false;
+          const expected = matchMedia("(max-width: 767px)").matches
+            ? Math.min(gallery.clientWidth * 0.51, 218)
+            : Math.min(Math.max(gallery.clientWidth * 0.235, 220), 338);
+          return Math.abs(card.offsetWidth - expected) <= 1;
+        });
+        await settle();
+        const result = await page.locator("[data-discovery-gallery-card]:not([aria-hidden])").evaluateAll((cards) => {
+          let centered = 0;
+          let lateral = 0;
+          let truncatedLabels = 0;
+          for (const card of cards) {
+            const cover = card.querySelector("[data-discovery-cover]");
+            const labels = card.querySelectorAll(":scope > span");
+            const correct = labels.length === 2 && [...labels].every((label) => {
+              const style = getComputedStyle(label);
+              if (label.scrollWidth > label.clientWidth) truncatedLabels += 1;
+              return style.textAlign === "center" &&
+                style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis" &&
+                style.overflowX === "hidden" &&
+                label.offsetLeft === cover.offsetLeft &&
+                Math.abs(label.offsetWidth - cover.offsetWidth) <= 1;
+            });
+            if (correct) {
+              if (card.dataset.galleryCenter === "true") centered += 1;
+              else lateral += 1;
+            }
+          }
+          return { cards: cards.length, centered, lateral, truncatedLabels };
+        });
+        assert.equal(result.centered, 1, `Center labels at ${size.width}px`);
+        assert.ok(result.lateral > 0, `Lateral labels at ${size.width}px`);
+        assert.equal(result.centered + result.lateral, result.cards);
+        if (long) assert.ok(result.truncatedLabels >= 2, `Long labels at ${size.width}px`);
+        const touchHint = page.getByText("Swipe to browse · Tap to explore", { exact: true });
+        const hint = touchHint.locator("..");
+        if (initial) {
+          await hint.waitFor({ state: "visible" });
+          assert.equal(await hint.getByText("Selections", { exact: true }).count(), 0);
+          assert.equal(await touchHint.isVisible(), viewport.width < 768);
+          assert.deepEqual(await hint.locator("[data-slot=kbd]").allTextContents(), ["←", "→", "Enter", "/"]);
+        } else {
+          await touchHint.waitFor({ state: "detached" });
+        }
+        console.log(JSON.stringify({ browser: browserName, labelViewport: size, initial, long, ...result }));
+      }
+      await page.setViewportSize(viewport);
+      await settle();
+    }
     await settle();
+    await checkLabels({ initial: true });
     await page.locator('[data-gallery-center="true"]').click();
     const a = await expanded();
     assert.ok(a.nodes.length >= 6);
@@ -194,9 +257,11 @@ try {
     for (const node of [...sharedCover, missingCover]) {
       await focusDestination(node);
       assert.equal(await center.count(), 1, "Every distinct ID is reachable despite shared artwork");
+      if (node === sharedCover[0]) await checkLabels();
     }
     const missingCard = center;
     assert.equal(await missingCard.locator('[data-cover-state="missing"]').count(), 1);
+    await checkLabels({ long: true });
     assert.equal(requests.length, 2, "Artwork does not add a map fetch");
     assert.ok(
       a.nodes.every((node) => !initialIds.includes(node.seed.provider_id)),

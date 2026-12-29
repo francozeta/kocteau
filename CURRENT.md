@@ -2,9 +2,9 @@
 
 ## Active stabilization
 
-In review, Search labels the initial gallery Selections and shows keyboard or
-touch guidance. The proposed Search-only pool reads up to 256 active rows per
-cache fill and returns at most 32. The shared collection already has 215 active
+In review, Search shows keyboard or touch guidance without an initial gallery
+heading; track and artist labels are centered under each cover. The proposed
+Search-only pool reads up to 256 active rows per cache fill and returns at most 32. The shared collection already has 215 active
 rows. Other surfaces retain their existing query limits. No schema change.
 
 #351 retired recommendation dashboards and behavioral collection while retaining

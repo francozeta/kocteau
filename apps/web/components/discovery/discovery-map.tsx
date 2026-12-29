@@ -285,7 +285,6 @@ export default function DiscoveryMap({
         </div>
         {showSelections ? (
           <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-4 z-20 space-y-1 text-xs text-muted-foreground md:bottom-5 md:left-6">
-            <p className="font-pixel text-sm text-foreground">Selections</p>
             <p className="md:hidden">Swipe to browse · Tap to explore</p>
             <div className="hidden items-center gap-4 md:flex">
               <KbdGroup><Kbd>←</Kbd><Kbd>→</Kbd> Browse</KbdGroup>
