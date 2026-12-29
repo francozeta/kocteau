@@ -252,6 +252,14 @@ try {
     const beforeDeep = requests.length;
     await page.locator('[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])').first().click();
     await retry.waitFor();
+    // The failed deep fixture returns immediately, while the healthy fast lane
+    // deliberately resolves later. Retry visibility is not its completion signal.
+    await page.waitForFunction(() => {
+      const session = window.history.state?.discovery?.session;
+      const frame = session?.frames[session.cursor];
+      return frame && !frame.resolved && frame.nodes.length >= 6;
+    });
+    await settle();
     assert.ok((await snapshot()).nodes.length >= 6);
     assert.equal(requests.length - beforeDeep, 2);
     mode = "success";
