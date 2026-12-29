@@ -41,6 +41,7 @@ export type CatalogLookup = {
   artistName: string | null;
   researchVersion?: number;
   priorProjection?: ReturnType<typeof priorRecordingProjection>;
+  recordingIdentity?: { isrc: string | null; durationSeconds: number | null };
 };
 
 type CatalogFacts = Record<string, string | number | string[]>;

@@ -68,6 +68,8 @@ export function normalizeMusicBrainzEntity(entity: MusicBrainzEntityMatch): Reso
       matched_title: entity.matchedTitle,
       matched_artist: entity.matchedArtist,
       match_method: entity.matchMethod,
+      matched_isrc: entity.matchedIsrc,
+      matched_duration_seconds: entity.matchedDurationSeconds,
     }),
   };
 }

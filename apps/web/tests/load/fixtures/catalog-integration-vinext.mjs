@@ -41,7 +41,7 @@ async function outbound(request) {
   const url = new URL(request.url);
   let target;
   if (url.origin === localApi) target = url;
-  else if (url.origin === "https://api.deezer.com") target = new URL(url.pathname + url.search, "http://127.0.0.1:54327");
+  else if (url.origin === "https://api.deezer.com" || url.origin === "https://musicbrainz.org") target = new URL(url.pathname + url.search, "http://127.0.0.1:54327");
   else return new WorkerResponse("Catalog QA blocked outbound service", { status: 503 });
   const headers = url.origin === localApi ? Object.fromEntries(request.headers) : {};
   delete headers.host;
