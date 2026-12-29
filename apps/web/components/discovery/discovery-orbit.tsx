@@ -37,7 +37,6 @@ export type DiscoveryOrbitItem = {
   artistProviderId: string | null;
 };
 
-type GalleryItem = DiscoveryOrbitItem & { coverUrl: string };
 
 type DiscoveryOrbitProps = {
   seed?: DiscoveryOrbitItem | null;
@@ -82,20 +81,17 @@ export default function DiscoveryOrbit({
   }>({ context: "root", itemId: null });
 
   const galleryItems = useMemo(() => {
-    const combined: GalleryItem[] = [
-      ...(seed?.coverUrl
-        ? [{ ...seed, coverUrl: seed.coverUrl, routeLabel: "Current music" }]
-        : []),
-      ...items.flatMap((item) =>
-        item.coverUrl ? [{ ...item, coverUrl: item.coverUrl }] : [],
-      ),
-    ];
-    const covers = new Set<string>();
+    // Artwork is presentation; seeded navigation is keyed by stable identity.
+    // Retain the decorative starter gallery’s existing artwork policy.
+    const combined: DiscoveryOrbitItem[] = seed
+      ? [{ ...seed, routeLabel: "Current music" }, ...items]
+      : items;
+    const seen = new Set<string>();
     const deduped = combined
       .filter((item) => {
-        const normalized = item.coverUrl.split("?")[0]?.toLowerCase();
-        if (!normalized || covers.has(normalized)) return false;
-        covers.add(normalized);
+        const key = seed ? item.id : item.coverUrl?.split("?")[0]?.toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
         return true;
       })
       .slice(0, isMobile ? 16 : 30);
@@ -151,7 +147,7 @@ export default function DiscoveryOrbit({
 
   const step = (direction: number) => focusAt(activeIndex + direction);
 
-  const selectCard = (item: GalleryItem) => {
+  const selectCard = (item: DiscoveryOrbitItem) => {
     if (seed?.id === item.id) {
       focusAt(galleryItems.findIndex((candidate) => candidate.id === item.id));
       return;

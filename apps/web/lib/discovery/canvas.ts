@@ -77,7 +77,7 @@ export function evaluateCandidate({
   candidate: DiscoveryCandidate;
   context: { memory: DiscoveryVisit[]; now: number; variation?: string };
 }) {
-  if (!candidate.seed.cover_url || seedKey(seed) === seedKey(candidate.seed))
+  if (seedKey(seed) === seedKey(candidate.seed))
     return -Infinity;
   const artist = artistKey(candidate.seed);
   const familiarity = artist
@@ -165,7 +165,6 @@ export function rankDiscoveryCandidates(
   );
   const selected: DiscoveryCandidate[] = [];
   const keys = new Set([seedKey(seed)]);
-  const covers = new Set([seed.cover_url?.split("?")[0]]);
   const artists = new Map<string, number>();
   for (
     let index = 0;
@@ -176,16 +175,13 @@ export function rankDiscoveryCandidates(
       const candidate = lane[index]?.candidate;
       if (!candidate) continue;
       const key = seedKey(candidate.seed);
-      const cover = candidate.seed.cover_url?.split("?")[0];
       const artist = artistKey(candidate.seed);
       if (
         keys.has(key) ||
-        covers.has(cover) ||
         (artist && (artists.get(artist) ?? 0) >= 2)
       )
         continue;
       keys.add(key);
-      covers.add(cover);
       if (artist) artists.set(artist, (artists.get(artist) ?? 0) + 1);
       selected.push(candidate);
       if (selected.length === CANVAS_LIMIT) return selected;

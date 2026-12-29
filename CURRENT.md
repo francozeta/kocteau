@@ -57,9 +57,25 @@ source failures. No paging, extra upstream calls, ranking, UI, migration, or
 backfill. The local repro now abstains. All 455 unit tests passed with the pinned
 TSX loader; TypeScript, lint and 34-source Markdown checks passed. The added
 disposable catalog integration case checks that a truncated response produces no
-projection and exactly one provider request; real-browser CI and protected
-preview remain pending. Direct provider evaluation returned HTTP 403; no evidence
+projection and exactly one provider request. Exact CI and protected preview passed; #360 deployed at `299c748` after the matching successful Cloudflare build and 100% Worker version confirmation. Direct provider evaluation returned HTTP 403; no evidence
 of newly verified live recording identities.
+
+## Seeded Discovery artwork eligibility candidate
+
+A deterministic offline replay reproduced three independent artwork vetoes in
+provider recovery, canvas selection and orbit presentation. Eight synthetic input
+cases retained five versus ten distinct provider-ID destinations after the fix,
+with identical six source invocations per case; no claim of musical quality. The candidate admits
+distinct provider IDs despite shared or absent artwork, retains the seed and artist
+quota, and uses the existing song placeholder for missing imagery. It leaves the
+unseeded decorative gallery, scores, lane budgets, existing frozen history and
+experimental MMR artwork policy unchanged. No new requests, dependencies, writes,
+or ranking weights. 456 web tests and nine offline MMR tests passed, as did
+TypeScript, lint and docs. An isolated Vinext build passed, but local Chromium
+could not launch (binary unavailable; download blocked); the official real-browser
+fixture and protected preview remain pending. Distinct IDs do not prove distinct
+recordings or musical value. Human evaluation and licensed track enrichment remain
+separate gates.
 
 ## Root and Feed session recovery
 

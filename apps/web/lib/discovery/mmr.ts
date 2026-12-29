@@ -83,7 +83,8 @@ export function scoredCandidates(fixture: RankingFixture) {
     now: fixture.now,
     variation: fixture.variation,
   };
-  const rows = fixture.candidates.map((candidate) => ({
+  // Preserve the experimental comparator’s original artwork policy.
+  const rows = fixture.candidates.filter((candidate) => Boolean(coverIdentity(candidate.seed))).map((candidate) => ({
     candidate,
     rawRelevance: evaluateCandidate({
       seed: fixture.seed,
