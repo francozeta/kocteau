@@ -173,11 +173,29 @@ try {
     assert.ok(missingCover, "Missing artwork must not suppress a distinct track");
     const sharedCover = a.nodes.filter((node) => node.seed.cover_url === a.focus.cover_url);
     assert.equal(sharedCover.length, 2);
-    for (const node of [...sharedCover, missingCover]) {
-      const card = page.locator("[data-discovery-gallery-card]").filter({ hasText: node.seed.title });
-      assert.equal(await card.count(), 1, "Every distinct ID is rendered despite shared artwork");
+    // The orbit intentionally renders only the local window (five neighbors
+    // on mobile, six on desktop). Traverse the complete ranked pool rather
+    // than requiring every distinct candidate to be mounted simultaneously.
+    const gallery = page.locator("[data-discovery-gallery]");
+    const center = page.locator('[data-gallery-center="true"]');
+    async function focusDestination(node) {
+      const label = `Explore related music from ${node.seed.title} by ${node.seed.artist_name}`;
+      for (let step = 0; step <= a.nodes.length; step += 1) {
+        if (await center.getAttribute("aria-label") === label) return;
+        const previous = await center.getAttribute("aria-label");
+        await gallery.press("ArrowRight");
+        await page.waitForFunction((previous) =>
+          document.querySelector('[data-gallery-center="true"]')?.getAttribute("aria-label") !== previous,
+        previous);
+        await settle();
+      }
+      assert.fail(`Distinct destination is unreachable: ${label}`);
     }
-    const missingCard = page.locator("[data-discovery-gallery-card]").filter({ hasText: missingCover.seed.title });
+    for (const node of [...sharedCover, missingCover]) {
+      await focusDestination(node);
+      assert.equal(await center.count(), 1, "Every distinct ID is reachable despite shared artwork");
+    }
+    const missingCard = center;
     assert.equal(await missingCard.locator('[data-cover-state="missing"]').count(), 1);
     assert.equal(requests.length, 2, "Artwork does not add a map fetch");
     assert.ok(
@@ -339,6 +357,8 @@ try {
         viewport,
         headerMaximum: maximum,
         seedsIsolated: true,
+        artworkDestinationsReachable: 3,
+        artworkMapRequests: 2,
         historyRestored: true,
         failureRecovery: true,
         partialRetryRequests: 1,
