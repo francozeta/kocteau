@@ -71,11 +71,27 @@ quota, and uses the existing song placeholder for missing imagery. It leaves the
 unseeded decorative gallery, scores, lane budgets, existing frozen history and
 experimental MMR artwork policy unchanged. No new requests, dependencies, writes,
 or ranking weights. 456 web tests and nine offline MMR tests passed, as did
-TypeScript, lint and docs. An isolated Vinext build passed, but local Chromium
-could not launch (binary unavailable; download blocked); the official real-browser
-fixture and protected preview remain pending. Distinct IDs do not prove distinct
+TypeScript, lint and docs. Official CI and WebKit (390×844 and 1440×950)
+confirmed three distinct shared/missing-artwork destinations reachable with two
+map requests, placeholder, Back/Forward, and selective retry. The original
+fixture incorrectly required all virtualized cards to be mounted simultaneously.
+#361 deployed at `a80b715` with matching build and 100% Worker version.
+Local Chromium remained unavailable. Distinct IDs do not prove distinct
 recordings or musical value. Human evaluation and licensed track enrichment remain
 separate gates.
+
+## Neutral Discovery opens candidate
+
+A frozen two-candidate replay on `a80b715` (provider scores 81 and 55 in the same
+lane, distinct artists, one unrelated track opened for the weaker candidate's
+artist) inverted 207 of 256 frame variations; four opens inverted 217.
+Removing only the artist familiarity bonus changes zero of the same variations
+after one or four opens; cold-start ranking is identical on all 256. This
+confirms a mechanical bias, not musical satisfaction. The existing exact-track
+revisit penalty, same-seed exclusion, artist quota, variation, lane order, stored
+memory format, frozen frames and provider budgets remain unchanged. No behavior
+collection, API, UI, DB or dependency changes. 456 web tests, nine experimental
+MMR tests, typecheck and lint passed locally. CI and protected preview pending.
 
 ## Root and Feed session recovery
 
