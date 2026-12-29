@@ -16,6 +16,19 @@ defaults and uses canonical Library intent for song preference. Review interacti
 retain author affinity. No new ranking engine, tracking or historical deletion.
 Keep experimental knowledge and ranking offline.
 
+## Catalog recording provenance candidate
+
+Read-only inspection found 22 projected recording IDs, 20 without matching
+source observations and seven live-context conflict signals. The candidate
+preserves a track's prior local projection in the existing private observation
+lookup before hydration or replacement, without treating it as source facts.
+Conditional entity writes reject an intervening row revision. No new schema,
+provider requests, backfill or ranking change. 434 unit tests, TypeScript, lint and docs checks passed locally. The disposable
+Next/Chromium and Vinext/WebKit catalog checks now include a corrected legacy
+title, preserved source snapshot and a concurrent correction during provider
+fetch. Official integration evidence pending.
+The broader exact-recording admission and source licensing remain separate.
+
 ## Initial asset version recovery candidate
 
 After #354, six 404s in one minute concerned five previously served assets.
@@ -28,8 +41,8 @@ only on initial same-origin JS/CSS failures, checking a different build and allo
 bounded recovery before user interaction. No polling, UI, database or dependency
 changes. Isolated Chromium recovers guest and signed-in documents with one
 version check and one reload; actual title/body and the compose URL survive.
-431 unit tests and eight browser fault checks pass; full CI and protected
-preview pending. Physical Brave/iOS suspension and post-load errors remain separate.
+431 unit tests and eight browser fault checks passed; #355 was released at
+`559e5a2` after complete CI and protected preview. Physical Brave/iOS suspension and post-load errors remain separate.
 
 ## Search presentation candidate
 

@@ -131,6 +131,15 @@ It has no direct browser access and no editorial approval semantics. Observation
 are normally removed with their parent job; proposal foreign keys prevent deleting
 referenced evidence or its parent job. Define retention before increasing collection volume.
 
+The track enrichment write path records a prior local recording projection under
+`lookup.priorProjection` before hydration or replacement can clear it. This
+snapshot is explicitly unverified, not an external source assertion, and never
+contributes to suggestions. Empty projections are omitted; retry snapshots may
+repeat and are subject to the observation history's existing retention. The
+track hydration and final entity projection use the read row revision to reject
+an intervening change; a rejected update uses the existing job retry path.
+No new source request, schema, or automatic backfill is introduced.
+
 Existing source rows are not backfilled as if their provenance were known. Normal
 refreshes collect new observations. A new starter pick also does not necessarily
 have an `entities` row: current starter upsert only syncs tags when that entity

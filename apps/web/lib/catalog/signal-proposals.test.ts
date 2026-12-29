@@ -65,3 +65,15 @@ test("malformed fields and future dates yield an honest empty proposal", () => {
   const result = buildCatalogSignalProposal(identity, [{ ...track, facts: { release_date: "2099", tags: { secret: "value" } } }], vocabulary, 2026)!;
   assert.deepEqual(result.signals, []);
 });
+
+test("prior projection history never becomes a suggested musical property", () => {
+  const historicalTrack = {
+    ...track,
+    lookup: { ...identity, researchVersion: 2, priorProjection: {
+      authority: "unverified-previous-projection", recordingId: "legacy",
+      genres: ["dreamy", "electronic"], firstReleaseDate: "2024",
+    } },
+  };
+  const result = buildCatalogSignalProposal(identity, [historicalTrack], vocabulary)!;
+  assert.deepEqual(result.signals.map((signal) => signal.tagId), ["90s"]);
+});

@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalog/musicbrainz";
 import {
   collectCatalogSource,
+  priorRecordingProjection,
   catalogResearchVersion,
   type CatalogLookup,
   type CatalogSourceObservation,
@@ -54,7 +55,7 @@ async function persistSourceObservation(job: CatalogJob, observation: CatalogSou
   }
 }
 
-function entityLookup(entity: EntityRow): CatalogLookup {
+function entityLookup(entity: EntityRow, preserveRecording = false): CatalogLookup {
   return {
     provider: entity.provider,
     providerId: entity.provider_id,
@@ -62,6 +63,8 @@ function entityLookup(entity: EntityRow): CatalogLookup {
     title: entity.title,
     artistName: entity.artist_name,
     researchVersion: catalogResearchVersion,
+    ...(preserveRecording && entity.type === "track"
+      ? { priorProjection: priorRecordingProjection(entity) } : {}),
   };
 }
 
@@ -196,6 +199,7 @@ async function hydrateTrackContext(entity: EntityRow, track: DeezerTrackResult) 
       deezer_url: track.deezer_url ?? entity.deezer_url,
     })
     .eq("id", entity.id)
+    .eq("updated_at", entity.updated_at)
     .select("*")
     .single();
 
@@ -253,7 +257,7 @@ async function hydrateEntityContext(job: CatalogJob, entity: EntityRow) {
     const track = await collectCatalogSource({
       source: "deezer",
       sourceEntityType: "track",
-      lookup: entityLookup(entity),
+      lookup: entityLookup(entity, true),
       fetchSource: () => getDeezerTrack(entity.provider_id, { throwOnError: true }),
       normalize: normalizeDeezerTrack,
       persist: (observation) => persistSourceObservation(job, observation),
@@ -326,7 +330,7 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
   const match = await withMusicBrainzLease(deadline, () => collectCatalogSource({
     source: "musicbrainz",
     sourceEntityType: hydratedEntity.type === "album" ? "release-group" : "recording",
-    lookup: entityLookup(hydratedEntity),
+    lookup: entityLookup(hydratedEntity, hydratedEntity.provider !== "deezer"),
     fetchSource: () => hydratedEntity.type === "album"
       ? findMusicBrainzReleaseGroup(
           hydratedEntity.title,
@@ -360,7 +364,10 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
       genres: match?.genres.length ? match.genres : hydratedEntity.type === "track" ? [] : hydratedEntity.genres,
       musicbrainz_synced_at: new Date().toISOString(),
     })
-    .eq("id", hydratedEntity.id);
+    .eq("id", hydratedEntity.id)
+    .eq("updated_at", hydratedEntity.updated_at)
+    .select("id")
+    .single();
 
   if (error) {
     throw error;

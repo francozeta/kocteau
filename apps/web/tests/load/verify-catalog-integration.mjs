@@ -47,9 +47,11 @@ const admin = createClient(supabaseUrl, secretKey, {
 });
 const trackId = "991000001", researchId = "991000002", artistId = "991000003", albumId = "991000004", draftId = "991000005", incompleteId = "991000006";
 const providerReads = [];
+const raceTrackId = "991000008";
+let beforeRaceResponse;
 const fixtureTitle = (id) => "K1 verified fixture " + id;
 
-const provider = createServer((request, response) => {
+const provider = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:" + providerPort);
   providerReads.push(url.pathname);
   const [kind, id] = url.pathname.slice(1).split("/");
@@ -57,6 +59,15 @@ const provider = createServer((request, response) => {
   const album = { id: Number(albumId), title: "K1 synthetic album", release_date: "2019-01-01", record_type: "album" };
   let body;
   if (kind === "track" && id) {
+    if (id === raceTrackId && beforeRaceResponse) {
+      const mutate = beforeRaceResponse;
+      beforeRaceResponse = undefined;
+      try { await mutate(); }
+      catch {
+        response.writeHead(500).end();
+        return;
+      }
+    }
     body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180 };
   } else if (kind === "artist" && id && url.pathname === "/artist/" + id) {
     body = { ...artist, id: Number(id) };
@@ -575,9 +586,13 @@ try {
   // product bypass. Warm write must preserve it; only explicit Studio research
   // is allowed to invoke the existing enrichment path to repair relations.
   const incompleteUuid = randomUUID();
+  const priorRecordingId = randomUUID();
+  const priorTitle = "Legacy title " + incompleteId;
   execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
-    input: `insert into public.entities(id,provider,provider_id,type,title,artist_name)
-      values ('${incompleteUuid}','deezer','${incompleteId}','track','${fixtureTitle(incompleteId)}','K1 synthetic artist');`,
+    input: `insert into public.entities(id,provider,provider_id,type,title,artist_name,
+      musicbrainz_recording_id,musicbrainz_match_score,disambiguation,first_release_date,record_type,genres,musicbrainz_synced_at)
+      values ('${incompleteUuid}','deezer','${incompleteId}','track','${priorTitle}','K1 synthetic artist',
+      '${priorRecordingId}',100,'live','1998','recording',ARRAY['historical'],now());`,
     stdio: ["pipe", "pipe", "pipe"],
   });
   const warmIncomplete = providerCount(incompleteId);
@@ -600,9 +615,68 @@ try {
   assert.ok(repaired, "Studio research did not repair legacy relation through existing enrichment path");
   assert.equal(repaired.id, incompleteUuid);
   assert.equal(repaired.title, fixtureTitle(incompleteId));
+  const history = await admin.from("catalog_enrichment_jobs").select("id")
+    .eq("target_type", "entity").eq("target_id", incompleteUuid).single();
+  assert.ifError(history.error);
+  const evidence = await admin.from("catalog_source_observations")
+    .select("lookup,facts,status").eq("job_id", history.data.id)
+    .eq("source", "deezer").eq("source_entity_type", "track");
+  assert.ifError(evidence.error);
+  const snapshot = evidence.data.find((row) => row.lookup.priorProjection?.recordingId === priorRecordingId);
+  assert.ok(snapshot, "legacy projection must be preserved before hydration resets metadata");
+  assert.equal(snapshot.lookup.title, priorTitle);
+  assert.equal(snapshot.lookup.priorProjection.authority, "unverified-previous-projection");
+  assert.equal(snapshot.lookup.priorProjection.disambiguation, "live");
+  assert.deepEqual(snapshot.lookup.priorProjection.genres, ["historical"]);
+  assert.equal("priorProjection" in snapshot.facts, false);
+  const newProjection = await admin.from("entities")
+    .select("musicbrainz_recording_id,genres,updated_at").eq("id", incompleteUuid).single();
+  assert.ifError(newProjection.error);
+  assert.equal(newProjection.data.musicbrainz_recording_id, null);
+  assert.deepEqual(newProjection.data.genres, []);
+  console.log("PASS pre-hydration snapshot retains prior unverified recording without promoting it");
   const retained = await admin.from("entity_library_items").select("entity_id").eq("entity_id", incompleteUuid).eq("user_id", ordinary.id);
   assert.ifError(retained.error); assert.deepEqual(retained.data, [{ entity_id: incompleteUuid }]);
   console.log("PASS incomplete legacy row: warm save preserves UUID without provider; existing explicit Studio research repairs relations and preserves association");
+
+  // An identity update from a different actor after the worker reads its row
+  // must win over the stale external response. Gate uses real PostgREST and
+  // leaves the claimed job retryable rather than acknowledging a stale write.
+  const raceUuid = randomUUID(), raceRecording = randomUUID();
+  const raceInitialTitle = "Race legacy title", raceNewTitle = "Race corrected title";
+  execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+    input: `insert into public.entities(id,provider,provider_id,type,title,artist_name,
+      musicbrainz_recording_id,musicbrainz_match_score,genres)
+      values ('${raceUuid}','deezer','${raceTrackId}','track','${raceInitialTitle}','K1 synthetic artist',
+      '${raceRecording}',100,ARRAY['historical']);`,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  beforeRaceResponse = async () => {
+    const change = await admin.from("entities").update({ title: raceNewTitle }).eq("id", raceUuid).select("id").single();
+    assert.ifError(change.error);
+  };
+  const raceResearch = await request(b.page, "/api/starter/research", { provider_id: raceTrackId });
+  assert.ok([200, 202].includes(raceResearch.status));
+  let raceJob;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const result = await admin.from("catalog_enrichment_jobs").select("id,status,attempts")
+      .eq("target_type", "entity").eq("target_id", raceUuid).single();
+    assert.ifError(result.error);
+    if (["failed", "complete"].includes(result.data.status)) { raceJob = result.data; break; }
+    await delay(250);
+  }
+  assert.equal(raceJob?.status, "failed", "stale hydration must retry, not commit");
+  assert.equal(beforeRaceResponse, undefined);
+  const raceCurrent = await admin.from("entities").select("title,musicbrainz_recording_id").eq("id", raceUuid).single();
+  assert.ifError(raceCurrent.error);
+  assert.equal(raceCurrent.data.title, raceNewTitle);
+  assert.equal(raceCurrent.data.musicbrainz_recording_id, null);
+  const raceEvidence = await admin.from("catalog_source_observations").select("lookup,facts")
+    .eq("job_id", raceJob.id).eq("source", "deezer").eq("source_entity_type", "track");
+  assert.ifError(raceEvidence.error);
+  assert.ok(raceEvidence.data.some((row) => row.lookup.priorProjection?.recordingId === raceRecording),
+    "original local evidence survives the concurrent correction");
+  console.log("PASS concurrent identity correction wins over stale provider response, prior evidence preserved and job retryable");
 
   const originalReviewId = first.json.reviewId;
   const reviewApi = "/api/reviews/" + originalReviewId;
