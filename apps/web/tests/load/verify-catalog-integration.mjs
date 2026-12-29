@@ -340,20 +340,27 @@ try {
   const a = await signIn(ordinary, { ctx: aContext, page: aPage });
   await a.page.waitForURL((url) => url.pathname === "/onboarding");
   assert.equal(new URL(a.page.url()).searchParams.get("next"), "/search");
-  await a.page.getByPlaceholder("Fran Cocteau", { exact: true }).fill("K1 fixture listener");
+  // The isolated profile document, like login, must hydrate before form input.
+  // Use real keyboard events rather than a pre-hydration input fill in WebKit.
+  await a.page.waitForLoadState("networkidle", { timeout: 15000 });
+  const nameInput = a.page.getByPlaceholder("Fran Cocteau", { exact: true });
+  await nameInput.click();
+  await nameInput.pressSequentially("K1 fixture listener", { delay: 25 });
+  assert.equal(await nameInput.inputValue(), "K1 fixture listener");
   await a.page.getByRole("button", { name: "Continue", exact: true }).click();
-  await a.page.getByPlaceholder("fran_cocteau", { exact: true }).fill(ordinary.username);
+  const handleInput = a.page.getByPlaceholder("fran_cocteau", { exact: true });
+  await handleInput.fill(ordinary.username);
   await a.page.getByRole("button", { name: "Continue", exact: true }).click();
   await a.page.getByText("Choose a profile image.", { exact: true }).waitFor();
   await a.page.getByRole("button", { name: "Continue", exact: true }).click();
   await a.page.getByText("Write a short taste note.", { exact: true }).waitFor();
   await a.page.getByRole("button", { name: "Continue", exact: true }).click();
   await a.page.waitForURL((url) => url.pathname === "/search", { timeout: 30000 });
-  const newProfile = await admin.from("profiles").select("username,onboarded,taste_onboarded").eq("id", ordinary.id).single();
-  assert.ifError(newProfile.error);
-  assert.deepEqual(newProfile.data, { username: ordinary.username, onboarded: true, taste_onboarded: false });
-  const tags = await admin.from("user_preference_tags").select("tag_id", { count: "exact", head: true }).eq("user_id", ordinary.id);
-  assert.ifError(tags.error);
+  // Read fixture state through the existing disposable DB owner helper.
+  // service_role deliberately has no direct SELECT grant on profiles.
+  const [newProfile] = fixtureRows("select username,onboarded,taste_onboarded from public.profiles where id=$1", ordinary.id);
+  assert.deepEqual(newProfile, { username: ordinary.username, onboarded: true, taste_onboarded: false });
+  const [tags] = fixtureRows("select count(*)::int as count from public.user_preference_tags where user_id=$1", ordinary.id);
   assert.equal(tags.count, 0, "Skipping taste must not fabricate preferences");
   await a.page.goto(appUrl + "/onboarding/taste?next=%2Fsearch");
   await a.page.waitForURL((url) => url.pathname === "/search");
@@ -919,6 +926,8 @@ try {
           reviewActions: [...document.querySelectorAll('button[aria-label="Review actions"]')].filter((node) => node.getClientRects().length).length,
           profileTrigger: document.querySelectorAll('[data-sidebar="footer"] button[data-sidebar="menu-button"][aria-haspopup="menu"]').length,
           editor: Boolean(document.querySelector("#review-title")),
+          onboardingHeading: location.pathname === "/onboarding" ? document.querySelector("h1")?.textContent ?? null : null,
+          onboardingInvalid: location.pathname === "/onboarding" ? document.querySelectorAll('[aria-invalid="true"]').length : 0,
         })));
       } catch { /* closed or navigating fixture page */ }
     }
