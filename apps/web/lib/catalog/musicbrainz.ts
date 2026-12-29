@@ -1,5 +1,5 @@
 import "server-only";
-import { normalizeCatalogText, normalizeIsrc, selectRecordingMatch, type RecordingCandidate, type RecordingIdentity } from "./recording-match";
+import { isKnownRecordingDuration, normalizeCatalogText, normalizeIsrc, recordingArtistCredit, selectRecordingMatch, type RecordingCandidate, type RecordingIdentity } from "./recording-match";
 
 const musicBrainzApiUrl = "https://musicbrainz.org/ws/2";
 const musicBrainzUserAgent = "Kocteau/0.3.8 (https://kocteau.com)";
@@ -70,7 +70,9 @@ export type MusicBrainzEntityMatch = {
   prominentTags?: string[];
   matchedTitle?: string;
   matchedArtist?: string;
-  matchMethod?: "isrc" | "title-artist";
+  matchMethod?: "isrc";
+  matchedIsrc?: string;
+  matchedDurationSeconds?: number;
 };
 
 export class MusicBrainzRequestError extends Error {
@@ -185,13 +187,13 @@ export async function findMusicBrainzRecording(
   identifiers: Pick<RecordingIdentity, "isrc" | "durationSeconds"> = {},
 ): Promise<MusicBrainzEntityMatch | null> {
   const isrc = normalizeIsrc(identifiers.isrc);
-  const artistQuery = artistName
-    ? ` AND artist:"${escapeLucene(artistName)}"`
-    : "";
-  const query = isrc ? `isrc:${isrc}` : `recording:"${escapeLucene(title)}"${artistQuery}`;
+  // A name-only search is not proof of a recording. Do not spend an upstream
+  // request when the provider has no usable recording identifiers.
+  if (!isrc || !isKnownRecordingDuration(identifiers.durationSeconds) ||
+      !normalizeCatalogText(title) || !normalizeCatalogText(artistName ?? "")) return null;
   const result = await fetchMusicBrainz<MusicBrainzRecordingSearchResult>(
     "recording",
-    query,
+    `isrc:${isrc}`,
   );
   const match = selectRecordingMatch(result.recordings, { title, artistName, ...identifiers });
 
@@ -210,8 +212,10 @@ export async function findMusicBrainzRecording(
       (tag.count ?? 0) >= Math.max(1, Math.ceil(Math.max(...(match.tags ?? []).map((item) => item.count ?? 0)) / 4)),
     )),
     matchedTitle: match.title,
-    matchedArtist: artistName ?? undefined,
-    matchMethod: isrc ? "isrc" : "title-artist",
+    matchedArtist: recordingArtistCredit(match),
+    matchMethod: "isrc",
+    matchedIsrc: match.isrcs?.map(normalizeIsrc).find(value => value === isrc) ?? undefined,
+    matchedDurationSeconds: isKnownRecordingDuration(match.length) ? match.length / 1_000 : undefined,
   };
 }
 

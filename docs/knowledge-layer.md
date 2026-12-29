@@ -194,11 +194,18 @@ authenticated curator-only POST when research is eligible; the browser supplies 
 a validated Deezer ID. The server resolves missing identity from Deezer, reuses
 the target job, and schedules a targeted claim after the response. Existing
 evidence is reused; reopening the editor does not reset failures or backoff.
-Completed jobs with older lookup versions receive one recorded pass. Version 2
-uses ISRC when available and checks recording title, full artist credit, duration,
-and live/edit/remix context. Ambiguous matches remain unresolved; search scores
-alone do not select a recording. No starter
-pick, collection membership, or taste tag is written by this route.
+Completed jobs with older lookup versions receive one recorded pass. Keep the
+version 2 refresh boundary: do not requeue all completed tracks for a stricter
+recording policy. New recording observations require a valid matching ISRC,
+normalized title, full returned artist credit, finite positive durations agreeing
+within five seconds, and no contradictory version context. Ambiguous or incomplete
+identity remains unresolved; no name-only request is made. Lookup identifiers
+are recorded under `lookup.recordingIdentity` and the returned ISRC and duration
+under `facts.matched_isrc` and `facts.matched_duration_seconds`. Only matching
+source evidence can support recording-derived suggestions; old observations and
+prior projections remain historical. A matched recording is not proof of a release
+edition or artistic affinity. No starter pick, collection membership, or taste
+tag is written by this route.
 
 Studio and cron use the same claim RPC and MusicBrainz lease. The lease excludes
 concurrent source calls, expires after 30 seconds if a worker disappears, and

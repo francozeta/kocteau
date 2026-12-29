@@ -32,3 +32,25 @@ test("name matching preserves non-Latin names and normalizes ISRC punctuation", 
   assert.equal(normalizeIsrc("gb-aaa-98-00322"), identity.isrc);
   assert.equal(normalizeIsrc("unknown"), null);
 });
+
+
+test("recording identity abstains on missing, invalid or incomplete evidence", () => {
+  for (const isrc of [null, undefined, "invalid"]) {
+    assert.equal(selectRecordingMatch([studio], { ...identity, isrc }), null);
+  }
+  for (const durationSeconds of [null, undefined, 0, -1, Number.NaN, Infinity]) {
+    assert.equal(selectRecordingMatch([studio], { ...identity, durationSeconds }), null);
+  }
+  for (const length of [undefined, 0, -1, Number.NaN, Infinity]) {
+    assert.equal(selectRecordingMatch([{ ...studio, length }], identity), null);
+  }
+  assert.equal(selectRecordingMatch([{ ...studio, score: Number.NaN }], identity), null);
+});
+
+test("same ISRC is not enough when version or duration conflicts", () => {
+  for (const disambiguation of ["live", "remix", "demo", "edit", "karaoke", "instrumental", "acoustic"]) {
+    assert.equal(selectRecordingMatch([{ ...studio, disambiguation }], identity), null);
+  }
+  assert.equal(selectRecordingMatch([{ ...studio, length: 332001 }], identity), null);
+  assert.equal(selectRecordingMatch([{ ...studio, length: 332000 }], identity)?.id, studio.id);
+});

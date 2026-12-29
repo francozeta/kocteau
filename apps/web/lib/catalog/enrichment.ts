@@ -27,6 +27,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import { CatalogResearchDeferred, withMusicBrainzLease } from "./source-lease";
+import { isKnownRecordingDuration, normalizeIsrc } from "./recording-match";
 
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type EntityRow = Database["public"]["Tables"]["entities"]["Row"];
@@ -327,10 +328,17 @@ async function enrichArtist(job: CatalogJob, artist: ArtistRow, deadline: number
 
 async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number) {
   const { entity: hydratedEntity, identifiers } = await hydrateEntityContext(job, entity);
-  const match = await withMusicBrainzLease(deadline, () => collectCatalogSource({
+  const recordingIdentity = hydratedEntity.type === "track" ? {
+    isrc: normalizeIsrc(identifiers.isrc),
+    durationSeconds: isKnownRecordingDuration(identifiers.durationSeconds) ? identifiers.durationSeconds : null,
+  } : null;
+  const collect = () => collectCatalogSource({
     source: "musicbrainz",
     sourceEntityType: hydratedEntity.type === "album" ? "release-group" : "recording",
-    lookup: entityLookup(hydratedEntity, hydratedEntity.provider !== "deezer"),
+    lookup: {
+      ...entityLookup(hydratedEntity, hydratedEntity.provider !== "deezer"),
+      ...(recordingIdentity ? { recordingIdentity } : {}),
+    },
     fetchSource: () => hydratedEntity.type === "album"
       ? findMusicBrainzReleaseGroup(
           hydratedEntity.title,
@@ -343,7 +351,12 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
         ),
     normalize: normalizeMusicBrainzEntity,
     persist: (observation) => persistSourceObservation(job, observation),
-  }));
+  });
+  // Insufficient provider identity still records a no-match observation, but
+  // does not contend for the shared MusicBrainz network lease.
+  const match = recordingIdentity && (!recordingIdentity.isrc || !recordingIdentity.durationSeconds)
+    ? await collect()
+    : await withMusicBrainzLease(deadline, collect);
   const supabase = supabaseAdmin();
   const { error } = await supabase
     .from("entities")

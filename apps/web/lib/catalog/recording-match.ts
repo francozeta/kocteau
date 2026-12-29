@@ -25,22 +25,34 @@ export function normalizeIsrc(value: string | null | undefined) {
   return normalized && /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(normalized) ? normalized : null;
 }
 
+export function isKnownRecordingDuration(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+export function recordingDurationsAgree(left: unknown, right: unknown) {
+  return isKnownRecordingDuration(left) && isKnownRecordingDuration(right) &&
+    Math.abs(left - right) <= 5;
+}
+
+export function recordingArtistCredit(candidate: RecordingCandidate) {
+  return (candidate["artist-credit"] ?? [])
+    .map((part) => `${part.name ?? part.artist?.name ?? ""}${part.joinphrase ?? ""}`).join("");
+}
+
 export function selectRecordingMatch<T extends RecordingCandidate>(
   candidates: T[] | undefined, identity: RecordingIdentity,
 ): T | null {
   const title = normalizeCatalogText(identity.title);
   const artist = normalizeCatalogText(identity.artistName ?? "");
   const isrc = normalizeIsrc(identity.isrc);
-  if (!title || !artist) return null;
+  if (!title || !artist || !isrc || !isKnownRecordingDuration(identity.durationSeconds)) return null;
 
   const matches = (candidates ?? []).filter((candidate) => {
-    if ((candidate.score ?? 0) < 85 || normalizeCatalogText(candidate.title) !== title) return false;
-    const credit = (candidate["artist-credit"] ?? [])
-      .map((part) => `${part.name ?? part.artist?.name ?? ""}${part.joinphrase ?? ""}`).join("");
-    if (normalizeCatalogText(credit) !== artist) return false;
-    if (isrc && !candidate.isrcs?.some((value) => normalizeIsrc(value) === isrc)) return false;
-    if (identity.durationSeconds && candidate.length &&
-        Math.abs(candidate.length / 1_000 - identity.durationSeconds) > 5) return false;
+    if (!Number.isFinite(candidate.score) || (candidate.score ?? 0) < 85 || normalizeCatalogText(candidate.title) !== title) return false;
+    if (normalizeCatalogText(recordingArtistCredit(candidate)) !== artist) return false;
+    if (!candidate.isrcs?.some((value) => normalizeIsrc(value) === isrc)) return false;
+    if (!isKnownRecordingDuration(candidate.length) ||
+        !recordingDurationsAgree(candidate.length / 1_000, identity.durationSeconds)) return false;
 
     // A high search score is not evidence that a live/edit/remix is the selected recording.
     const context = normalizeCatalogText(candidate.disambiguation ?? "");

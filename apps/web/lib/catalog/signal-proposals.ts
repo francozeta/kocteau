@@ -1,6 +1,6 @@
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { PreferenceKind } from "@/lib/taste";
-import { normalizeCatalogText } from "./recording-match";
+import { normalizeCatalogText, normalizeIsrc, recordingDurationsAgree } from "./recording-match";
 import { catalogResearchVersion } from "./source-evidence";
 
 export type CatalogEvidence = Pick<Database["public"]["Tables"]["catalog_source_observations"]["Row"],
@@ -46,11 +46,17 @@ export function buildCatalogSignalProposal(
     source.source_entity_type === "track" && source.source_entity_id === identity.providerId);
   if (!track) return null;
   const trackFacts = catalogObject(track.facts);
+  const trackIsrc = typeof trackFacts.isrc === "string" ? normalizeIsrc(trackFacts.isrc) : null;
   const recording = resolved.find((source) => {
     const facts = catalogObject(source.facts);
+    const lookup = catalogObject(catalogObject(source.lookup).recordingIdentity ?? null);
     return source.source === "musicbrainz" && source.source_entity_type === "recording" &&
-      facts.matched_title === identity.title && facts.matched_artist === identity.artistName &&
-      ["isrc", "title-artist"].includes(String(facts.match_method));
+      !!trackIsrc && lookup.isrc === trackIsrc && facts.matched_isrc === trackIsrc &&
+      lookup.durationSeconds === trackFacts.duration_seconds &&
+      recordingDurationsAgree(trackFacts.duration_seconds, facts.matched_duration_seconds) &&
+      typeof facts.matched_title === "string" && normalizeCatalogText(facts.matched_title) === normalizeCatalogText(identity.title) &&
+      !!identity.artistName && typeof facts.matched_artist === "string" && normalizeCatalogText(facts.matched_artist) === normalizeCatalogText(identity.artistName) &&
+      facts.match_method === "isrc";
   });
   const album = resolved.find((source) => source.source === "deezer" &&
     source.source_entity_type === "album" && source.source_entity_id === trackFacts.album_id);

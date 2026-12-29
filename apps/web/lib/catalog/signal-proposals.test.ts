@@ -14,11 +14,13 @@ const vocabulary: SignalVocabularyTag[] = [
 const track: CatalogEvidence = {
   id: "deezer-observation", source: "deezer", source_entity_type: "track", source_entity_id: identity.providerId,
   lookup: { ...identity, researchVersion: 2 }, status: "resolved", match_score: null,
-  facts: { title: "Teardrop", album_id: "301773", release_date: "1998-04-20" }, retrieved_at: "2026-09-29T10:00:00Z",
+  facts: { title: "Teardrop", album_id: "301773", release_date: "1998-04-20", isrc: "GBAAA9800322", duration_seconds: 327 }, retrieved_at: "2026-09-29T10:00:00Z",
 };
 const recording: CatalogEvidence = {
   ...track, id: "mb-observation", source: "musicbrainz", source_entity_type: "recording", source_entity_id: "recording-id",
+  lookup: { ...identity, researchVersion: 2, recordingIdentity: { isrc: "GBAAA9800322", durationSeconds: 327 } },
   match_score: 100, facts: { matched_title: "Teardrop", matched_artist: "Massive Attack", match_method: "isrc",
+    matched_isrc: "GBAAA9800322", matched_duration_seconds: 330,
     first_release_date: "1998-04-17", tags: ["house", "dreamy"], prominent_tags: ["electronic", "trip-hop", "trip hop", "unknown tag"] },
 };
 const album: CatalogEvidence = {
@@ -56,7 +58,7 @@ test("another album cannot provide release format or genre", () => {
   assert.deepEqual(result.signals.map((signal) => signal.tagId), ["90s"]);
 });
 test("original recording date takes precedence over a reissue date", () => {
-  const reissue = { ...track, facts: { release_date: "2024-01-01" } };
+  const reissue = { ...track, facts: { ...track.facts as object, release_date: "2024-01-01" } };
   const result = buildCatalogSignalProposal(identity, [reissue, recording], vocabulary)!;
   assert.equal(result.signals.some((signal) => signal.tagId === "20s"), false);
   assert.equal(result.signals.some((signal) => signal.tagId === "90s"), true);
@@ -76,4 +78,26 @@ test("prior projection history never becomes a suggested musical property", () =
   };
   const result = buildCatalogSignalProposal(identity, [historicalTrack], vocabulary)!;
   assert.deepEqual(result.signals.map((signal) => signal.tagId), ["90s"]);
+});
+
+
+test("old name-only and uncorroborated ISRC matches cannot propose musical signals", () => {
+  const legacy = { ...recording, lookup: track.lookup, facts: { matched_title: identity.title,
+    matched_artist: identity.artistName, match_method: "isrc", prominent_tags: ["dreamy"], first_release_date: "2024" } };
+  for (const candidate of [legacy, { ...legacy, facts: { ...legacy.facts, match_method: "title-artist" } },
+    { ...recording, facts: { ...recording.facts as object, matched_isrc: "USAAA9800322" } },
+    { ...recording, facts: { ...recording.facts as object, matched_duration_seconds: 400 } },
+    { ...recording, lookup: { ...identity, researchVersion: 2, recordingIdentity: { isrc: "GBAAA9800322", durationSeconds: 300 } } }]) {
+    const result = buildCatalogSignalProposal(identity, [track, candidate], vocabulary)!;
+    assert.deepEqual(result.signals.map(signal => signal.tagId), ["90s"]);
+    assert.ok(result.signals.every(signal => signal.evidence.every(evidence => evidence.observationId !== candidate.id)));
+  }
+});
+
+test("a newer provider ISRC or missing duration invalidates prior recording evidence", () => {
+  for (const facts of [{ ...track.facts as object, isrc: "USAAA9800322" },
+    { ...track.facts as object, duration_seconds: null }]) {
+    const result = buildCatalogSignalProposal(identity, [{ ...track, facts }, recording], vocabulary)!;
+    assert.deepEqual(result.signals.map(signal => signal.tagId), ["90s"]);
+  }
 });

@@ -48,6 +48,7 @@ const admin = createClient(supabaseUrl, secretKey, {
 const trackId = "991000001", researchId = "991000002", artistId = "991000003", albumId = "991000004", draftId = "991000005", incompleteId = "991000006";
 const providerReads = [];
 const raceTrackId = "991000008";
+const exactIsrc = "XXABC2600001", exactRecordingId = "00000000-0000-4000-8000-000000000123";
 let beforeRaceResponse;
 const fixtureTitle = (id) => "K1 verified fixture " + id;
 
@@ -68,7 +69,12 @@ const provider = createServer(async (request, response) => {
         return;
       }
     }
-    body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180 };
+    body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180,
+      ...(id === researchId ? { isrc: exactIsrc } : {}) };
+  } else if (url.pathname === "/ws/2/recording") {
+    assert.equal(url.searchParams.get("query"), "isrc:" + exactIsrc);
+    body = { recordings: [{ id: exactRecordingId, score: 100, title: fixtureTitle(researchId),
+      length: 181200, isrcs: [exactIsrc], "artist-credit": [{ name: artist.name }], "first-release-date": "2019-01-01" }] };
   } else if (kind === "artist" && id && url.pathname === "/artist/" + id) {
     body = { ...artist, id: Number(id) };
   } else if (kind === "album" && id && url.pathname === "/album/" + id) {
@@ -473,13 +479,36 @@ try {
   const studioPage = await b.page.goto(appUrl + "/studio/starter");
   assert.equal(studioPage.status(), 200);
   assert.match(await b.page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+  const recordingReadsBefore = providerReads.filter(path => path === "/ws/2/recording").length;
   const research = await request(b.page, "/api/starter/research", { provider_id: researchId });
   assert.ok([200, 202].includes(research.status), "curator materialization failed: " + research.status);
   const studioEntity = await admin.from("entities").select("id,title")
     .eq("provider", "deezer").eq("type", "track").eq("provider_id", researchId).single();
   assert.ifError(studioEntity.error);
   assert.equal(studioEntity.data.title, fixtureTitle(researchId));
-  console.log("PASS real Studio role separation and catalog materialization (provider fixture; background enrichment not asserted)");
+  console.log("PASS real Studio role separation and catalog materialization");
+  let exactJob;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const { data, error } = await admin.from("catalog_enrichment_jobs").select("id,status")
+      .eq("target_type", "entity").eq("target_id", studioEntity.data.id).single();
+    assert.ifError(error);
+    if (["complete", "failed"].includes(data.status)) { exactJob = data; break; }
+    await delay(250);
+  }
+  assert.equal(exactJob?.status, "complete", "exact recording fixture must complete background enrichment");
+  const exactEvidence = await admin.from("catalog_source_observations").select("status,source_entity_id,lookup,facts")
+    .eq("job_id", exactJob.id).eq("source", "musicbrainz").eq("source_entity_type", "recording").single();
+  assert.ifError(exactEvidence.error);
+  assert.equal(exactEvidence.data.status, "resolved");
+  assert.equal(exactEvidence.data.source_entity_id, exactRecordingId);
+  assert.deepEqual(exactEvidence.data.lookup.recordingIdentity, { isrc: exactIsrc, durationSeconds: 180 });
+  assert.equal(exactEvidence.data.facts.matched_isrc, exactIsrc);
+  assert.equal(exactEvidence.data.facts.matched_duration_seconds, 181.2);
+  const exactProjection = await admin.from("entities").select("musicbrainz_recording_id").eq("id", studioEntity.data.id).single();
+  assert.ifError(exactProjection.error);
+  assert.equal(exactProjection.data.musicbrainz_recording_id, exactRecordingId);
+  assert.equal(providerReads.filter(path => path === "/ws/2/recording").length - recordingReadsBefore, 1);
+  console.log("PASS exact recording evidence and projection via one isolated MusicBrainz request");
 
   // Test retirement with stored, current deterministic evidence. Seed a
   // separate disposable row so the actual background research job above
@@ -603,6 +632,7 @@ try {
   assert.equal(incompleteSave.status, 200);
   assert.equal(incompleteSave.json.entityId, incompleteUuid);
   assert.equal(providerCount(incompleteId), warmIncomplete, "incomplete warm write must not fetch provider");
+  const beforeAbstention = providerReads.filter(path => path === "/ws/2/recording").length;
   const repair = await request(b.page, "/api/starter/research", { provider_id: incompleteId });
   assert.ok([200, 202].includes(repair.status));
   let repaired = null;
@@ -615,9 +645,23 @@ try {
   assert.ok(repaired, "Studio research did not repair legacy relation through existing enrichment path");
   assert.equal(repaired.id, incompleteUuid);
   assert.equal(repaired.title, fixtureTitle(incompleteId));
-  const history = await admin.from("catalog_enrichment_jobs").select("id")
-    .eq("target_type", "entity").eq("target_id", incompleteUuid).single();
-  assert.ifError(history.error);
+  let history;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    history = await admin.from("catalog_enrichment_jobs").select("id,status")
+      .eq("target_type", "entity").eq("target_id", incompleteUuid).single();
+    assert.ifError(history.error);
+    if (["complete", "failed"].includes(history.data.status)) break;
+    await delay(250);
+  }
+  assert.equal(history?.data.status, "complete");
+  const abstention = await admin.from("catalog_source_observations").select("status,lookup,facts")
+    .eq("job_id", history.data.id).eq("source", "musicbrainz").eq("source_entity_type", "recording").single();
+  assert.ifError(abstention.error);
+  assert.equal(abstention.data.status, "no_match");
+  assert.deepEqual(abstention.data.lookup.recordingIdentity, { isrc: null, durationSeconds: 180 });
+  assert.deepEqual(abstention.data.facts, {});
+  assert.equal(providerReads.filter(path => path === "/ws/2/recording").length, beforeAbstention);
+  console.log("PASS insufficient recording identity abstains without a MusicBrainz request");
   const evidence = await admin.from("catalog_source_observations")
     .select("lookup,facts,status").eq("job_id", history.data.id)
     .eq("source", "deezer").eq("source_entity_type", "track");

@@ -16,7 +16,7 @@ defaults and uses canonical Library intent for song preference. Review interacti
 retain author affinity. No new ranking engine, tracking or historical deletion.
 Keep experimental knowledge and ranking offline.
 
-## Catalog recording provenance candidate
+## Catalog recording provenance and admission
 
 Read-only inspection found 22 projected recording IDs, 20 without matching
 source observations and seven live-context conflict signals. The candidate
@@ -24,10 +24,30 @@ preserves a track's prior local projection in the existing private observation
 lookup before hydration or replacement, without treating it as source facts.
 Conditional entity writes reject an intervening row revision. No new schema,
 provider requests, backfill or ranking change. 434 unit tests, TypeScript, lint and docs checks passed locally. The disposable
-Next/Chromium and Vinext/WebKit catalog checks now include a corrected legacy
-title, preserved source snapshot and a concurrent correction during provider
-fetch. Official integration evidence pending.
-The broader exact-recording admission and source licensing remain separate.
+Next/Chromium and Vinext/WebKit catalog checks passed corrected legacy title,
+prior snapshot and concurrent correction during provider fetch. #356 released
+at `66c7af8` with no SQL changes; its two-hour organic observation had 88 Worker
+invocations, zero execution errors and zero external 5xx.
+
+The next isolated candidate requires a matching ISRC, title, full actual artist
+credit and finite positive durations agreeing within five seconds. A missing or
+ambiguous identity abstains without a name-only MusicBrainz request. Lookup
+identifiers and returned match identifiers are retained separately; older
+recording observations without corroboration cannot suggest musical properties.
+No research-version bump, automatic backfill, new provider, ranking or migration.
+The policy is conservative identity evidence, not proof of edition or musical
+relevance. Source licensing and wider catalog acquisition remain separate.
+
+## Production resource diagnosis
+
+The Dec 28 overnight seven-hour window accounted for 5,560 of 6,199 Worker
+subrequests; related zone telemetry recorded 2,781 Deezer fetches and thousands
+of provider resolver visits consistent with automated catalog browsing. The
+existing bounded rate rule returned 215 HTTP 429s; no new block or cache policy
+is justified without comparable human-use evidence. Two external feed 503s
+preceded the latest releases; historical logs were unavailable to classify them.
+Current Feed fault fixtures and Worker-local provider reuse tests pass. Continue
+the existing monitoring; internal Help Cache API misses are not visitor 504s.
 
 ## Initial asset version recovery candidate
 
