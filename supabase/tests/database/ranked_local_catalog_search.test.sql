@@ -39,7 +39,16 @@ select extensions.ok(not exists (
  select from pg_proc p, lateral aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a
  where p.proname like 'search_local_%' and a.grantee = 0 and a.privilege_type = 'EXECUTE'
 ), 'PUBLIC has no implicit execute grant');
-select extensions.ok(not exists (select from pg_proc where proname like 'search_local_%' and prorows <> 18), 'planner row estimate reflects the bounded branch size');
+-- The consolidated search_local_catalog returns one scalar JSONB object.
+-- ROWS is the estimate of the three bounded SETOF branch functions, not the
+-- scalar envelope introduced by the later consolidation migration.
+select extensions.ok(not exists (
+ select from pg_proc where oid in (
+  'public.search_local_entities(text,public.entity_type,text,integer)'::regprocedure,
+  'public.search_local_artists(text,integer)'::regprocedure,
+  'public.search_local_starter_tracks(text,text,integer)'::regprocedure)
+ and (not proretset or prorows <> 18)
+), 'planner row estimate reflects the bounded branch size');
 select extensions.ok(has_function_privilege('anon', 'public.search_local_entities(text,public.entity_type,text,integer)', 'execute'), 'anon can search entities');
 select extensions.ok(has_function_privilege('authenticated', 'public.search_local_artists(text,integer)', 'execute'), 'authenticated can search artists');
 

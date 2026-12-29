@@ -1,18 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KocteauShareIcon } from "@/components/icons/kocteau-icons";
-import { Check, Plus } from "@/components/ui/icons";
+import { KocteauBookmarkIcon, ReviewGlyphIcon } from "@/components/icons/kocteau-icons";
 import PrefetchLink from "@/components/shared/prefetch-link";
 import { Spinner } from "@/components/ui/spinner";
 import { openTrackReviewComposer } from "@/hooks/use-global-shortcuts";
-import { getDiscoverySeedPath, type DiscoverySeed } from "@/lib/discovery/seed";
+import type { DiscoverySeed } from "@/lib/discovery/seed";
 import {
   toastActionError,
   toastActionSuccess,
   toastAuthRequired,
 } from "@/lib/feedback";
-import { shareUrl } from "@/lib/share";
 import {
   entityLibraryKeys,
   mutateEntityLibraryItem,
@@ -22,16 +20,13 @@ import type { EntityLibraryState } from "@/lib/library/entity-library";
 import { fetchJson } from "@/queries/http";
 import { cn } from "@/lib/utils";
 
-const secondaryActionClassName =
-  "flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[color,transform] duration-150 hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
-
 const primaryActionClassName =
   "group flex h-10 min-w-20 items-center justify-center rounded-full text-xs font-medium text-background transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 
 const mobileActionClassName =
   "group flex min-h-11 min-w-0 flex-1 items-center rounded-full text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
 const mobileActionSurfaceClassName =
-  "flex min-h-9 w-full items-center justify-center rounded-full px-3 py-2 leading-5 transition-colors duration-150";
+  "block min-h-9 min-w-0 w-full truncate rounded-full px-2 py-2 text-center leading-5 transition-colors duration-150 max-[350px]:px-1.5";
 
 export default function DiscoveryActions({
   seed,
@@ -77,7 +72,6 @@ export default function DiscoveryActions({
     : false;
   const saved = save.isSuccess || (savedState.data?.saved ?? cachedState);
   const checkingSavedState = Boolean(viewerId) && savedState.isPending;
-  const label = seed.type === "track" ? "song" : seed.type;
   const selection = {
     provider: "deezer" as const,
     provider_id: seed.provider_id,
@@ -88,16 +82,6 @@ export default function DiscoveryActions({
     deezer_url: `https://www.deezer.com/track/${seed.provider_id}`,
     entity_id: seed.entityId,
   };
-  const share = () =>
-    void shareUrl({
-      title:
-        seed.type === "artist"
-          ? seed.title
-          : [seed.title, seed.artist_name].filter(Boolean).join(" — "),
-      url: new URL(getDiscoverySeedPath(seed), window.location.origin).toString(),
-      successMessage: "Link copied",
-      errorMessage: "We could not share this music. Try again.",
-    });
   const saveSong = () => {
     if (!viewerId) {
       toastAuthRequired("library");
@@ -111,76 +95,62 @@ export default function DiscoveryActions({
     });
   };
 
-  if (mobile) {
+  if (seed.type === "track") {
+    const saveLabel = save.isPending
+      ? "Saving to library"
+      : checkingSavedState
+        ? "Checking library"
+        : saved
+          ? "Saved to library"
+          : "Save to library";
+    const iconAction = cn(
+      "flex h-11 min-w-11 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      mobile ? "flex-1" : "w-11",
+    );
     return (
       <div
         role="group"
         aria-label={`Actions for ${seed.title}`}
-        className="flex min-w-0 flex-1 items-center gap-1.5"
-      >
-        {seed.type === "track" ? (
-          <>
-            <button
-              type="button"
-              onClick={() => openTrackReviewComposer(selection)}
-              className={mobileActionClassName}
-            >
-              <span
-                className={`${mobileActionSurfaceClassName} bg-foreground text-background group-hover:bg-foreground/90`}
-              >
-                Review
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={
-                save.isPending
-                  ? "Saving to library"
-                  : checkingSavedState
-                    ? "Checking library"
-                  : saved
-                    ? "Saved to library"
-                    : "Save to library"
-              }
-              disabled={save.isPending || checkingSavedState || Boolean(saved)}
-              onClick={saveSong}
-              className={mobileActionClassName}
-            >
-              <span
-                className={`${mobileActionSurfaceClassName} bg-[var(--kocteau-dock-tab-active)] text-foreground group-hover:bg-[var(--kocteau-dock-tab-hover)]`}
-              >
-                {save.isPending
-                  ? "Saving…"
-                  : checkingSavedState
-                    ? "Checking…"
-                    : saved
-                      ? "Saved"
-                      : "Save"}
-              </span>
-            </button>
-          </>
-        ) : (
-          <>
-            <PrefetchLink href={href} className={mobileActionClassName}>
-              <span
-                className={`${mobileActionSurfaceClassName} bg-foreground text-background`}
-              >
-                Open {seed.type}
-              </span>
-            </PrefetchLink>
-            <button
-              type="button"
-              onClick={share}
-              className={mobileActionClassName}
-            >
-              <span
-                className={`${mobileActionSurfaceClassName} bg-[var(--kocteau-dock-tab-active)] text-foreground`}
-              >
-                Share
-              </span>
-            </button>
-          </>
+        className={cn(
+          "flex min-w-0 items-center gap-1",
+          mobile
+            ? "flex-1"
+            : "gap-0.5 rounded-full bg-[var(--kocteau-surface-control)] p-0.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.045)]",
         )}
+      >
+        <button
+          type="button"
+          aria-label="Review"
+          title="Write a review"
+          onClick={() => openTrackReviewComposer(selection)}
+          className={cn(iconAction, "group")}
+        >
+          <span className="flex h-9 w-full items-center justify-center rounded-full bg-foreground text-background transition-colors group-hover:bg-foreground/90">
+            <ReviewGlyphIcon className="size-[1.3rem]" weight="regular" />
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label={saveLabel}
+          title={saveLabel}
+          aria-busy={save.isPending || checkingSavedState}
+          disabled={save.isPending || checkingSavedState || Boolean(saved)}
+          onClick={saveSong}
+          className={cn(
+            iconAction,
+            "text-foreground/75 hover:bg-[var(--kocteau-dock-tab-hover)] hover:text-foreground disabled:cursor-default",
+            saved && "text-foreground",
+          )}
+        >
+          {save.isPending || checkingSavedState ? (
+            <Spinner className="size-[1.15rem]" />
+          ) : (
+            <KocteauBookmarkIcon
+              className="size-[1.2rem]"
+              weight={saved ? "fill" : "regular"}
+            />
+          )}
+        </button>
       </div>
     );
   }
@@ -189,67 +159,17 @@ export default function DiscoveryActions({
     <div
       role="group"
       aria-label={`Actions for ${seed.title}`}
-      className="flex min-w-0 items-center gap-2"
+      className={mobile ? "flex min-w-0 flex-1 items-center gap-1.5" : "flex min-w-0 items-center gap-2"}
     >
-      <div className="flex h-8 shrink-0 items-center rounded-full bg-[var(--kocteau-surface-control)] px-0.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.045)]">
-        <button
-          type="button"
-          aria-label={`Share ${label}`}
-          title={`Share ${label}`}
-          className={secondaryActionClassName}
-          onClick={share}
+      <PrefetchLink href={href} className={mobile ? mobileActionClassName : primaryActionClassName}>
+        <span
+          className={mobile
+            ? `${mobileActionSurfaceClassName} bg-foreground text-background`
+            : "flex h-8 min-w-20 items-center justify-center rounded-full bg-foreground px-3 transition-colors duration-150 group-hover:bg-foreground/90"}
         >
-          <KocteauShareIcon className="size-4" />
-        </button>
-        {seed.type === "track" ? (
-          <button
-            type="button"
-            aria-label={
-              save.isPending || checkingSavedState
-                ? save.isPending ? "Saving to library" : "Checking library"
-                : saved
-                  ? "Saved to library"
-                  : "Save to library"
-            }
-            title={saved ? "Saved to library" : "Save to library"}
-            disabled={save.isPending || checkingSavedState || Boolean(saved)}
-            className={secondaryActionClassName}
-            onClick={saveSong}
-          >
-            {save.isPending || checkingSavedState ? (
-              <Spinner className="size-4" />
-            ) : (
-              <span className="relative size-4" aria-hidden="true">
-                <Plus
-                  className={cn(
-                    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-150 ease-[var(--kocteau-ease)] motion-reduce:transition-none",
-                    saved ? "scale-[0.25] opacity-0 blur-[4px]" : "scale-100 opacity-100 blur-0",
-                  )}
-                />
-                <Check
-                  className={cn(
-                    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-150 ease-[var(--kocteau-ease)] motion-reduce:transition-none",
-                    saved ? "scale-100 opacity-100 blur-0" : "scale-[0.25] opacity-0 blur-[4px]",
-                  )}
-                />
-              </span>
-            )}
-          </button>
-        ) : null}
-      </div>
-      {seed.type === "track" ? (
-        <button
-          type="button"
-          onClick={() => openTrackReviewComposer(selection)}
-          className={primaryActionClassName}
-        >
-          <span className="flex h-8 min-w-20 items-center justify-center rounded-full bg-foreground px-3 transition-colors duration-150 group-hover:bg-foreground/90">Review</span>
-        </button>
-      ) : (
-        <PrefetchLink href={href} className={primaryActionClassName}>
-          <span className="flex h-8 min-w-20 items-center justify-center rounded-full bg-foreground px-3 transition-colors duration-150 group-hover:bg-foreground/90">Open {seed.type}</span>
-        </PrefetchLink>
-      )}
+          Open {seed.type}
+        </span>
+      </PrefetchLink>
     </div>
   );
 }

@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
-import { runReviewListQuery } from "@/lib/queries/review-likes";
+import { CREATOR_PERK_KEY } from "@/lib/creator-perks";
 import { getViewerReviewCollectionState } from "@/lib/queries/viewer";
 import { measureServerTask } from "@/lib/perf";
 import { supabasePublic } from "@/lib/supabase/public";
@@ -40,7 +41,9 @@ export type ProfileReview = {
   entities: ProfileReviewEntity | null;
 };
 
-export type ProfileReviewBundle = {
+type ProfilePublicBundle = {
+  profile: PublicProfile;
+  creatorPerk: { unlocked_at: string } | null;
   pinnedReview: ProfileReview | null;
   reviews: ProfileReview[];
 };
@@ -64,7 +67,7 @@ type ActiveProfileRow = {
 };
 
 const publicProfileLoaders = new Map<string, () => Promise<PublicProfile | null>>();
-const profileReviewLoaders = new Map<string, () => Promise<ProfileReviewBundle>>();
+const profilePageLoaders = new Map<string, () => Promise<ProfilePublicBundle | null>>();
 const activeProfileLoaders = new Map<string, () => Promise<ActiveProfile[]>>();
 
 function logProfilesQueryError(
@@ -90,7 +93,9 @@ function getActiveProfileAuthor(row: ActiveProfileRow) {
   return row.author;
 }
 
-export async function getPublicProfileByUsername(username: string) {
+const publicProfileFields = "id, username, display_name, avatar_url, bio, spotify_url, apple_music_url, deezer_url, is_official, official_label, created_at";
+
+export const getPublicProfileByUsername = cache(async (username: string) => {
   return getOrCreateLoader(
     publicProfileLoaders,
     ["public-profile-recovery-v2", username],
@@ -104,7 +109,7 @@ export async function getPublicProfileByUsername(username: string) {
 
               const { data, error } = await supabase
                 .from("profiles")
-                .select("id, username, display_name, avatar_url, bio, spotify_url, apple_music_url, deezer_url, is_official, official_label, created_at")
+                .select(publicProfileFields)
                 .eq("username", username)
                 .maybeSingle<PublicProfile>();
 
@@ -128,58 +133,7 @@ export async function getPublicProfileByUsername(username: string) {
         },
       ),
   )();
-}
-
-export async function getReviewsForProfile(authorId: string): Promise<ProfileReviewBundle> {
-  return getOrCreateLoader(
-    profileReviewLoaders,
-    ["profile-reviews-recovery-v2", authorId],
-    () =>
-      unstable_cache(
-        async () =>
-          measureServerTask(
-            "getReviewsForProfile",
-            async () => {
-              const supabase = supabasePublic();
-
-              const rawReviews = await runReviewListQuery<ProfileReview>(async (mode) =>
-                supabase
-                  .from("reviews")
-                  .select(
-                    buildReviewHydrationSelect(mode, {
-                      includeEntity: true,
-                      includePinned: true,
-                    }),
-                  )
-                  .eq("author_id", authorId)
-                  .order("is_pinned", { ascending: false })
-                  .order("created_at", { ascending: false }),
-                { throwOnError: true },
-              );
-
-              const reviews = rawReviews.map((review) => ({
-                ...review,
-                entities: normalizeRelation(review.entities),
-                is_pinned: Boolean(review.is_pinned),
-              }));
-
-              const pinnedReview = reviews.find((review) => review.is_pinned) ?? null;
-
-              return {
-                pinnedReview,
-                reviews: reviews.filter((review) => review.id !== pinnedReview?.id),
-              };
-            },
-            { authorId },
-          ),
-        ["profile-reviews-recovery-v2", authorId],
-        {
-          revalidate: 60,
-          tags: ["reviews", `profile:${authorId}:reviews`],
-        },
-      ),
-  )();
-}
+});
 
 export async function getRecentlyActiveProfiles(limit = 6): Promise<ActiveProfile[]> {
   return getOrCreateLoader(
@@ -262,25 +216,59 @@ export async function getRecentlyActiveProfiles(limit = 6): Promise<ActiveProfil
   )().catch(() => [] as ActiveProfile[]);
 }
 
-export async function getProfilePublicBundle(username: string) {
-  const profile = await getPublicProfileByUsername(username);
+// Left embeds preserve empty profiles. Keep this select anonymous and bounded
+// to the same public columns used by the card and the profile badge.
+const profilePageFields = [
+  publicProfileFields,
+  `reviews!reviews_author_id_fkey(${buildReviewHydrationSelect("all", {
+    includeEntity: true,
+    includePinned: true,
+  })})`,
+  "perks:user_creator_perks!user_creator_perks_user_id_fkey(unlocked_at)",
+].join(",");
 
-  if (!profile) {
-    return null;
-  }
+async function readProfilePage(username: string): Promise<ProfilePublicBundle | null> {
+  const { data, error } = await supabasePublic()
+    .from("profiles")
+    .select(profilePageFields)
+    .eq("username", username)
+    .eq("perks.perk_key", CREATOR_PERK_KEY)
+    .order("is_pinned", { referencedTable: "reviews", ascending: false })
+    .order("created_at", { referencedTable: "reviews", ascending: false })
+    .maybeSingle<PublicProfile & {
+      reviews: ProfileReview[];
+      perks: { unlocked_at: string }[];
+    }>();
 
-  const { pinnedReview, reviews } = await measureServerTask(
-    "getProfilePublicBundle",
-    async () => getReviewsForProfile(profile.id),
-    { username, profileId: profile.id },
-  );
-
+  // Never turn an upstream failure into a cached missing profile.
+  if (error) throw error;
+  if (!data) return null;
+  const { reviews = [], perks = [], ...profile } = data;
+  const rows = reviews.map((review) => ({
+    ...review,
+    likes_count: review.likes_count ?? 0,
+    comments_count: review.comments_count ?? 0,
+    entities: normalizeRelation(review.entities),
+  }));
+  const pinnedReview = rows.find((review) => review.is_pinned) ?? null;
   return {
     profile,
+    creatorPerk: perks[0] ?? null,
     pinnedReview,
-    reviews,
+    reviews: pinnedReview ? rows.filter((row) => row.id !== pinnedReview.id) : rows,
   };
 }
+
+export const getProfilePublicBundle = cache(async (username: string) => {
+  const key = ["public-profile-page-v3", username];
+  return getOrCreateLoader(profilePageLoaders, key, () =>
+    unstable_cache(
+      () => measureServerTask("getProfilePublicBundle", () => readProfilePage(username), { username }),
+      key,
+      { revalidate: 60, tags: ["profiles", "reviews", `profile:${username}`] },
+    ),
+  )();
+});
 
 export async function getProfileViewerState(
   viewerId: string | null | undefined,
@@ -298,30 +286,4 @@ export async function getProfileViewerState(
     async () => getViewerReviewCollectionState(viewerId, reviewIds),
     { viewerId, reviewCount: reviewIds.length },
   );
-}
-
-export async function getProfilePageBundle(
-  username: string,
-  viewerId?: string | null,
-) {
-  const publicBundle = await getProfilePublicBundle(username);
-
-  if (!publicBundle) {
-    return null;
-  }
-
-  const reviewIds = [
-    ...(publicBundle.pinnedReview ? [publicBundle.pinnedReview.id] : []),
-    ...publicBundle.reviews.map((review) => review.id),
-  ];
-  const { likedReviewIds, bookmarkedReviewIds } = await getProfileViewerState(
-    viewerId,
-    reviewIds,
-  );
-
-  return {
-    ...publicBundle,
-    likedReviewIds,
-    bookmarkedReviewIds,
-  };
 }

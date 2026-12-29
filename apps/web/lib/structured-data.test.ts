@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createPageMetadata, HOME_PAGE_TITLE } from "./metadata";
 import type { EntityPage } from "./queries/entities";
 import type { ReviewPageReview } from "./queries/reviews";
 import {
   buildFeedPageJsonLd,
   buildHomePageJsonLd,
+  buildSiteGraphJsonLd,
   buildReviewPageJsonLd,
   buildReviewsPageJsonLd,
   buildTrackPageJsonLd,
@@ -134,5 +136,37 @@ describe("canonical public landing identity", () => {
     assert.equal(new URL(page?.url ?? "https://invalid.test").pathname, "/");
     assert.equal(page?.["@id"], `${page?.url}#webpage`);
     assert.ok(!JSON.stringify(data).includes("/home"));
+  });
+});
+
+describe("brand identity", () => {
+  it("uses a brand-first absolute title for the landing without changing internal titles or index directives", () => {
+    const home = createPageMetadata({ title: HOME_PAGE_TITLE, absoluteTitle: true, path: "/" });
+    assert.deepEqual(home.title, { absolute: HOME_PAGE_TITLE });
+    assert.equal(home.openGraph?.title, HOME_PAGE_TITLE);
+    assert.equal(home.twitter?.title, HOME_PAGE_TITLE);
+    assert.equal(home.alternates?.canonical, "/");
+    assert.equal(home.robots, undefined);
+    const feed = createPageMetadata({ title: "Feed", path: "/", noIndex: true });
+    assert.equal(feed.title, "Feed");
+    assert.equal(feed.openGraph?.title, "Feed | Kocteau");
+    assert.deepEqual(feed.robots, { index: false, follow: true });
+  });
+
+  it("links the organization to the portfolio's existing Person node and the app to the case study", () => {
+    const graph = buildSiteGraphJsonLd()["@graph"];
+    const org = graph.find((node) => node["@type"] === "Organization");
+    const website = graph.find((node) => node["@type"] === "WebSite");
+    assert.ok(org?.founder);
+    assert.equal(org.founder["@id"], "https://francozeta.com/#franco-zeta");
+    assert.equal(org.founder.name, "Franco Zeta");
+    assert.equal(website?.publisher?.["@id"], org["@id"]);
+    const landing = buildHomePageJsonLd()["@graph"];
+    const page = landing.find((node) => node["@type"] === "WebPage");
+    const app = landing.find((node) => node["@type"] === "WebApplication");
+    assert.equal(page?.name, HOME_PAGE_TITLE);
+    assert.equal(app?.publisher?.["@id"], org["@id"]);
+    assert.equal(app?.subjectOf?.["@id"], "https://francozeta.com/work/kocteau#case-study");
+    assert.equal(page?.mainEntity?.["@id"], app?.["@id"]);
   });
 });

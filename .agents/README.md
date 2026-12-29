@@ -27,6 +27,16 @@ entry point is included with its license/notice; its unrelated framework checkou
 is excluded. Runtime documentation comes from the installed `eve` package if the
 project adopts it. Bundling a skill does not install or configure a service.
 
+## Interaction review
+
+Start with the local `make-interfaces-feel-better` guidance. For frequent
+actions, consult [Jakub Krehel’s motion guidance](https://interfaces.dev/skills/better-motion)
+and [Emil Kowalski’s design engineering notes](https://aiforui.dev/skills/emil-design-eng)
+as optional references. Record the task, what moves, and why it helps.
+Compare touch, keyboard and reduced motion on the same content. Check the
+pending state and interrupt the interaction before it settles. Keep the
+project motion contract authoritative.
+
 ## Provenance And Maintenance
 
 Preserve upstream attribution and license notices. Available repository licenses

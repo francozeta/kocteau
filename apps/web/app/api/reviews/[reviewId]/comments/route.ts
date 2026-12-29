@@ -1,3 +1,5 @@
+import { getCurrentUserId } from "@/lib/auth/server";
+import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";
 import { NextResponse } from "next/server";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { enforceRateLimit, rateLimits } from "@/lib/rate-limit";
@@ -38,9 +40,7 @@ export async function GET(
 
   const { reviewId } = paramsResult.data;
   const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getCurrentUserId();
 
   const { data, error } = await supabase
     .from("review_comments")
@@ -73,7 +73,7 @@ export async function GET(
     comments: (data ?? []).map((comment) => ({
       ...comment,
       author: normalizeRelation(comment.author),
-      is_owner: Boolean(user?.id && comment.author_id === user.id),
+      is_owner: Boolean(userId && comment.author_id === userId),
     })),
   });
 }
@@ -184,6 +184,8 @@ export async function POST(
   if (!reconcileError) {
     commentsCount = reconcileResult?.comments_count ?? 0;
   }
+
+  expireCanonicalRouteReads("review", reviewId);
 
   return NextResponse.json({
     ok: true,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
 
@@ -100,11 +101,6 @@ const stubs = {
     },
   },
   profiles: { getRecentlyActiveProfiles: async () => profiles },
-  analytics: {
-    trackServerAnalyticsEvent: () => {
-      throw new Error("Bundle failures must not write analytics");
-    },
-  },
 };
 const key = Symbol.for("kocteau.feed-bundle.test");
 const modules = new Map([
@@ -114,7 +110,6 @@ const modules = new Map([
   ["@/lib/supabase/public", "public"],
   ["@/lib/queries/profile-follows", "follows"],
   ["@/lib/queries/profiles", "profiles"],
-  ["@/lib/analytics/server", "analytics"],
 ]);
 let feed: typeof import("./feed");
 before(async () => {
@@ -143,12 +138,9 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("bundle-test:")) return nextLoad(url, context);
       return {
-        format: "commonjs",
+        format: "module",
+        source: fixtureModuleSource("kocteau.feed-bundle.test", stubs, url.slice("bundle-test:".length)),
         shortCircuit: true,
-        source:
-          'module.exports = globalThis[Symbol.for("kocteau.feed-bundle.test")][' +
-          JSON.stringify(url.slice("bundle-test:".length)) +
-          "];",
       };
     },
   });
@@ -260,16 +252,22 @@ test("successful empty personalized results are not stored in the public cache",
   assert.equal(entries.size, 0);
 });
 for (const error of [
-  { code: "57014", message: "Statement timeout", status: 503 },
-  { code: "42501", message: "Permission denied", status: 403 },
-  { code: "42883", message: "Some other function does not exist", status: 404 },
+  { code: "57014", message: "Statement timeout", status: 503, recoverable: true },
+  { code: "PGRST003", message: "Pool timeout", status: 504, recoverable: true },
+  { code: "42501", message: "Permission denied", status: 403, recoverable: false },
+  { code: "42501", message: "Permission denied", status: 503, recoverable: false },
+  { code: "PGRST301", message: "Invalid token", status: 401, recoverable: false },
+  { code: "57014", message: "Rate limit", status: 429, recoverable: false },
+  { code: "42883", message: "Some other function does not exist", status: 404, recoverable: false },
+  { code: "UNKNOWN", message: "Unknown failure", status: 503, recoverable: false },
 ])
   test(
     "unexpected RPC failure " + error.code + " rejects after one origin call",
     async (t) => {
       t.mock.method(console, "error", () => {});
       failure = error;
-      await assert.rejects(feed.getFeedPageBundle(viewer, "for-you"));
+      await assert.rejects(feed.getFeedPageBundle(viewer, "for-you"),
+        (caught: unknown) => feed.canRecoverFeedRead(caught) === error.recoverable);
       assert.equal(requests.length, 1);
       assert.equal(entries.size, 0);
     },
@@ -308,7 +306,8 @@ test("a failed compatibility read rejects rather than returning a false empty fe
     status: 404,
   };
   failFallback = true;
-  await assert.rejects(feed.getFeedPageBundle(viewer, "for-you"));
+  await assert.rejects(feed.getFeedPageBundle(viewer, "for-you"),
+    (caught: unknown) => !feed.canRecoverFeedRead(caught));
   assert.equal(requests.length, 2);
   assert.equal(entries.size, 0);
 });

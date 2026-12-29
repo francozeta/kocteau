@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { getDeezerAlbum, getDeezerArtist, getDeezerTrack } from "@/lib/deezer";
 import type { DiscoverySeed } from "@/lib/discovery/seed";
 import type { SearchEntityType } from "@/lib/search-types";
 
-export async function getDiscoverySeed(
+export const getDiscoverySeed = cache(async function getDiscoverySeed(
   type: SearchEntityType,
   providerId: string,
 ): Promise<DiscoverySeed | null> {
@@ -54,4 +55,4 @@ export async function getDiscoverySeed(
         cover_url: artist.picture_url,
       }
     : null;
-}
+});

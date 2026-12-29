@@ -27,14 +27,12 @@ export function classifyAuthClaims(
       : "anonymous";
   }
 
-  if (error.name === "AuthSessionMissingError") return "anonymous";
-
   // 5xx/429 must never become a silent logout even when the error has a
   // generic code. SDK transport errors commonly carry status 0 or undefined.
   if (error.status === 429 || (error.status != null && error.status >= 500)) {
     return "unavailable";
   }
-  if (error.code && INVALID_SESSION_CODES.has(error.code)) {
+  if (error.name === "AuthSessionMissingError" || error.name === "AuthInvalidJwtError" || (error.code && INVALID_SESSION_CODES.has(error.code))) {
     return "anonymous";
   }
   return "unavailable";

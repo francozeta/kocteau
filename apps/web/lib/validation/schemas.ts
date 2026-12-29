@@ -1,9 +1,4 @@
 import { z } from "zod";
-import {
-  analyticsAcceptedEventTypes,
-  getCanonicalAnalyticsEventType,
-  isAllowedAnalyticsMetadataKey,
-} from "@/lib/analytics/events";
 import { searchableEntityTypes, searchScopes, searchSources } from "@/lib/search-types";
 import { editorialCandidateStatuses } from "@/lib/starter/candidate-queue";
 import {
@@ -262,7 +257,7 @@ export const tasteOnboardingSchema = z.object({
 
 export const createReviewSchema = z.object({
   provider: z.literal("deezer"),
-  provider_id: z.string().trim().min(1, "Missing provider track id."),
+  provider_id: z.string().trim().regex(/^[1-9][0-9]{0,19}$/, "Invalid provider track id."),
   type: z.enum(["track", "album"]),
   title: z.string().trim().min(1, "Track title is required.").max(160, "Track title is too long."),
   artist_name: optionalTrimmedString(160),
@@ -292,7 +287,7 @@ export const createReviewSchema = z.object({
 const libraryEntitySchema = z.object({
   id: z.string().uuid("Invalid entity id.").nullable().optional().transform((value) => value ?? null),
   provider: z.literal("deezer"),
-  provider_id: z.string().trim().min(1, "Missing provider track id."),
+  provider_id: z.string().trim().regex(/^[1-9][0-9]{0,19}$/, "Invalid provider track id."),
   type: z.literal("track"),
   title: z.string().trim().min(1, "Track title is required.").max(160, "Track title is too long."),
   artist_name: optionalTrimmedString(160),
@@ -392,41 +387,6 @@ export const reviewCollectionStateSchema = z.object({
     .default([]),
 });
 
-const analyticsMetadataValueSchema: z.ZodType<
-  string | number | boolean | null | string[] | number[] | boolean[]
-> = z.union([
-  z.string().max(240),
-  z.number().finite(),
-  z.boolean(),
-  z.null(),
-  z.array(z.string().max(120)).max(40),
-  z.array(z.number().finite()).max(40),
-  z.array(z.boolean()).max(40),
-]);
-
-export const analyticsEventSchema = z.object({
-  eventType: z
-    .enum(analyticsAcceptedEventTypes)
-    .transform((eventType) => getCanonicalAnalyticsEventType(eventType) ?? eventType),
-  source: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9_:-]{2,80}$/, "Invalid analytics source.")
-    .default("web"),
-  metadata: z
-    .record(
-      z.string().refine(isAllowedAnalyticsMetadataKey, {
-        message: "Analytics metadata contains a sensitive or invalid key.",
-      }),
-      analyticsMetadataValueSchema,
-    )
-    .default({}),
-});
-
-export const analyticsEventBatchSchema = z.object({
-  events: z.array(analyticsEventSchema).min(1).max(20),
-});
-
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type AuthEmailInput = z.infer<typeof authEmailSchema>;
@@ -446,5 +406,3 @@ export type EditorialCandidateDecisionInput = z.infer<typeof editorialCandidateD
 export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
 export type ReviewCollectionStateInput = z.infer<typeof reviewCollectionStateSchema>;
-export type AnalyticsEventInput = z.infer<typeof analyticsEventSchema>;
-export type AnalyticsEventBatchInput = z.infer<typeof analyticsEventBatchSchema>;

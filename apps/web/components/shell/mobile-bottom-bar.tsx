@@ -1,20 +1,17 @@
 "use client";
 
-import type { ComponentType, CSSProperties, SVGProps } from "react";
+import type { CSSProperties } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import ReadingLinkStatus from "@/components/shell/reading-link-status";
+import Link from "@/components/shared/prefetch-link";
 import { usePathname } from "next/navigation";
-import {
-  KocteauHomeIcon,
-  KocteauLibraryIcon,
-  KocteauReviewsIcon,
-  KocteauSearchIcon,
-} from "@/components/icons/kocteau-icons";
+import { KocteauProfileIcon } from "@/components/icons/kocteau-icons";
+import { isWithin, primaryNavigation } from "./primary-navigation";
 import { useRouteHeader } from "@/components/shell/route-header-context";
 import UserAvatar from "@/components/profile/user-avatar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { mobileDockCircleClassName } from "./mobile-dock-styles";
 
 const ReviewCommentDock = dynamic(
   () => import("@/components/reviews/review-comment-dock"),
@@ -25,6 +22,7 @@ const ReviewCommentDock = dynamic(
 );
 
 type MobileBottomBarProps = {
+  isAuthenticated: boolean;
   profile: {
     id: string;
     username: string;
@@ -37,18 +35,11 @@ type MobileBottomBarProps = {
   } | null;
 };
 
-type NavItem = {
-  href: string;
-  label: string;
-  icon: ComponentType<SVGProps<SVGSVGElement> & { weight?: "fill" | "regular" }>;
-  active: (pathname: string) => boolean;
-};
-
 // Subtle progressive backdrop blur instead of an opaque black bottom fade.
 // Keep this decorative and behind the three mobile dock variants.
 const BOTTOM_BLUR_STRENGTHS = [1, 3, 6] as const;
 
-function BottomBlur({ mode = "standard" }: { mode?: "standard" | "search" | "review" }) {
+function BottomBlur({ mode = "standard" }: { mode?: "standard" | "review" }) {
   return (
     <div
       aria-hidden="true"
@@ -56,9 +47,7 @@ function BottomBlur({ mode = "standard" }: { mode?: "standard" | "search" | "rev
         "pointer-events-none fixed inset-x-0 bottom-0 z-40 overflow-hidden md:hidden",
         mode === "review"
           ? "h-[calc(13rem+env(safe-area-inset-bottom))]"
-          : mode === "search"
-            ? "h-[calc(9rem+env(safe-area-inset-bottom))]"
-            : "h-[calc(7rem+env(safe-area-inset-bottom))]",
+          : "h-[calc(7rem+env(safe-area-inset-bottom))]",
       )}
     >
       {BOTTOM_BLUR_STRENGTHS.map((blur, index) => (
@@ -78,54 +67,17 @@ function BottomBlur({ mode = "standard" }: { mode?: "standard" | "search" | "rev
   );
 }
 
-function NavTab({
-  item,
-  pathname,
-}: {
-  item: NavItem;
-  pathname: string;
-}) {
-  const active = item.active(pathname);
-  const Icon = item.icon;
+const tabStyle = cn(
+  "relative flex h-[45px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-foreground/70",
+  "transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--kocteau-dock-tab-hover)] hover:text-foreground active:bg-foreground/15",
+  "aria-[current=page]:bg-[var(--kocteau-dock-current)] aria-[current=page]:text-foreground",
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
+);
 
-  return (
-    <Link
-      href={item.href}
-      aria-label={item.label}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "group relative flex h-[45px] min-w-[45px] items-center justify-center rounded-full px-[11px] text-foreground/65 transition-[background-color,color,transform] duration-150 ease-[var(--kocteau-ease)] hover:bg-[var(--kocteau-dock-tab-hover)] hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 motion-reduce:transition-none max-[350px]:min-w-[41px] max-[350px]:px-[9px]",
-        active &&
-          "bg-[var(--kocteau-dock-tab-active)] px-[13px] text-foreground/95 shadow-[var(--kocteau-dock-selected-shadow)] hover:bg-[var(--kocteau-dock-tab-active)] hover:text-foreground max-[350px]:px-[9px]",
-      )}
-    >
-      <span className="flex items-center gap-1.5 max-[350px]:gap-1">
-        <Icon
-          className={cn("size-[1.2rem] shrink-0", active && "text-foreground")}
-          weight="regular"
-        />
-        {active ? (
-          <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
-            {item.label}
-          </span>
-        ) : null}
-      </span>
-      <span className="sr-only">{item.label}</span>
-    </Link>
-  );
-}
-
-export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
+export default function MobileBottomBar({ profile, isAuthenticated }: MobileBottomBarProps) {
   const pathname = usePathname();
   const { detailHeader } = useRouteHeader();
   const isMobile = useIsMobile();
-  const reduceMotion = useReducedMotion();
-
-  const isSearchRoute = pathname.startsWith("/search");
-  // Search always exits to Feed for members, never to the previous route.
-  // Signed-out visitors return to the public Home instead of the auth-gated Feed.
-  const returnRoute = profile ? "/" : "/home";
-  const returnLabel = profile ? "Feed" : "Home";
 
   // The public landing intentionally has no app dock.
   if (!isMobile || pathname === "/home") return null;
@@ -135,51 +87,28 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
     detailHeader?.kind === "review" &&
     Boolean(detailHeader.reviewId) &&
     ((pathSegments[0] === "review" && pathSegments.length === 2) ||
-      (pathSegments[0] === "reviews" && pathSegments.length === 3));
+      (pathSegments[0] === "reviews" && (pathSegments.length === 2 || pathSegments.length === 3)));
 
-  const navItems: NavItem[] = [
-    {
-      href: profile ? "/" : "/home",
-      label: "Home",
-      icon: KocteauHomeIcon,
-      active: (current) => current === (profile ? "/" : "/home"),
-    },
-    {
-      href: "/reviews",
-      label: "Reviews",
-      icon: KocteauReviewsIcon,
-      active: (current) =>
-        current === "/reviews" ||
-        current.startsWith("/reviews/") ||
-        current.startsWith("/review/"),
-    },
-    ...(profile
-      ? [
-          {
-            href: "/library",
-            label: "Library",
-            icon: KocteauLibraryIcon,
-            active: (current: string) =>
-              current.startsWith("/library") || current.startsWith("/saved"),
-          },
-        ]
-      : []),
-  ];
-  const isProfileActive = profile ? pathname.startsWith(`/u/${profile.username}`) : false;
-  const dockTransition = reduceMotion
-    ? { duration: 0 }
-    : { type: "spring" as const, stiffness: 380, damping: 42, mass: 0.9 };
+  const { home, search, tabs } = primaryNavigation(pathname, isAuthenticated);
+  const isSearchRoute = isWithin(pathname, search.url);
+  const action = isSearchRoute ? home : search;
+  const profileUrl = profile ? `/u/${profile.username}` : "/settings/profile";
+  const isProfileActive = isWithin(pathname, profileUrl);
+  const actionLink = (
+    <Link
+      href={action.url}
+      aria-current={!isSearchRoute && search.isActive ? "location" : undefined}
+      aria-label={isSearchRoute ? `Back to ${home.title}` : "Search music"}
+      className={cn(mobileDockCircleClassName, isSearchRoute && "order-last group-has-[[data-discovery-seed-dock]]/mobile-dock:order-first")}
+    >
+      <action.icon className="size-[1.2rem]" weight="regular" />
+      <ReadingLinkStatus destination={action.title} />
+    </Link>
+  );
 
   return (
     <>
-      <BottomBlur mode={isReviewDetail ? "review" : isSearchRoute ? "search" : "standard"} />
-      {/* Filters float above the dock; the dock itself is one stable surface. */}
-      {isSearchRoute ? (
-        <div
-          id="mobile-search-filters"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] left-1/2 z-50 w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 md:hidden"
-        />
-      ) : null}
+      <BottomBlur mode={isReviewDetail ? "review" : "standard"} />
       {isReviewDetail && detailHeader?.reviewId ? (
         <nav
           aria-label="Comment controls"
@@ -195,135 +124,55 @@ export default function MobileBottomBar({ profile }: MobileBottomBarProps) {
       ) : null}
       <nav
         aria-label={isSearchRoute ? "Search and return navigation" : "Primary navigation"}
-        className={cn(
-          "fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 -translate-x-1/2 md:hidden",
-          isSearchRoute
-            ? "w-[calc(100%-2rem)] max-w-[28rem]"
-            : "w-max max-w-[calc(100%-2rem)]",
-        )}
+        className={cn("group/mobile-dock fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-50 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden", isSearchRoute && "pointer-events-none")}
       >
-        <div className="flex h-[53px] w-full items-center gap-[9px] max-[350px]:gap-[7px]">
-          {/* The nav capsule contracts into a permanent Feed exit control. */}
-          <motion.div
-            layout={reduceMotion ? false : "size"}
-            transition={{ layout: dockTransition }}
-            className={cn(
-              "relative h-[53px] min-w-[53px] shrink-0 overflow-hidden rounded-full bg-[var(--kocteau-dock-surface)] p-[4px] shadow-[var(--kocteau-dock-shadow)]",
-              isSearchRoute ? "w-[53px]" : "w-fit",
-            )}
-          >
-            <motion.div
-              aria-hidden={isSearchRoute}
-              inert={isSearchRoute}
-              initial={false}
-              animate={{ opacity: isSearchRoute ? 0 : 1, scale: isSearchRoute ? 0.96 : 1 }}
-              transition={dockTransition}
-              className={cn(
-                "flex h-[45px] items-center gap-0.5 max-[350px]:gap-0",
-                isSearchRoute
-                  ? "pointer-events-none absolute inset-[4px]"
-                  : "relative",
+        {isSearchRoute ? actionLink : null}
+        <div className={cn("relative min-w-0 flex-1 rounded-full p-1", !isSearchRoute && "bg-[var(--kocteau-dock-surface)] shadow-[var(--kocteau-dock-shadow)]")}>
+          {/* Keep the portal mounted so it is available on the first Search render. */}
+          <div id="mobile-search-dock" hidden={!isSearchRoute} className="pointer-events-auto absolute inset-0 flex items-center rounded-full bg-[var(--kocteau-dock-surface)] p-1 shadow-[var(--kocteau-dock-shadow)] empty:hidden has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring" />
+          {!isSearchRoute && (
+            <div className="flex h-full items-center gap-0.5">
+              {tabs.map(({ title, url, icon: Icon, isActive }) => (
+                <Link
+                  key={url}
+                  href={url}
+                  aria-label={title}
+                  aria-current={isActive ? "page" : undefined}
+                  className={tabStyle}
+                >
+                  <Icon className="size-[1.2rem] shrink-0" weight="regular" />
+                  {!isAuthenticated && <span className="text-[12px] font-medium">{title}</span>}
+                  <ReadingLinkStatus destination={title} />
+                </Link>
+              ))}
+              {isAuthenticated && (
+                <Link
+                  href={profileUrl}
+                  aria-label={profile ? "Profile" : "Profile settings"}
+                  aria-current={isProfileActive ? "page" : undefined}
+                  className={tabStyle}
+                >
+                  <ReadingLinkStatus destination="Profile" />
+                  {profile ? (
+                    <UserAvatar
+                      avatarUrl={profile.avatar_url}
+                      displayName={profile.display_name}
+                      username={profile.username}
+                      className="size-7"
+                      sizes="28px"
+                    />
+                  ) : (
+                    <KocteauProfileIcon className="size-5" />
+                  )}
+                </Link>
               )}
-            >
-            {navItems.map((item) => (
-              <NavTab key={item.href} item={item} pathname={pathname} />
-            ))}
-
-            {profile ? (
-              <Link
-                href={`/u/${profile.username}`}
-                aria-label="Profile"
-                aria-current={isProfileActive ? "page" : undefined}
-                className={cn(
-                  "relative flex h-[45px] min-w-[45px] items-center justify-center rounded-full px-[9px] text-foreground/65 transition-[background-color,color,transform] duration-150 ease-[var(--kocteau-ease)] hover:bg-[var(--kocteau-dock-tab-hover)] hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 motion-reduce:transition-none max-[350px]:min-w-[41px] max-[350px]:px-[7px]",
-                  isProfileActive &&
-                    "bg-[var(--kocteau-dock-tab-active)] px-[11px] text-foreground/95 shadow-[var(--kocteau-dock-selected-shadow)] hover:bg-[var(--kocteau-dock-tab-active)] hover:text-foreground max-[350px]:px-[7px]",
-                )}
-              >
-                <span className="flex items-center gap-1.5 max-[350px]:gap-1">
-                  <UserAvatar
-                    avatarUrl={profile.avatar_url}
-                    displayName={profile.display_name}
-                    username={profile.username}
-                    className="size-7"
-                    sizes="28px"
-                  />
-                  {isProfileActive ? (
-                    <span aria-hidden="true" className="whitespace-nowrap text-[12px] font-medium leading-none">
-                      Profile
-                    </span>
-                  ) : null}
-                </span>
-              </Link>
-            ) : null}
-            </motion.div>
-            <motion.div
-              aria-hidden={!isSearchRoute}
-              inert={!isSearchRoute}
-              initial={false}
-              animate={{ opacity: isSearchRoute ? 1 : 0, scale: isSearchRoute ? 1 : 0.96 }}
-              transition={dockTransition}
-              className={cn(
-                "absolute inset-[4px]",
-                !isSearchRoute && "pointer-events-none",
-              )}
-            >
-              <Link
-                href={returnRoute}
-                aria-label={`Back to ${returnLabel}`}
-                title={`Back to ${returnLabel}`}
-                className="flex size-[45px] items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-[var(--kocteau-dock-tab-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
-              >
-                <KocteauHomeIcon className="size-[1.2rem]" weight="regular" />
-              </Link>
-            </motion.div>
-          </motion.div>
-
-          {/* The *same* right-hand Search capsule grows into the input.
-              Neither surface is replaced, so the motion can reverse midway. */}
-          <motion.div
-            layout={reduceMotion ? false : "size"}
-            transition={{ layout: dockTransition }}
-            className={cn(
-              "relative h-[53px] min-w-0 overflow-hidden rounded-full bg-[var(--kocteau-dock-review-surface)] p-[4px] shadow-[var(--kocteau-dock-shadow)]",
-              isSearchRoute
-                ? "flex-1 focus-within:ring-2 focus-within:ring-foreground/20"
-                : "w-[53px] shrink-0",
-            )}
-          >
-            <motion.div
-              aria-hidden={isSearchRoute}
-              inert={isSearchRoute}
-              initial={false}
-              animate={{ opacity: isSearchRoute ? 0 : 1, scale: isSearchRoute ? 0.96 : 1 }}
-              transition={dockTransition}
-              className={cn(
-                "absolute inset-[4px]",
-                isSearchRoute && "pointer-events-none",
-              )}
-            >
-              <Link
-                href="/search"
-                aria-label="Search music"
-                className="flex size-full items-center justify-center rounded-full text-foreground transition-colors hover:bg-[var(--kocteau-dock-review-hover)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
-              >
-                <KocteauSearchIcon className="size-[1.2rem]" weight="regular" />
-              </Link>
-            </motion.div>
-            <motion.div
-              id="mobile-search-dock"
-              aria-hidden={!isSearchRoute}
-              inert={!isSearchRoute}
-              initial={false}
-              animate={{ opacity: isSearchRoute ? 1 : 0, scale: isSearchRoute ? 1 : 1.03 }}
-              transition={dockTransition}
-              className={cn(
-                "absolute inset-[4px] z-10",
-                !isSearchRoute && "pointer-events-none",
-              )}
-            />
-          </motion.div>
+            </div>
+          )}
         </div>
+        {!isSearchRoute ? actionLink : null}
+        {isSearchRoute ? (
+          <div id="mobile-search-dock-trigger" className="hidden size-[53px] shrink-0 has-[button]:block" />
+        ) : null}
       </nav>
     </>
   );

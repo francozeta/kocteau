@@ -3,8 +3,8 @@
 Read [AGENTS.md](../AGENTS.md) and [CURRENT.md](../CURRENT.md) before working.
 Then open the guide for the area you are changing.
 
-The same sources build the public `/docs` route. Run `pnpm dev` to preview it.
-Use [documentation maintenance](./documentation.md) for publishing and indexing.
+These guides stay in the repository. Use [documentation maintenance](./documentation.md)
+for editing and checking links.
 
 ## Contracts
 
@@ -41,7 +41,7 @@ Use [documentation maintenance](./documentation.md) for publishing and indexing.
 | [Load readiness](./load-readiness.md) | k6 profiles, thresholds, and rollback criteria |
 | [Apple Music imports](./maintainers/apple-music-import.md) | Maintainer source imports and rotation |
 | [Email templates](../apps/web/emails/README.md) | OTP email source and preview |
-| [Documentation](./documentation.md) | Source catalog, preview, link checks, and public indexing |
+| [Documentation](./documentation.md) | Repository-only source list and link checks |
 
 [Project skills](../.agents/README.md) travel with the clone.
 [Shared plans](../.plan/README.md) hold useful handoffs until their outcomes enter

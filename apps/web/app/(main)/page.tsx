@@ -2,12 +2,11 @@ import { redirect } from "next/navigation";
 
 import { OnboardingWelcomeFromUrl } from "@/components/auth/onboarding-welcome-dialog";
 import AuthenticatedFeedSurface from "@/components/feed/authenticated-feed-surface";
-import { getCurrentUserId, getCurrentViewerProfile } from "@/lib/auth/server";
+import { getCurrentFeedIdentity, getCurrentViewerProfile } from "@/lib/auth/server";
 import { getAuthenticatedFeedView } from "@/lib/feed-view";
 import { createPageMetadata } from "@/lib/metadata";
 import { measureServerTask } from "@/lib/perf";
-import { getFeedPageBundle } from "@/lib/queries/feed";
-import { getStarterTracksForSurface } from "@/lib/queries/starter";
+import { canRecoverFeedRead, getFeedPageBundle } from "@/lib/queries/feed";
 
 export const dynamic = "force-dynamic";
 
@@ -23,38 +22,37 @@ export default async function FeedPage({
 }: {
   searchParams: Promise<{ view?: string; welcome?: string }>;
 }) {
-  const [params, userId] = await Promise.all([
+  const [params, identity] = await Promise.all([
     searchParams,
-    measureServerTask("getFeedViewer", getCurrentUserId, { route: "/" }),
+    measureServerTask("getFeedViewer", getCurrentFeedIdentity, { route: "/" }),
   ]);
 
+  if (identity.unavailable) throw new Error("Session verification unavailable");
+  const { userId } = identity;
   if (!userId) {
     redirect("/home");
   }
 
   const activeView = getAuthenticatedFeedView(params.view);
-  const starterTracks = getStarterTracksForSurface({
-    viewerId: userId,
-    limit: 6,
-    surface: "home",
-    contextKey: "home",
-  }).catch(() => []);
-  const { feedPage, viewerProfile } = await measureServerTask(
+  const { feedPage, canRecover, viewerProfile } = await measureServerTask(
     "getAuthenticatedFeedData",
     async () => {
       const feedPagePromise = getFeedPageBundle(userId, activeView, {
         includeActiveUsers: false,
-      });
+      }).then(
+        (feedPage) => ({ feedPage, canRecover: false }),
+        (error: unknown) => ({ feedPage: null, canRecover: canRecoverFeedRead(error) }),
+      );
       const viewerProfilePromise = getCurrentViewerProfile();
-      const [feedPage, viewerProfile] = await Promise.all([
+      const [feed, viewerProfile] = await Promise.all([
         feedPagePromise,
         viewerProfilePromise,
       ]);
-      return { feedPage, viewerProfile };
+      return { ...feed, viewerProfile };
     },
     { route: "/", view: activeView },
   );
-  const feedData = {
+  const feedData = feedPage && {
     view: feedPage.view,
     nextCursor: feedPage.nextCursor,
     activeUsers: [],
@@ -71,8 +69,8 @@ export default async function FeedPage({
       <AuthenticatedFeedSurface
         initialView={activeView}
         initialPage={feedData}
+        initialRecovery={canRecover}
         viewer={viewerProfile}
-        starterTracks={starterTracks}
       />
     </>
   );

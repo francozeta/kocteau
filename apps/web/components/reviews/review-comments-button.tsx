@@ -4,9 +4,8 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { KocteauCommentIcon } from "@/components/icons/kocteau-icons";
 import { useReviewCommentsCount } from "@/hooks/use-review-comments-count";
-import { trackAnalyticsEvent } from "@/lib/analytics/client";
 import { toastAuthRequired } from "@/lib/feedback";
-import { cn } from "@/lib/utils";
+import { reviewActionClass } from "@/components/reviews/review-layout";
 
 // Keep Vaul/Radix, the composer and comment panel out of the initial review
 // list bundle. Dynamic import from a Client Component enables code splitting.
@@ -26,7 +25,6 @@ type ReviewCommentsButtonProps = {
   reviewId: string;
   initialCount: number;
   isAuthenticated: boolean;
-  analyticsSource?: string | null;
   viewer?: {
     id: string;
     username: string;
@@ -43,7 +41,6 @@ export default function ReviewCommentsButton({
   reviewId,
   initialCount,
   isAuthenticated,
-  analyticsSource = null,
   viewer = null,
   inlineTarget = null,
 }: ReviewCommentsButtonProps) {
@@ -79,16 +76,6 @@ export default function ReviewCommentsButton({
     const nextOpen = !open;
     if (nextOpen) {
       setHasOpened(true);
-      if (analyticsSource === "feed:for-you") {
-        trackAnalyticsEvent({
-          eventType: "for_you_review_action",
-          source: analyticsSource,
-          metadata: {
-            action: "open_comments",
-            review_id: reviewId,
-          },
-        });
-      }
     }
     setOpen(nextOpen);
   }
@@ -102,13 +89,10 @@ export default function ReviewCommentsButton({
         onFocus={!inlineTarget && isAuthenticated ? preloadCommentsOverlay : undefined}
         aria-label={inlineTarget ? "Reply to this review" : open ? "Close comments" : "Open comments"}
         aria-expanded={inlineTarget ? undefined : open}
-        className={cn(
-          "inline-flex min-h-8 items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground/88 transition-[color,background-color,transform] duration-150 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.96]",
-          open && "text-foreground",
-        )}
+        className={reviewActionClass}
       >
         <KocteauCommentIcon className="size-4" />
-        {commentsCount > 0 ? <span>{commentsCount}</span> : null}
+        <span className="min-w-[3ch] text-start">{commentsCount > 0 ? commentsCount : null}</span>
       </button>
       {hasOpened && !inlineTarget ? (
         <ReviewCommentsOverlay

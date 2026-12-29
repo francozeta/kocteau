@@ -28,7 +28,7 @@ describe("public robots policy", () => {
     ]) {
       const rule = rulesFor(userAgent);
       assert.ok(paths(rule.allow).includes("/"));
-      for (const pathname of ["/login", "/feed", "/studio", "/api/"]) {
+      for (const pathname of ["/login", "/feed", "/studio", "/api/", "/search"]) {
         assert.ok(paths(rule.disallow).includes(pathname));
       }
     }

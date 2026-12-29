@@ -11,38 +11,43 @@
 - State/navigation: `lib/discovery`; search ordering: `lib/search/kocteau-first.ts`.
 - APIs: `app/api/search`, `app/api/discovery/map`.
 - Experimental ranking lives in `lib/discovery/mmr.ts` and is consumed only by
-  evaluation tests and the curator-only preview lab. It does not change Search
-  or For You; [Studio](../studio/README.md) owns its access and snapshot contract.
-- Seeded candidates: `lib/discovery/candidates.ts` resolves the canonical provider track, then selects related artists and other releases using track/album identity and a bounded variant (0–15). Each lane has a 4.5-second shared deadline and cancellation; partial sources remain usable. Strict provider lookups fail fast, except artist top tracks retain their short enrichment retry. Browser retries are explicit so a total failure does not silently restart the whole provider fan-out. Album seeds use their highest-ranked track from a bounded twelve-track set, retaining the selected artist ID when the album omits it. Complete failure is a retryable, uncached 503, never a starter fallback. Only public pools may be CDN-cached. `lib/discovery/canvas.ts` ranks them with scoped browser opens/revisits, unseen-track preference, lane/artist/cover diversity and a stable per-frame variation. Desktop shows the top six candidate neighbors around the seed; mobile shows the top five within its six-cover limit. This is metadata/context ranking, not audio analysis or a cross-device taste profile.
+  offline evaluation tests. It does not change Search or For You;
+  [.plan/discovery-ranking-evaluation.md](../../../../.plan/discovery-ranking-evaluation.md) owns the snapshot contract.
+- Seeded candidates: `lib/discovery/candidates.ts` resolves the canonical provider track, then selects related artists and other releases using track/album identity and a bounded variant (0–15). Each lane has a 4.5-second shared deadline and cancellation; partial sources remain usable. Strict provider lookups fail fast, except artist top tracks retain their short enrichment retry. Client lanes remain incomplete on a partial HTTP 200 or failed request; usable groups remain visible, and explicit Retry only requests incomplete lanes. Both successful complete lanes are required to freeze a frame or declare its result empty. Partial response data is immediately stale, not a fresh complete pool. Album seeds use their highest-ranked track from a bounded twelve-track set, retaining the selected artist ID when the album omits it. Complete failure is a retryable, uncached 503, never a starter fallback. Only public pools may be CDN-cached. `lib/discovery/canvas.ts` ranks them with scoped browser opens/revisits, unseen-track preference, lane/artist/cover diversity and a stable per-frame variation. Desktop shows the top six candidate neighbors around the seed; mobile shows the top five within its six-cover limit. This is metadata/context ranking, not audio analysis or a cross-device taste profile.
 - Starter cards belong only to the unseeded canvas. A focused frame starts with its selected cover while its own candidates load. Back/Forward restores its frozen pool; legacy seeded snapshots refresh candidates without erasing history or taste memory.
 - Artist familiarity and diversity use provider artist IDs when available, with a normalized-name fallback only for missing identity. Candidate responses retain those IDs through browser ranking. Taste-memory payload version 2 migrates legacy name-only visits without guessing artist IDs, retaining their track revisits and expiry. Frozen canvas frames remain stable.
 - Candidate HTTP and Query keys use the same provider/type/ID, lane and variation inputs. Album artist fallback is part of both keys; client labels and local entity IDs do not fragment the shared public pool. The API still accepts optional legacy display metadata without using it for retrieval.
 - Header ownership: seed URLs share one Search route-transition key. `discovery-navigation.tsx` and `discovery-search.tsx` relinquish all shell portals when their route starts exiting, preventing overlapping identities, inputs and actions on desktop/mobile.
-- Server catalog lookups and provider orchestration: `lib/search/catalog.ts`.
-  `/api/search` accepts `source=local|remote|all` (default `all` retains the
-  combined response). The hook requests local and remote phases in parallel;
-  available matches stay visible and selectable while the other phase loads.
-- Local catalog retrieval uses separate anonymous ranked SQL functions for each
-  title/artist branch. Exact and prefix matches precede substring matches before
-  each existing eighteen-row cap; final grouping/ranking remains TypeScript.
-  Branches retain independent failures and the shared three-second fill budget.
-  Deploy the reviewed `ranked_local_catalog_search` migration before this code;
-  missing functions fail visibly rather than issuing a legacy-query fallback.
+- Server catalog orchestration: `lib/search/catalog.ts`; Deezer-specific
+  mapping and requests: `lib/search/deezer-provider.ts`. Deezer remains the
+  only active external provider; existing identities and routes remain intact.
+  The hook requests the existing combined `/api/search?source=all` response
+  once per debounced query. Local/remote API phases remain for comparison and
+  compatibility. Combined responses wait for both bounded branches.
+- Local catalog retrieval uses one anonymous `search_local_catalog` RPC
+  containing the ranked title/artist branches and existing eighteen-row caps.
+  Final grouping/ranking remains TypeScript. A missing consolidated RPC fails
+  visibly rather than falling back to seven requests.
   [Local evidence and rollout gates](../../../../.plan/search-ranked-retrieval.md)
   distinguish coverage from sorting cost.
-- Phase responses retain ranking metadata and all candidates; the client applies
-  the same grouping, quotas, identity merging, and Kocteau boost as the combined API.
-  Client query data also retains the per-source readiness headers. Stale/degraded
+- Discovery presents a scrollable window of up to twelve rows of the existing combined results. In All,
+  up to four matching songs lead with artist and album context reserved; Enter
+  opens the first visible result. An exact song title beats an incidental artist
+  prefix, and an exact artist without matching songs remains selectable first.
+  Explicit scopes keep their original ranked order. No retrieval or request budget changes. Mobile search and its filters remain adjacent above results; selected-seed actions retain the bottom dock, and Home remains reachable while browsing matches.
+- The combined API owns grouping, quotas, identity merging and Kocteau boost.
+  Client query data retains the per-source readiness headers. Stale/degraded
   200 responses keep their usable matches without being marked fresh for 60 seconds;
-  they do not restart on remount/reconnect. Explicit recovery refetches only failed
-  or degraded phases when present. The hook exposes partial degradation separately
-  from an empty-search error; the approved results presentation is unchanged.
-  Changing the input hides matches from the previous debounced query immediately.
+  they do not restart on remount/reconnect. Explicit recovery refetches the combined
+  request and may revisit a healthy branch. Compare time to first selectable result
+  and recovery cost against the phased baseline before production. The hook
+  exposes degradation separately from an empty-search error. Changing the input
+  hides matches from the previous debounced query immediately.
 - Anonymous local catalog lookups are cached for 60 seconds,
   tagged with `entities`, `artists`, and `starter-tracks`. Review mutations
   invalidate `entities`; artist and starter updates currently refresh through
   the 60-second TTL. Private data never
-  enters this cache; transient lookup failures return partial data without caching it.
+  enters this cache; transient lookup failures are not cached as success.
   Entity links use a separate `entities`-tagged cache keyed by sorted provider IDs,
   covering both phases and the combined API. Errors are caught outside the cache.
   ASCII query casing shares the same local cache key; original text still controls
@@ -55,7 +60,7 @@
   `lib/search/entity-links.ts` reuses canonical identities already present in a
   response before looking up only unresolved provider IDs. Failed lookups retain
   those known identities and available candidates.
-  The live region announces partial results as soon as they become available.
+  The live region announces available results when the combined response arrives.
 - Provider transport: `lib/deezer/request.ts`; external budget:
   `lib/search/deadline.ts`. One three-second budget covers requests, retries,
   backoff, and artist enrichment. Completed providers remain usable when another
@@ -213,3 +218,21 @@ starter reuse, Back/Forward pool restoration, failure/retry behavior and a maxim
 of one canvas/header/input/action owner throughout rapid navigation. It creates
 no accounts or library/review writes. Provider-source and route tests separately
 cover canonical identity, bounded variation/fanout, cancellation and failures.
+
+## Search navigation
+
+Metadata and page rendering share a request-scoped seed lookup keyed by type
+and provider ID. A second request gets a fresh lookup through the existing
+provider policy. Keep the starter pool and query cache independent of this.
+Check that a cold seed yields the same title in metadata and the canvas.
+
+Desktop Search shares a centered, bounded rail for its field, scope controls and results. A selected canvas uses the secondary row for identity and actions when search is inactive. Keyboard focus on an empty field leaves the canvas visible.
+
+Mobile idle state appears only when no selected seed, starter nodes or meaningful query exist. Empty results, loading and retryable errors are distinct, and clearing search restores the existing canvas rather than inventing recents or requiring another catalog request.
+
+Selected mobile canvases keep Back, centered identity and options in one row.
+The contextual bottom dock places Home at the left, primary actions in the
+center, and Search at the right. Search takes over the header row only when
+requested; cancelling restores the existing canvas and its dock. Share lives
+only in the selected-seed options; unseeded options retain reset/memory controls.
+Tracks use the existing Review glyph and bookmark in the central capsule, with accessible names and saved/loading states; artist and album actions retain their text. Back restores the previous URL, frozen candidate pool and search state when available. History writes pass only discovery-owned data so the framework can retain its existing route tree; traversing resolved canvas frames requires no route or recommendation request. A single cover activation explores that item; wheel, arrows and a deliberate drag only move focus. Touch browsing works horizontally or vertically on artwork and blank canvas; a cancelled/short drag never explores. The canvas permits native pinch zoom and leaves scrolling outside the gallery alone. Pending lanes show an honest loading indicator without inventing candidates; successful sparse results remain sparse.

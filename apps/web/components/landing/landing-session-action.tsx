@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
-import { supabaseBrowser } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
+import SessionActionLink from "@/components/auth/session-action-link";
 
 /** Keep /home static and indexable. Only the small CTA adapts after hydration. */
 export default function LandingSessionAction() {
@@ -12,30 +9,26 @@ export default function LandingSessionAction() {
 
   useEffect(() => {
     let alive = true;
-    const auth = supabaseBrowser().auth;
-    void auth.getSession().then(({ data }) => {
-      if (alive) setAuthenticated(Boolean(data.session?.user));
-    }).catch(() => {
-      // Public landing still works if a browser rejects session storage.
-    });
-    const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
-      if (alive) setAuthenticated(Boolean(session?.user));
-    });
+    let unsubscribe: (() => void) | undefined;
+    function connect() {
+      void import("@/lib/auth/browser-account").then(({ observeBrowserAccount }) => {
+        if (alive) unsubscribe = observeBrowserAccount((id) => setAuthenticated(Boolean(id)));
+      }).catch(() => {});
+    }
+    // A cookie only schedules hydration. Never infer an account from its value.
+    let timer: number | undefined;
+    try {
+      if (/(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie)) connect();
+      else timer = window.setTimeout(connect, 1000);
+    } catch {
+      connect();
+    }
     return () => {
       alive = false;
-      subscription.unsubscribe();
+      window.clearTimeout(timer);
+      unsubscribe?.();
     };
   }, []);
 
-  return (
-    <Link
-      href={authenticated ? "/" : "/login"}
-      className={cn(
-        buttonVariants({ variant: "default", size: "sm" }),
-        "h-8 rounded-full border-0 px-2.5 font-circular text-[12px] font-medium shadow-none sm:px-3 sm:text-[13px]",
-      )}
-    >
-      {authenticated ? "Open app" : "Log in"}
-    </Link>
-  );
+  return <SessionActionLink authenticated={authenticated} />;
 }

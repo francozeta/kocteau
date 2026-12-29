@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import {
-  FeedSearchSkeleton,
   ReviewCardSkeleton,
 } from "@/components/feed/feed-loading-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,19 +44,6 @@ function ListRowsSkeleton({ count = 3 }: { count?: number }) {
   );
 }
 
-function TileGridSkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-      {Array.from({ length: count }).map((_, index) => (
-        <div key={`route-tile-${index}`} className="space-y-2.5">
-          <Skeleton className="aspect-square rounded-[0.8rem] bg-muted-foreground/[0.1]" />
-          <SkeletonLine className="w-[74%]" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function LoadingSection({
   label,
   children,
@@ -79,38 +65,27 @@ function LoadingSection({
 }
 
 export function SearchPageLoadingSkeleton() {
+  // The shell removes its header inset for the full-viewport discovery canvas.
   return (
-    <LoadingSection label="Loading search" className="max-w-5xl">
-      <FeedSearchSkeleton />
-      <ListRowsSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function LibraryPageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading library" className="max-w-5xl">
-      <PageHeadingSkeleton />
-      <TileGridSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function ReviewsPageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading reviews" className="max-w-3xl gap-6">
-      <PageHeadingSkeleton compact />
-      <ReviewCardSkeleton />
-      <ReviewCardSkeleton />
-    </LoadingSection>
+    <section
+      data-kocteau-full-width
+      data-kocteau-search-surface
+      aria-busy="true"
+      aria-label="Loading search"
+      className="grid h-svh place-items-center md:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8.25rem)]"
+    >
+      <SkeletonLine className="w-52" />
+    </section>
   );
 }
 
 export function ActivityPageLoadingSkeleton() {
   return (
-    <LoadingSection label="Loading activity" className="max-w-3xl">
-      <PageHeadingSkeleton compact />
-      <ListRowsSkeleton count={4} />
+    <LoadingSection label="Loading activity" className="max-w-3xl gap-5 sm:gap-6">
+      <div className="flex h-[37px] items-start border-b border-border/34 pt-1">
+        <SkeletonLine className="w-36" />
+      </div>
+      <ListRowsSkeleton count={3} />
     </LoadingSection>
   );
 }
@@ -127,39 +102,23 @@ export function TracksPageLoadingSkeleton() {
 export function ReviewPageLoadingSkeleton() {
   return (
     <LoadingSection label="Loading review" className="max-w-3xl">
-      <ReviewCardSkeleton />
+      <ReviewCardSkeleton variant="detail" />
     </LoadingSection>
   );
 }
 
 export function TrackPageLoadingSkeleton() {
   return (
-    <LoadingSection label="Loading track" className="max-w-6xl gap-7">
-      <div aria-hidden="true" className="grid gap-5 md:grid-cols-[10rem_minmax(0,1fr)] md:items-center">
-        <Skeleton className="mx-auto size-[min(54vw,10rem)] rounded-[1rem] bg-muted-foreground/[0.1] md:mx-0" />
-        <div className="space-y-3">
-          <SkeletonLine className="h-9 w-[min(26rem,82%)] bg-muted-foreground/[0.17]" />
-          <SkeletonLine className="w-40" />
-          <SkeletonLine className="w-56 bg-muted-foreground/[0.08]" />
+    <LoadingSection label="Loading track" className="max-w-6xl gap-4 sm:gap-5">
+      <div aria-hidden="true" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-b border-border/24 pb-4 md:gap-x-5">
+        <Skeleton className="size-24 rounded-xl md:row-span-2 md:size-36" />
+        <div className="space-y-1.5 md:self-end">
+          <SkeletonLine className="h-[30px] w-4/5 max-w-80 sm:h-[37.5px]" />
+          <SkeletonLine className="h-5 w-1/2 max-w-40 sm:h-[22px]" />
         </div>
+        <SkeletonLine className="col-span-full h-10 w-36 rounded-xl md:col-span-1 md:col-start-2 md:h-11 md:self-start" />
       </div>
-      <ReviewCardSkeleton />
-    </LoadingSection>
-  );
-}
-
-export function ProfilePageLoadingSkeleton() {
-  return (
-    <LoadingSection label="Loading profile" className="max-w-6xl gap-7">
-      <div aria-hidden="true" className="flex items-center gap-4">
-        <Skeleton className="size-20 shrink-0 rounded-full bg-muted-foreground/[0.11]" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <SkeletonLine className="h-7 w-[min(15rem,54%)] bg-muted-foreground/[0.16]" />
-          <SkeletonLine className="w-[min(22rem,72%)]" />
-        </div>
-      </div>
-      <TileGridSkeleton count={4} />
-      <ReviewCardSkeleton />
+      <ReviewCardSkeleton variant="discussion" />
     </LoadingSection>
   );
 }

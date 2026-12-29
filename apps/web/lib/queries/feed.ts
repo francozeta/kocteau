@@ -8,6 +8,7 @@ import type {
 } from "@/components/reviews/review-card";
 import type { FeedView, RecommendationReason } from "@/lib/feed-view";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
+import { decodeFeedCursor, encodeFeedCursor, canonicalFeedCursor, type FeedCursorPayload } from "@/lib/queries/feed-pagination";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { getViewerFollowingIds } from "@/lib/queries/profile-follows";
 import {
@@ -23,6 +24,29 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const FEED_PAGE_SIZE = 8;
+
+// Do not infer recoverability from the outward HTTP 503: permission failures,
+// missing objects and unknown errors also use that private response boundary.
+class RecommendedFeedUnavailable extends Error {
+  constructor(readonly recoverable: boolean) {
+    super("Recommended feed unavailable");
+  }
+}
+
+export function canRecoverFeedRead(error: unknown): boolean {
+  return error instanceof RecommendedFeedUnavailable && error.recoverable;
+}
+
+function isTransientRecommendationFailure(error: { code?: string; message?: string }, status: number): boolean {
+  const { code, message } = error;
+  if (status === 401 || status === 403 || status === 429) return false;
+  if (status >= 500 && (code === "57014" || code === "PGRST000" || code === "PGRST001" ||
+      code === "PGRST002" || code === "PGRST003")) return true;
+  // The pinned PostgREST SDK returns status 0 with an empty code for timeouts
+  // as well as unrelated client errors. Only recognize the timeout/abort case.
+  if (status === 0) return code === "" && /^(?:TimeoutError|AbortError):/.test(message ?? "");
+  return code === "" && [502, 503, 504].includes(status);
+}
 
 export type FeedReview = {
   id: ReviewCardData["id"];
@@ -50,13 +74,6 @@ export type FeedPageBundle = FeedPageData & {
   bookmarkedReviewIds: Set<string>;
 };
 
-type FeedCursorPayload = {
-  id: string;
-  created_at: string;
-  rating?: number;
-  score?: number;
-};
-
 type FeedPageOptions = {
   view?: FeedView;
   viewerId?: string | null;
@@ -75,46 +92,6 @@ function normalizeFeedReview(review: FeedReview): FeedReview {
     entities: normalizeRelation(review.entities),
     author: normalizeRelation(review.author),
   };
-}
-
-function encodeFeedCursor(review: FeedReview, view: FeedView) {
-  const payload: FeedCursorPayload = {
-    id: review.id,
-    created_at: review.created_at,
-    ...(view === "top-rated" ? { rating: review.rating } : {}),
-    ...(view === "for-you" && typeof review.recommendation_score === "number"
-      ? { score: review.recommendation_score }
-      : {}),
-  };
-
-  return Buffer.from(JSON.stringify(payload)).toString("base64url");
-}
-
-function decodeFeedCursor(
-  cursor: string | null | undefined,
-): FeedCursorPayload | null {
-  if (!cursor) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(cursor, "base64url").toString("utf8"),
-    ) as Partial<FeedCursorPayload>;
-
-    if (!parsed.id || !parsed.created_at) {
-      return null;
-    }
-
-    return {
-      id: parsed.id,
-      created_at: parsed.created_at,
-      rating: typeof parsed.rating === "number" ? parsed.rating : undefined,
-      score: typeof parsed.score === "number" ? parsed.score : undefined,
-    };
-  } catch {
-    return null;
-  }
 }
 
 function applyFeedCursor<TQuery extends { or: (filters: string) => TQuery }>(
@@ -290,7 +267,9 @@ async function queryRecommendedFeedBundle({
     const missingFunction =
       (result.error.code === "PGRST202" || result.error.code === "42883") &&
       result.error.message.includes("get_recommended_feed_bundle");
-    if (!missingFunction) throw result.error;
+    if (!missingFunction) throw new RecommendedFeedUnavailable(
+      isTransientRecommendationFailure(result.error, result.status),
+    );
     const fallback = await queryFeedPage({
       view: "latest",
       cursor,
@@ -385,6 +364,13 @@ export async function getFeedPage({
     );
   }
 
+  // Cursor pages are cheap bounded reads, not durable cache entries for every
+  // caller-supplied timestamp. Keep shared persistent caching for the first page.
+  if (cursor !== null) {
+    const normalized = canonicalFeedCursor(cursor);
+    if (!normalized) throw new Error("Invalid feed cursor");
+    return queryFeedPage({ view, cursor: normalized, limit, includeActiveUsers, publicOnly });
+  }
   const cacheTtlSeconds = Math.max(60, Math.min(revalidateSeconds, 60 * 60));
 
   return getOrCreateLoader(

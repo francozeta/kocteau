@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo } from "react";
+import { unreadFallbackInterval, watchNotificationChannel } from "@/lib/notification-channel";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   notificationChannelTopic,
   type NotificationItem,
@@ -15,7 +15,7 @@ type UseNotificationsOptions = {
   initialUnreadCount?: number;
   hasInitialNotificationsData?: boolean;
   limit?: number;
-  subscribe?: boolean;
+  inbox?: boolean;
   enableList?: boolean;
 };
 
@@ -41,7 +41,7 @@ export function notificationsListKey(limit: number) {
 export const notificationsUnreadCountKey = ["notifications", "unread-count"] as const;
 const notificationsListPrefix = ["notifications", "list"] as const;
 const NOTIFICATIONS_STALE_MS = 60_000;
-const UNREAD_FALLBACK_POLL_MS = 120_000;
+const connectionKey = (userId: string | null) => ["notifications", "connected", userId] as const;
 
 function upsertNotification(
   current: NotificationItem[],
@@ -75,23 +75,8 @@ function readRealtimeEnvelope(payload: unknown) {
   } satisfies NotificationRealtimeEnvelope;
 }
 
-export function useNotifications({
-  userId,
-  initialNotifications = [],
-  initialUnreadCount = 0,
-  hasInitialNotificationsData = true,
-  limit = 25,
-  subscribe = false,
-  enableList = true,
-}: UseNotificationsOptions) {
+function useNotificationLists() {
   const queryClient = useQueryClient();
-  const supabase = useMemo(() => supabaseBrowser(), []);
-  const listKey = useMemo(() => notificationsListKey(limit), [limit]);
-  const processedRealtimeIdsRef = useRef<Set<string>>(new Set());
-  const activeChannelRef = useRef<RealtimeChannel | null>(null);
-  const latestAccessTokenRef = useRef<string | null>(null);
-  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const getCachedNotificationLists = useCallback(() => {
     return queryClient.getQueriesData<NotificationItem[]>({
       queryKey: notificationsListPrefix,
@@ -103,18 +88,98 @@ export function useNotifications({
   ) => {
     const cachedLists = getCachedNotificationLists();
 
-    cachedLists.forEach(([queryKey]) => {
+    cachedLists.forEach(([queryKey, data]) => {
+      if (!data) return; // One broadcast cannot seed a complete list.
       const queryLimit =
         Array.isArray(queryKey) && typeof queryKey[2] === "number"
           ? queryKey[2]
-          : limit;
+          : 25;
 
       queryClient.setQueryData<NotificationItem[]>(
         queryKey,
         (current = []) => updater(current, queryLimit),
       );
     });
-  }, [getCachedNotificationLists, limit, queryClient]);
+  }, [getCachedNotificationLists, queryClient]);
+
+  return { getCachedNotificationLists, patchAllNotificationLists };
+}
+
+// One private subscription per signed-in shell, independent of drawer mounts.
+export function NotificationSync({ userId }: { userId: string }) {
+  const queryClient = useQueryClient();
+  const { getCachedNotificationLists, patchAllNotificationLists } = useNotificationLists();
+
+  useEffect(() => {
+    const processed = new Set<string>();
+    const key = connectionKey(userId);
+    function reconcile() {
+      for (const queryKey of [notificationsUnreadCountKey, notificationsListPrefix]) {
+        void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+      }
+    }
+
+    function applyIncomingNotification(notification: NotificationItem) {
+      if (processed.has(notification.id)) return;
+      const cachedLists = getCachedNotificationLists();
+      const alreadyInCache = cachedLists.some(([, data]) =>
+        (data ?? []).some((item) => item.id === notification.id),
+      );
+
+      patchAllNotificationLists((current, queryLimit) =>
+        upsertNotification(current, notification, queryLimit),
+      );
+
+      if (!alreadyInCache && !notification.read_at) {
+        queryClient.setQueryData<number>(
+          notificationsUnreadCountKey,
+          (current = 0) => current + 1,
+        );
+      }
+
+      processed.add(notification.id);
+      if (processed.size > 256) processed.delete(processed.values().next().value!);
+    }
+
+    const stop = watchNotificationChannel(
+      supabaseBrowser(),
+      notificationChannelTopic(userId),
+      (payload) => {
+        const notification = readRealtimeEnvelope(payload)?.notification;
+        if (!notification?.id || !notification.recipient_id) return reconcile();
+        if (notification.recipient_id === userId) applyIncomingNotification(notification);
+      },
+      (connected, recovered) => {
+        queryClient.setQueryData(key, connected);
+        if (recovered) reconcile();
+      },
+    );
+    return () => {
+      stop();
+      queryClient.setQueryData(key, false);
+    };
+  }, [getCachedNotificationLists, patchAllNotificationLists, queryClient, userId]);
+  return null;
+}
+
+export function useNotifications({
+  userId,
+  initialNotifications = [],
+  initialUnreadCount = 0,
+  hasInitialNotificationsData = true,
+  limit = 25,
+  inbox = false,
+  enableList = true,
+}: UseNotificationsOptions) {
+  const queryClient = useQueryClient();
+  const listKey = useMemo(() => notificationsListKey(limit), [limit]);
+  const { data: connected = false } = useQuery<boolean>({
+    queryKey: connectionKey(userId),
+    queryFn: skipToken,
+    initialData: false,
+    gcTime: Infinity,
+  });
+  const { getCachedNotificationLists, patchAllNotificationLists } = useNotificationLists();
 
   const unreadQuery = useQuery({
     queryKey: notificationsUnreadCountKey,
@@ -122,10 +187,6 @@ export function useNotifications({
       const response = await fetch("/api/notifications/unread-count", {
         cache: "no-store",
       });
-
-      if (response.status === 503) {
-        return 0;
-      }
 
       const payload = (await response.json().catch(() => null)) as
         | { error?: string; unreadCount?: number }
@@ -139,12 +200,11 @@ export function useNotifications({
 
       return payload?.unreadCount ?? 0;
     },
-    enabled: Boolean(userId),
-    initialData: initialUnreadCount,
+    enabled: Boolean(userId) && enableList,
+    initialData: inbox ? initialUnreadCount : undefined,
     staleTime: NOTIFICATIONS_STALE_MS,
     gcTime: 10 * 60_000,
-    refetchInterval:
-      userId && !subscribe ? UNREAD_FALLBACK_POLL_MS : false,
+    refetchInterval: unreadFallbackInterval(Boolean(userId && inbox), connected),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
   });
@@ -155,10 +215,6 @@ export function useNotifications({
       const response = await fetch(`/api/notifications?limit=${limit}`, {
         cache: "no-store",
       });
-
-      if (response.status === 503) {
-        return [] as NotificationItem[];
-      }
 
       const payload = (await response.json().catch(() => null)) as
         | { error?: string; notifications?: NotificationItem[] }
@@ -347,166 +403,6 @@ export function useNotifications({
       );
     },
   });
-
-  useEffect(() => {
-    if (!subscribe || !userId) {
-      return;
-    }
-
-    const recipientId = userId;
-    let disposed = false;
-
-    function applyIncomingNotification(notification: NotificationItem) {
-      const cachedLists = getCachedNotificationLists();
-      const alreadyInCache = cachedLists.some(([, data]) =>
-        (data ?? []).some((item) => item.id === notification.id),
-      );
-      const wasProcessed = processedRealtimeIdsRef.current.has(notification.id);
-
-      patchAllNotificationLists((current, queryLimit) =>
-        upsertNotification(current, notification, queryLimit),
-      );
-
-      if (!alreadyInCache && !wasProcessed && !notification.read_at) {
-        queryClient.setQueryData<number>(
-          notificationsUnreadCountKey,
-          (current = 0) => current + 1,
-        );
-      }
-
-      processedRealtimeIdsRef.current.add(notification.id);
-    }
-
-    function clearReconnectTimeout() {
-      if (!reconnectTimeoutRef.current) {
-        return;
-      }
-
-      clearTimeout(reconnectTimeoutRef.current);
-      reconnectTimeoutRef.current = null;
-    }
-
-    async function removeActiveChannel() {
-      clearReconnectTimeout();
-
-      if (!activeChannelRef.current) {
-        return;
-      }
-
-      const channel = activeChannelRef.current;
-      activeChannelRef.current = null;
-      await supabase.removeChannel(channel);
-    }
-
-    async function setRealtimeAuth(accessToken?: string | null) {
-      latestAccessTokenRef.current = accessToken ?? null;
-
-      if (!accessToken) {
-        return;
-      }
-
-      await supabase.realtime.setAuth(accessToken);
-    }
-
-    function scheduleReconnect() {
-      if (disposed || reconnectTimeoutRef.current) {
-        return;
-      }
-
-      reconnectTimeoutRef.current = setTimeout(() => {
-        reconnectTimeoutRef.current = null;
-
-        if (disposed) {
-          return;
-        }
-
-        void ensureChannel(latestAccessTokenRef.current);
-      }, 750);
-    }
-
-    async function ensureChannel(accessToken?: string | null) {
-      if (disposed) {
-        return;
-      }
-
-      await setRealtimeAuth(accessToken);
-
-      if (disposed || activeChannelRef.current) {
-        return;
-      }
-
-      const channel = supabase.channel(notificationChannelTopic(recipientId), {
-        config: { private: true },
-      });
-
-      activeChannelRef.current = channel;
-
-      channel
-        .on("broadcast", { event: "notification.created" }, (payload) => {
-          const envelope = readRealtimeEnvelope(payload);
-
-          if (!envelope?.notification) {
-            void queryClient.invalidateQueries({
-              queryKey: notificationsUnreadCountKey,
-              exact: true,
-            });
-            void queryClient.invalidateQueries({
-              queryKey: listKey,
-              exact: true,
-            });
-            return;
-          }
-
-          applyIncomingNotification(envelope.notification);
-        })
-        .subscribe((status) => {
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            void removeActiveChannel().then(() => {
-              scheduleReconnect();
-            });
-          }
-        });
-    }
-
-    void supabase.auth.getSession().then(({ data }) => {
-      if (disposed) {
-        return;
-      }
-
-      void ensureChannel(data.session?.access_token);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (disposed) {
-        return;
-      }
-
-      if (session?.access_token) {
-        void ensureChannel(session.access_token);
-        return;
-      }
-
-      latestAccessTokenRef.current = null;
-      void removeActiveChannel();
-    });
-
-    return () => {
-      disposed = true;
-      clearReconnectTimeout();
-      subscription.unsubscribe();
-      void removeActiveChannel();
-    };
-  }, [
-    getCachedNotificationLists,
-    listKey,
-    patchAllNotificationLists,
-    queryClient,
-    subscribe,
-    supabase,
-    userId,
-  ]);
 
   return {
     notifications: notificationsQuery.data ?? initialNotifications,

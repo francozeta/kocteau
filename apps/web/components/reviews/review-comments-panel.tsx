@@ -35,6 +35,7 @@ type ReviewCommentsPanelProps = {
   hideForm?: boolean;
   autoFocusComposer?: boolean;
   replyTarget?: string | null;
+  returnPath?: string;
   anchorId?: string;
   composerId?: string;
 };
@@ -55,9 +56,12 @@ export default function ReviewCommentsPanel({
   hideForm = false,
   autoFocusComposer = false,
   replyTarget = null,
+  returnPath,
   anchorId,
   composerId,
 }: ReviewCommentsPanelProps) {
+  const isInline = variant === "inline";
+  const [linkedReply, setLinkedReply] = useState("");
   const [body, setBody] = useState("");
   const [composerIsMultiline, setComposerIsMultiline] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -73,7 +77,7 @@ export default function ReviewCommentsPanel({
   } = useReviewComments({
     reviewId,
     initialCount,
-    enabled: true,
+    enabled: !isInline || isAuthenticated || initialCount > 0 || Boolean(linkedReply),
     viewer: viewer
       ? {
           id: viewer.id,
@@ -85,7 +89,6 @@ export default function ReviewCommentsPanel({
   });
 
   const trimmedBody = useMemo(() => body.trim(), [body]);
-  const isInline = variant === "inline";
   const shouldReduceMotion = useReducedMotion();
   const replyPlaceholder = replyTarget ? `Reply to @${replyTarget}...` : "Reply to this review...";
 
@@ -136,6 +139,23 @@ export default function ReviewCommentsPanel({
       observer.disconnect();
     };
   }, [body, isAuthenticated]);
+
+  useEffect(() => {
+    if (!isInline) return;
+    function followReply() {
+      const id = window.location.hash.slice(1);
+      setLinkedReply(id.startsWith("comment-") ? id : "");
+    }
+    followReply();
+    window.addEventListener("hashchange", followReply);
+    return () => window.removeEventListener("hashchange", followReply);
+  }, [isInline]);
+
+  const hasLinkedReply = Boolean(linkedReply) &&
+    comments.some((comment) => `comment-${comment.id}` === linkedReply);
+  useEffect(() => {
+    if (hasLinkedReply) document.getElementById(linkedReply)?.scrollIntoView({ block: "center" });
+  }, [hasLinkedReply, linkedReply]);
 
   async function handleSubmit() {
     if (!trimmedBody) {
@@ -370,7 +390,7 @@ export default function ReviewCommentsPanel({
         ) : null}
       </div>
       <div className="flex gap-2">
-        <Link href={`/login?next=${encodeURIComponent(`/review/${reviewId}`)}`}>
+        <Link href={`/login?next=${encodeURIComponent(returnPath ?? `/review/${reviewId}`)}`}>
           <Button size="sm" className={cn(isInline && "h-8 rounded-full px-4")}>Log in</Button>
         </Link>
         {!isInline ? (

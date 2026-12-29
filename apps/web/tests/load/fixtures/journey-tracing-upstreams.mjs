@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture() {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -32,7 +32,7 @@ export async function startJourneyFixture() {
     display_name: "Fixture listener",
     avatar_url: null,
   };
-  const reviews = Array.from({ length: 14 }, (_, index) => {
+  const reviews = Array.from({ length: reviewCount }, (_, index) => {
     const prefix = (index + 1).toString(16).padStart(8, "0");
     return {
       id: prefix + "-1234-4000-8000-000000000001",
@@ -89,23 +89,22 @@ export async function startJourneyFixture() {
   };
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsignedToken =
-    encode({ alg: "HS256", typ: "JWT" }) +
-    "." +
-    encode({
-      sub: author.id,
+  const secondUser = { ...authUser, id: "50000000-1234-4000-8000-000000000001" };
+  function signAccessToken(user) {
+    const unsignedToken = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({
+      sub: user.id,
       aud: "authenticated",
       role: "authenticated",
       iss: "http://127.0.0.1:54321/auth/v1",
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-  const accessToken =
-    unsignedToken +
-    "." +
-    createHmac("sha256", "isolated-fixture-only")
-      .update(unsignedToken)
-      .digest("base64url");
+    return unsignedToken + "." + createHmac("sha256", "isolated-fixture-only").update(unsignedToken).digest("base64url");
+  }
+  const accessToken = signAccessToken(authUser);
+  const secondAccessToken = signAccessToken(secondUser);
+  const viewers = new Map([["Bearer " + accessToken, authUser]]);
+  if (secondViewer) viewers.set("Bearer " + secondAccessToken, secondUser);
   const profile = {
     ...author,
     created_at: "2026-10-25T00:00:00Z",
@@ -117,11 +116,13 @@ export async function startJourneyFixture() {
     onboarded: true,
     taste_onboarded: true,
   };
+  const secondProfile = { ...profile, id: secondUser.id, username: "second-listener", display_name: "Second listener" };
   const state = {
     fail: false,
-    authFailure: false,
     failTable: null,
     failRequest: null,
+    recommendedFeedFailures: [],
+    recommendedFeedPagination: false,
     failureStatus: 503,
     identityMode: "normal",
     extraEntities: [],
@@ -131,8 +132,12 @@ export async function startJourneyFixture() {
     bodyDelayMs: 0,
     reads: 0,
     readQueries: [],
+    providerRequests: [],
     starterTracks: [],
     viewerReads: 0,
+    authReads: 0,
+    authFailure: null,
+    authRefreshResponse: null,
     publicIdentityAuthViolations: 0,
     transactions: [],
     envelopeTypes: {},
@@ -141,19 +146,38 @@ export async function startJourneyFixture() {
     const url = new URL(req.url, "http://fixture.local");
     res.setHeader("Content-Type", "application/json");
     if (url.pathname.startsWith("/provider/")) {
-      res.end('{"data":[]}');
+      const path = url.pathname.slice("/provider".length);
+      state.providerRequests.push(path);
+      const response = providerResponse?.(path, url.searchParams);
+      if (response) {
+        if (response.delayMs) await delay(response.delayMs);
+        res.writeHead(response.status ?? 200).end(JSON.stringify(response.body));
+      } else {
+        res.end('{"data":[]}');
+      }
+      return;
+    }
+    const viewer = viewers.get(req.headers.authorization);
+    if (secondViewer && url.pathname === "/auth/v1/logout") {
+      res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
+      res.setHeader("Access-Control-Allow-Headers", "authorization, apikey, x-client-info, x-supabase-api-version, content-type");
+      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.writeHead(req.method === "OPTIONS" || viewer ? 204 : 401).end();
+      return;
+    }
+    if (url.pathname === "/auth/v1/token" && state.authRefreshResponse) {
+      res.end(JSON.stringify(state.authRefreshResponse));
       return;
     }
     if (url.pathname === "/auth/v1/user") {
+      state.authReads++;
       if (state.authFailure) {
-        res.writeHead(504).end(JSON.stringify({
-          code: "gateway_timeout",
-          message: "Isolated synthetic Auth outage",
-        }));
+        const {status, code} = state.authFailure;
+        res.writeHead(status).end(JSON.stringify({code, message:"Fixture auth unavailable"}));
         return;
       }
-      if (req.headers.authorization === "Bearer " + accessToken)
-        res.end(JSON.stringify(authUser));
+      if (viewer)
+        res.end(JSON.stringify(viewer));
       else
         res
           .writeHead(401)
@@ -167,7 +191,7 @@ export async function startJourneyFixture() {
     const table = url.pathname.split("/").at(-1);
     state.reads++;
     state.readQueries.push({ table, limit: url.searchParams.get("limit") });
-    const isViewer = req.headers.authorization === "Bearer " + accessToken;
+    const isViewer = Boolean(viewer);
     if (isViewer) state.viewerReads++;
     const identityTable = ["reviews", "entities", "artists"].includes(
       url.pathname.split("/").at(-1),
@@ -194,6 +218,31 @@ export async function startJourneyFixture() {
       return;
     }
 
+    if (recommendedFeed && table === "get_recommended_feed_bundle") {
+      const failure = state.recommendedFeedFailures.shift();
+      if (failure) {
+        res.writeHead(failure.status).end(JSON.stringify({
+          code: failure.code, message: "Isolated synthetic recommendation failure",
+        }));
+        return;
+      }
+      let page = reviews.slice(0, 8);
+      if (state.recommendedFeedPagination) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const params = JSON.parse(Buffer.concat(chunks).toString());
+        const start = params.p_cursor_id
+          ? reviews.findIndex((review) => review.id === params.p_cursor_id) + 1
+          : 0;
+        page = reviews.slice(start, start + params.p_limit + 1);
+      }
+      res.end(JSON.stringify(page.map((review) => ({
+        ...review, recommendation_score: 1, recommendation_reason: "popular_recent",
+        viewer_has_liked: viewer?.id === authUser.id,
+        viewer_has_bookmarked: false,
+      }))));
+      return;
+    }
     let rows =
       table === "reviews"
         ? reviews
@@ -202,7 +251,7 @@ export async function startJourneyFixture() {
           : table === "artists"
             ? [artist, ...state.extraArtists]
             : table === "profiles"
-              ? [profile, ...state.extraProfiles]
+              ? [profile, ...(secondViewer ? [secondProfile] : []), ...state.extraProfiles]
               : table === "starter_tracks"
                 ? state.starterTracks
                 : [];
@@ -213,6 +262,8 @@ export async function startJourneyFixture() {
       rows = rows.filter((x) => x.short_id.startsWith(prefix));
     }
     if (id) rows = rows.filter((x) => x.id === id.replace(/^eq\./, ""));
+    const authorId = url.searchParams.get("author_id");
+    if (authorId?.startsWith("eq.")) rows = rows.filter(row => row.author_id === authorId.slice(3));
     const username = url.searchParams.get("username");
     if (username)
       rows = rows.filter((row) => row.username === username.replace(/^eq\./, ""));
@@ -313,6 +364,7 @@ export async function startJourneyFixture() {
       artist,
       reviews,
       accessToken,
+      secondAccessToken,
       dsn: "http://public@127.0.0.1:" + collectorPort + "/1",
       close: async () => {
         for (const server of [origin, collector]) server.closeAllConnections();

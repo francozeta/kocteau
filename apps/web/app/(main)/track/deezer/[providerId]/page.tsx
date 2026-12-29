@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Music2 } from "@/components/ui/icons";
 import { notFound, permanentRedirect } from "next/navigation";
 import TrackPageHeaderBridge from "@/components/music/track-page-header-bridge";
 import TrackPageHero from "@/components/music/track-page-hero";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { getCurrentUserId } from "@/lib/auth/server";
 import { getDeezerTrack, isDeezerProviderId } from "@/lib/deezer";
 import { createPageMetadata, createTrackDescription } from "@/lib/metadata";
@@ -124,16 +122,6 @@ export default async function DeezerTrackResolverPage({
         isAuthenticated={Boolean(userId)}
         viewerReview={null}
       />
-
-      <Empty className="rounded-[1.45rem] border-border/28 bg-card/20 px-6 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] md:border-border/20 md:bg-card/18">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Music2 className="size-4" />
-          </EmptyMedia>
-          <EmptyTitle>No notes yet</EmptyTitle>
-          <EmptyDescription>This track is still waiting for the first review.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
     </section>
   );
 }

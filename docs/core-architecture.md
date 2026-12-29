@@ -16,7 +16,7 @@ New code must strengthen that loop or remove friction from it. A feature is not 
 | --- | --- |
 | `apps/web/app` | App Router pages, layouts, metadata, and `api` Route Handlers |
 | `apps/web/components`, `hooks`, `queries` | Product UI, interactions, and client query hooks |
-| `apps/web/lib` | Server queries, auth helpers, catalog, discovery, curation, analytics, and validation |
+| `apps/web/lib` | Server queries, auth helpers, catalog, discovery, curation and validation |
 | `apps/web/lib/supabase` | Browser/server/admin clients, environment readers, and generated database types |
 | `apps/web/proxy.ts` | Session refresh and route redirects; sensitive endpoints authorize independently |
 | `packages/config` | Shared theme and query defaults |
@@ -40,7 +40,8 @@ primitive layer.
 ISR. Its internal optional catch-all accepts only the bare `/home` URL, rejecting
 suffixes before origin reads. Builds do not fetch the landing's live reviews or
 Starter content; cold first requests still depend on their existing read policies.
-`/docs` renders selected repository Markdown as static, public contributor guides.
+Contributor docs remain repository-only; retired `/docs` URLs return 404 before
+application reads. The product help, legal pages, and changelog remain available.
 `/search` is the discovery canvas. Canonical public music routes use
 `/tracks/{slug}-{id}`, `/albums/{slug}-{id}`, and `/artists/{slug}-{id}`;
 reviews use `/reviews/{slug}-{id}`, profiles `/u/{username}`. Legacy singular
@@ -48,7 +49,7 @@ routes redirect, and Deezer resolver routes handle music without a Kocteau ID.
 Route helpers in `apps/web/lib/seo-routes.ts` own canonical path construction.
 
 `/login`, `/signup`, `/onboarding`, and `/onboarding/taste` implement the OTP/profile/
-taste loop. `/studio/starter`, `/studio/health`, and `/studio/curators` are private
+taste loop. `/studio/starter` and `/studio/curators` are private
 role-gated tools; an official badge is not permission to use them.
 
 Post-auth `next` paths are checked by `apps/web/lib/internal-path.ts` against browser URL
@@ -62,6 +63,19 @@ RLS and explicit grants define database access. Routes using the server-only adm
 client must check authorization before privileged work. A redirect or hidden control
 does not protect an API. Review and curation invariants stay in their existing
 transactional RPCs; provider data must preserve `(provider, provider_id, type)` identity.
+
+The catalog authority candidate uses a server-only write adapter for review
+publication and Library changes. The verified session supplies the actor; the
+client supplies only the chosen provider identity and its own content. Known
+entities reuse the UUID without a provider request or metadata update. For a
+missing entity, an explicit rolled-back RPC miss allows one verified provider
+lookup and one transactional retry; an uncertain response does not. Studio
+research uses the same materializer. Enrichment triggers own new work.
+The database gate removes the retired browser-callable writes and limits
+review edits to content columns. Attempt quotas have fixed database policy;
+separate committed-write counters protect the privileged RPCs without another
+network round trip. See [the migration workflow](./maintainers/supabase-workflow.md)
+for coordinated activation.
 
 Server-rendered pages use server queries for initial data. TanStack Query owns
 live/optimistic client interactions. Public catalog caches must not include viewer

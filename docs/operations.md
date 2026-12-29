@@ -120,7 +120,7 @@ supabase/seeds
 Current migration responsibilities:
 
 - base schema, RLS, explicit grants, storage policies, and core RPCs
-- recommendation v2 and inferred entity taste tags
+- recommendation v2 and historical inferred entity taste tags (new listener-to-entity inference retired)
 - editorial starter picks and curator RPCs
 - analytics events
 - creator perks
@@ -160,18 +160,7 @@ After deploying auth or recommendation changes:
 9. Complete taste onboarding if needed.
 10. Confirm `/` loads For You.
 11. Like, bookmark, and open comments from For You.
-12. Check Supabase for analytics events.
-
-Useful analytics check:
-
-```sql
-select event_type, source, count(*)
-from public.analytics_events
-group by event_type, source
-order by count(*) desc;
-```
-
-Before adding broad analytics instrumentation, update the signal contract in `docs/discovery-curation.md`. Events should stay product-specific and should not store email, IP address, user agent, or raw review text in metadata.
+12. Verify that the browser sends no behavioral analytics and the legacy event endpoint returns 204 without storing payloads.
 
 Useful recommendation health check:
 
@@ -235,33 +224,29 @@ when needed, and archives picks without deleting historical rows.
 Starter tags affect recommendations in two stages:
 
 1. `get_starter_tracks()` ranks starter picks against the viewer's onboarding taste.
-2. `sync_entity_tags_from_starter_track()` copies starter tags to `entity_preference_tags` when a user reviews that track. If a curator edits the starter tags later, stale `system` tags are removed while manual tags are preserved.
+2. The private, role-gated curator upsert can project non-default starter assertions into `entity_preference_tags`. Listener review creation/editing never writes global taste tags. Existing inferred, imported and manual rows are preserved; source defaults are quarantined rather than copied or removed. The private quarantine uses stable catalog provider/type/ID and tag slug/ID, and captures source edits and links monotonically; source removal or reimport cannot clear it. An explicit curator edit can still replace ordinary system projections.
 
-The feed presents these picks as a lightweight taste queue. Impressions, passes, review intent, and published reviews record `starter_impression`, `starter_pass`, `starter_review_cta`, and `starter_review_published` in analytics.
+### Signal write gate release and rollback
+
+Apply the approved SQL before the compatible web build. The old inference RPC
+remains callable but returns zero without accessing data; its old sync calls
+are denied and the legacy helper handles the denial without undoing a review.
+New servers make neither call. The existing curator upsert remains role-gated.
+Rollback only the application if necessary; never reinstall the legacy grant,
+replace either RPC with a historical implementation, or delete quarantine
+records. The historical starter patch is guarded. Read-side rank and historical
+tag quarantine are a separate change; preserving records is not proof of their
+musical validity.
 
 ## Recommendation Health Checks
 
-Use `supabase/scripts/maintenance/recommendation-health-checks.sql` to inspect aggregate For You and starter health from the Supabase SQL editor.
-
-Before changing `get_recommended_review_ids()`, run `supabase/scripts/maintenance/feed-tuning-baseline-snapshot.sql` and keep the aggregate output in the PR notes. Run the same script again 7-14 days after deployment before making another ranking change.
-
-Curators can use the internal route:
-
-```text
-/studio/health
-```
-
-That route reads the same kind of aggregate signal through `get_recommendation_health_snapshot()`. Apply `supabase/migrations/20260601180027_recommendation_health_rpc.sql` before deploying the route to production.
-
-These checks are read-only and should be interpreted directionally:
-
-- `fallback_rate` above 0 means For You is falling back to latest reviews.
-- Low review open rate by reason means a reason may be surfacing weak matches.
-- High starter pass rate means a curated pick may be mistagged, too repetitive, or not editorially useful.
-- Starter impressions without review CTAs may mean the pick is visible but not inviting.
-- Entity opens show which tracks become discovery destinations.
-
-Do not export raw analytics rows. Share only aggregate counts and rates.
+Use Cloudflare aggregate traffic, status, CPU and subrequest metrics for reliability.
+Historical `supabase/scripts/maintenance/recommendation-health-checks.sql` and
+`feed-tuning-baseline-snapshot.sql` remain read-only historical reports; new
+behavioral events are not collected. Do not interpret zero new events as zero
+listeners or as proof of recommendation quality. No raw analytics export.
+For musical quality, use the offline ranking evaluation plan and blind reviews.
+The former Health and Lab dashboards are retired; curator operations remain.
 
 If the full starter migration has already landed but a legacy environment needs only the starter tag/RPC patch, review `supabase/scripts/maintenance/starter-algorithm-signals-patch.sql`. It updates only the starter tag table and related RPC functions, so it takes fewer schema locks.
 
@@ -311,28 +296,12 @@ append-only table; a failed newer observation does not erase successful history.
 Only the service role can execute coordination and claim RPCs. No client role
 can access lease rows or observations directly.
 
-## Studio Gateway Context Rollout
+## Studio Context Retirement
 
-Apply `20260929024624_studio_editorial_proposals.sql` and
-`20260929152706_studio_proposal_three_sources.sql` using the authorized
-[migration workflow](./maintainers/supabase-workflow.md). Check remote history,
-permission grants, and generated types before deploying. The runtime and budget
-contract is in [Optional Gateway Context](./knowledge-layer.md#optional-gateway-context).
-
-1. Confirm signed-out and non-curator requests to the proposal routes are denied.
-2. Research a track through the current Studio flow and prepare optional context.
-   Reopening or repeating with the same sources must reuse the saved result.
-3. Inspect the cited signal and source links on desktop and mobile. Verify that
-   source changes make earlier context stale and that manually selected signals,
-   removed suggestions, notes, and the pick remain untouched.
-4. Check that missing Gateway access, exhausted allowance, invalid output, and
-   interrupted generation leave manual curation available. Test quota exhaustion
-   on a disposable database because failures count toward the shared allowance.
-
-For local development, use a server-only Gateway key or refresh Vercel OIDC with
-the CLI after linking the existing project. Back up local overrides before
-pulling environment files, which can replace them. Set
-`STUDIO_PROPOSALS_ENABLED=0` to disable new inference without losing history.
+Verify source research, manual signal edits, notes and normal publication on an
+isolated database. Legacy proposal endpoints must not query data or generate
+context. Keep historical rows and permissions intact. Before rolling back to an
+earlier build, ensure `STUDIO_PROPOSALS_ENABLED=0`; do not restore generation.
 
 For security-advisor follow-ups, use the read-only
 `supabase/scripts/maintenance/advisor-hardening-00-diagnostics.sql` and current

@@ -7,5 +7,10 @@
   ],
   "regions": [
     "gru1"
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "perf/publication-recovery": false
+    }
+  }
 }

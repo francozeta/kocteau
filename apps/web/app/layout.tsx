@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GeistSans } from "geist/font/sans";
 import localFont from "next/font/local";
@@ -10,6 +9,12 @@ import { cn } from "@/lib/utils";
 import { getMetadataBase } from "@/lib/metadata";
 import { buildSiteGraphJsonLd } from "@/lib/structured-data";
 import { documentThemeColors } from "@/lib/document-viewport";
+import { initialAssetRecoveryScript } from "@/lib/initial-asset-recovery";
+
+declare const __KOCTEAU_BUILD_COMMIT__: string | null;
+const assetRecoveryScript = initialAssetRecoveryScript(
+  typeof __KOCTEAU_BUILD_COMMIT__ === "undefined" ? null : __KOCTEAU_BUILD_COMMIT__,
+);
 
 const supabaseAssetOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const geistPixelSquare = localFont({
@@ -74,6 +79,9 @@ export default function RootLayout({
       className={cn(GeistSans.variable, geistPixelSquare.variable, "dark font-sans")}
     >
       <head>
+        {assetRecoveryScript ? (
+          <script dangerouslySetInnerHTML={{ __html: assetRecoveryScript }} suppressHydrationWarning />
+        ) : null}
         <link rel="preconnect" href="https://cdn-images.dzcdn.net" crossOrigin="" />
         <link rel="dns-prefetch" href="https://cdn-images.dzcdn.net" />
         {supabaseAssetOrigin ? (
@@ -86,8 +94,9 @@ export default function RootLayout({
       <body className={`${GeistSans.className} antialiased`}>
         <JsonLd data={buildSiteGraphJsonLd()} id="site-structured-data" />
         {children}
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" ? (
+          <SpeedInsights />
+        ) : null}
       </body>
     </html>
   );

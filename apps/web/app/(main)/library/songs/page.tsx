@@ -18,7 +18,7 @@ export default async function LibrarySongsPage() {
 
   if (!userId) redirect("/login?next=%2Flibrary%2Fsongs");
 
-  const { tracks } = await getViewerEntityLibraryItems(userId);
+  const { tracks } = await getViewerEntityLibraryItems(userId, "track");
   const items = tracks.flatMap((item) =>
     item.entity
       ? [

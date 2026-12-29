@@ -7,6 +7,15 @@
 
 BEGIN;
 
+-- Historical script. The authoritative write migration supersedes it.
+DO $$
+BEGIN
+  IF to_regprocedure('public.publish_catalog_review(uuid,text,public.entity_type,text,numeric,text,text,boolean,jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This historical maintenance script predates the catalog authority gate; do not run it.';
+  END IF;
+END;
+$$;
+
 CREATE TABLE IF NOT EXISTS public.entity_library_items (
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   entity_id uuid NOT NULL REFERENCES public.entities(id) ON DELETE CASCADE,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import SessionActionLink from "@/components/auth/session-action-link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   KocteauChevronLeftMediumIcon,
@@ -33,17 +33,6 @@ import { shareUrl } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/ui/sidebar";
 
-type HeaderProfile = {
-  id: string;
-  username: string;
-  avatar_url: string | null;
-  display_name: string | null;
-  bio: string | null;
-  spotify_url: string | null;
-  apple_music_url: string | null;
-  deezer_url: string | null;
-};
-
 function HamburgerIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -64,16 +53,16 @@ function HamburgerIcon({ className }: { className?: string }) {
 }
 
 export default function Header({
-  profile,
+  isAuthenticated,
 }: {
-  profile: HeaderProfile | null;
+  isAuthenticated: boolean;
 }) {
   const { toggleSidebar } = useSidebar();
   const pathname = usePathname();
   const router = useRouter();
   const [detailActionsOpen, setDetailActionsOpen] = useState(false);
-  const { detailHeader } = useRouteHeader();
-  const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+\/[^/]+$/.test(pathname);
+  const { detailHeader, setFeedSlot, setAlbumSlot } = useRouteHeader();
+  const isMobileReviewRoute = /^\/review\/[^/]+$/.test(pathname) || /^\/reviews\/[^/]+(?:\/[^/]+)?$/.test(pathname);
   const isTrackDetailRoute =
     /^\/track\/[^/]+$/.test(pathname) ||
     /^\/tracks\/[^/]+\/[^/]+$/.test(pathname) ||
@@ -81,6 +70,7 @@ export default function Header({
   const isProfileDetailRoute = /^\/u\/[^/]+$/.test(pathname);
   const shouldUseContextualHeader = isTrackDetailRoute || isProfileDetailRoute || isMobileReviewRoute;
   const isSearchRoute = pathname.startsWith("/search");
+  const isAlbumRoute = /^\/albums\/[^/]+$/.test(pathname) || /^\/album\/deezer\/[^/]+$/.test(pathname);
 
   const standardHeaderTitle = (() => {
     if (isTrackDetailRoute) {
@@ -139,14 +129,12 @@ export default function Header({
 
     router.push(
       isProfileDetailRoute
-        ? profile
-          ? "/"
-          : "/"
+        ? "/"
         : isMobileReviewRoute
           ? "/reviews"
           : "/search",
     );
-  }, [isMobileReviewRoute, isProfileDetailRoute, profile, router]);
+  }, [isMobileReviewRoute, isProfileDetailRoute, router]);
 
   const handleShareDetail = useCallback(async () => {
     if (typeof window === "undefined") {
@@ -170,13 +158,15 @@ export default function Header({
   const standardHeader = (
     <header className={cn(
       "pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:pointer-events-auto md:static md:inset-auto md:top-auto md:z-10 md:flex-none md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)]",
+      pathname === "/" && "kocteau-feed-header md:relative md:shadow-none",
       isSearchRoute && "md:shadow-none",
+      isAlbumRoute && "md:sticky md:top-0 md:z-20 md:bg-[var(--kocteau-shell)] lg:static lg:bg-transparent",
       isMobileReviewRoute && "max-md:hidden",
       shouldUseContextualHeader && "max-md:hidden",
     )}>
-      <ProgressiveMobileHeaderBlur />
+      {!isSearchRoute && <ProgressiveMobileHeaderBlur />}
 
-      <div className="group/search-header relative z-10 flex h-11 items-center justify-between gap-3 md:h-16 md:px-6">
+      <div className={cn("group/search-header relative z-10 flex h-11 items-center justify-between gap-3 md:h-16 md:px-6", isSearchRoute && "md:h-28 md:items-start md:pt-4 md:max-lg:pr-2.5")}>
         <div className="relative z-10 flex items-center gap-2 max-md:group-has-[[data-kocteau-search-mobile-header-slot]:not(:empty)]/search-header:invisible">
           <Button
             type="button"
@@ -190,23 +180,37 @@ export default function Header({
           </Button>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 hidden -translate-y-1/2 md:block md:px-7 xl:px-8">
-          <div className={cn("mx-auto flex w-full max-w-[76rem] items-center", isSearchRoute && !profile && "pe-20")}>
-            {isSearchRoute ? (
-              <div className="flex w-full min-w-0 items-center gap-2">
-                <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto w-12 shrink-0 lg:w-24 lg:has-[[data-selected-music-card]]:w-52 xl:has-[[data-selected-music-card]]:w-60" />
-                <div data-kocteau-search-header-slot className="pointer-events-auto min-w-0 max-w-[21rem] flex-1" />
-                <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto hidden shrink-0 empty:hidden lg:block" />
+        {pathname === "/" ? (
+          <div ref={setFeedSlot} className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        ) : isSearchRoute ? (
+          <div className="pointer-events-none absolute inset-x-0 top-3 hidden md:block md:px-28 md:max-lg:pl-6">
+            <div className="mx-auto w-full max-w-2xl">
+              <div data-kocteau-search-header-slot className="pointer-events-auto h-11 w-full min-w-0 rounded-full bg-[var(--kocteau-surface-control)] p-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring/70" />
+              <div className="mt-1 flex h-11 min-w-0 items-center gap-2">
+                <div data-kocteau-search-desktop-identity-slot className="pointer-events-auto min-w-0 empty:hidden has-[[data-selected-music-card]]:flex-1" />
+                <div data-kocteau-search-desktop-filters-slot className="pointer-events-auto min-w-0 empty:hidden" />
                 <div data-kocteau-search-desktop-actions-slot className="pointer-events-auto shrink-0 empty:hidden" />
-                <div data-kocteau-search-desktop-options-slot className="pointer-events-auto shrink-0 lg:hidden" />
+                <div data-kocteau-search-desktop-options-slot className="pointer-events-auto ml-auto shrink-0 empty:hidden" />
               </div>
-            ) : (
+            </div>
+          </div>
+        ) : (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 hidden -translate-y-1/2 md:block md:px-7 xl:px-8">
+            <div className="mx-auto flex w-full max-w-[76rem] items-center">
               <span className="truncate font-pixel text-[0.82rem] font-medium tracking-[-0.012em] text-foreground/92">
                 {standardHeaderTitle}
               </span>
-            )}
+            </div>
           </div>
-        </div>
+        )}
+
+        {isAlbumRoute ? (
+          <div
+            ref={setAlbumSlot}
+            data-kocteau-album-header-slot
+            className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
+          />
+        ) : null}
 
         {isSearchRoute ? (
           <div
@@ -291,21 +295,7 @@ export default function Header({
             </div>
           ) : null}
 
-          {profile ? null : (
-            <Button
-              asChild
-              variant={isSearchRoute ? "secondary" : "default"}
-              size="sm"
-              className={cn(
-                "pointer-events-auto h-8 rounded-full px-2.5 text-[12px] font-medium shadow-none transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] sm:px-3 sm:text-[13px]",
-                isSearchRoute && "border-0 bg-[var(--kocteau-surface-control)] text-foreground/80 hover:bg-[var(--kocteau-surface-control-hover)] hover:text-foreground",
-              )}
-            >
-              <Link href="/login">
-                Log in
-              </Link>
-            </Button>
-          )}
+          {isAuthenticated ? null : <SessionActionLink className="pointer-events-auto" />}
         </div>
       </div>
     </header>
@@ -315,7 +305,7 @@ export default function Header({
     return (
       <>
         <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] md:hidden">
-          <ProgressiveMobileHeaderBlur />
+          <ProgressiveMobileHeaderBlur compact={isProfileDetailRoute} />
 
           <div className="relative z-10 flex h-11 items-center justify-between gap-3">
             <button

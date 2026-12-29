@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { getOrCreateLoader } from "@/lib/queries/cache-loader";
-import { canonicalRouteTag } from "@/lib/queries/canonical-cache";
+import { createCanonicalReader } from "@/lib/queries/canonical-cache";
 import { normalizeRelation } from "@/lib/queries/normalize-relation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -14,8 +14,9 @@ import {
 } from "@/lib/reviews/entity-pagination";
 import { buildReviewHydrationSelect } from "@/lib/queries/review-hydration";
 import { getViewerReviewCollectionState } from "@/lib/queries/viewer";
+import { countCatalogRead } from "@/lib/runtime/catalog-measurement";
 import { measureServerTask } from "@/lib/perf";
-import { isFullUuid, isShortUuidPrefix } from "@/lib/seo-routes";
+import { isFullUuid } from "@/lib/seo-routes";
 import type {
   ReviewCardAuthor,
   ReviewCardData,
@@ -68,7 +69,6 @@ export type EntityReview = {
 
 export type TrackPagePublicBundle = {
   entity: EntityPage;
-  tags: EntityTasteTag[];
   reviews: EntityReview[];
   reviewSummary: EntityReviewSummary;
   nextReviewCursor: string | null;
@@ -90,8 +90,6 @@ function getHydratedAuthorId(author: EntityReview["author"]) {
   return author?.id ?? null;
 }
 
-const entityPageLoaders = new Map<string, () => Promise<EntityPage | null>>();
-const entityRouteLoaders = new Map<string, () => Promise<EntityPage | null>>();
 const entityPageByProviderLoaders = new Map<string, () => Promise<EntityPage | null>>();
 const entityByProviderLoaders = new Map<string, () => Promise<ExistingEntity | null>>();
 const entityReviewLoaders = new Map<string, () => Promise<EntityReviewsPage>>();
@@ -124,125 +122,30 @@ function logEntitiesQueryError(
   });
 }
 
+export const getEntityPageByRouteId = createCanonicalReader<EntityPage>(
+  "entity",
+  (key) => measureServerTask("getEntityPageByRouteId", async () => {
+    const query = supabasePublic().from("entities").select(entityPageSelect).limit(2);
+    const { data, error } = await (key.length === 8
+      ? query.like("short_id", `${key}%`) : query.eq("short_id", key)).returns<EntityPage[]>();
+    if (error) throw error;
+    return data ?? [];
+  }, { routeId: key }),
+);
+
 export async function getEntityPageById(
   rawId: string,
   { throwOnError = false }: { throwOnError?: boolean } = {},
 ) {
-  const entityId = rawId.toLowerCase();
-  const loader = getOrCreateLoader(
-    entityPageLoaders,
-    ["entity-page", entityId],
-    () =>
-      unstable_cache(
-        async () =>
-          measureServerTask(
-            "getEntityPageById",
-            async () => {
-              const supabase = supabasePublic();
-
-              const { data, error } = await supabase
-                .from("entities")
-                .select(entityPageSelect)
-                .eq("id", entityId)
-                .maybeSingle<EntityPage>();
-
-              if (error) {
-                throw error;
-              }
-
-              return data;
-            },
-            { entityId },
-          ),
-        ["entity-page", entityId],
-        {
-          revalidate: entityLookupRevalidateSeconds,
-          tags: ["entities", `entity:${entityId}`],
-        },
-      ),
-  );
-
+  if (!isFullUuid(rawId)) return null;
   try {
-    return await loader();
+    return await getEntityPageByRouteId(rawId);
   } catch (error) {
-    logEntitiesQueryError(
-      "getEntityPageById",
-      error as { code?: string; message?: string; details?: string; hint?: string },
-      { entityId },
-    );
+    logEntitiesQueryError("getEntityPageById", error as { code?: string; message?: string }, { entityId: rawId.toLowerCase() });
     if (throwOnError) throw error;
     return null;
   }
 }
-
-export const getEntityPageByRouteId = cache(
-  async function getEntityPageByRouteId(routeId: string) {
-    if (isFullUuid(routeId)) {
-      return getEntityPageById(routeId.toLowerCase(), { throwOnError: true });
-    }
-
-    if (!isShortUuidPrefix(routeId)) {
-      return null;
-    }
-
-    const normalizedRouteId = routeId.toLowerCase();
-
-    const loader = getOrCreateLoader(
-      entityRouteLoaders,
-      ["entity-route-v1", normalizedRouteId],
-      () =>
-        unstable_cache(
-          () =>
-            measureServerTask(
-              "getEntityPageByRouteId",
-              async () => {
-                const supabase = supabasePublic();
-                let query = supabase
-                  .from("entities")
-                  .select(entityPageSelect)
-                  .limit(2);
-
-                query =
-                  normalizedRouteId.length === 8
-                    ? query.like("short_id", `${normalizedRouteId}%`)
-                    : query.eq("short_id", normalizedRouteId);
-
-                const { data, error } = await query.returns<EntityPage[]>();
-
-                if (error) {
-                  logEntitiesQueryError("getEntityPageByRouteId", error, {
-                    routeId: normalizedRouteId,
-                  });
-                  throw error;
-                }
-
-                if ((data?.length ?? 0) !== 1) {
-                  if ((data?.length ?? 0) > 1) {
-                    console.warn(
-                      "[entities.getEntityPageByRouteId] ambiguous route id",
-                      {
-                        routeId: normalizedRouteId,
-                      },
-                    );
-                  }
-
-                  return null;
-                }
-
-                return data?.[0] ?? null;
-              },
-              { routeId: normalizedRouteId },
-            ),
-          ["entity-route-v1", normalizedRouteId],
-          {
-            revalidate: 60,
-            tags: [canonicalRouteTag("entity", normalizedRouteId)],
-          },
-        ),
-    );
-    return loader();
-  },
-);
 
 export const getEntityPageByProvider = cache(async function getEntityPageByProvider(
   provider: string,
@@ -349,6 +252,7 @@ export async function findEntityByProvider(
 }
 
 export async function getEntityReviewsPage(entityId: string, after: string | null = null) {
+  countCatalogRead("trackDataCacheRead");
   const cursor = decodeEntityReviewCursor(after);
   if (after && !cursor) throw new Error("Invalid review cursor");
 
@@ -359,6 +263,7 @@ export async function getEntityReviewsPage(entityId: string, after: string | nul
       unstable_cache(
         async () => {
           const supabase = supabasePublic();
+          countCatalogRead("trackDataCacheFill");
           let query = supabase
             .from("reviews")
             .select(buildReviewHydrationSelect("all", { includeAuthor: true, includePinned: true }))
@@ -390,11 +295,13 @@ export async function getEntityReviewsPage(entityId: string, after: string | nul
 }
 
 export const getEntityReviewSummary = cache(async function getEntityReviewSummary(entityId: string): Promise<EntityReviewSummary> {
+  countCatalogRead("trackDataCacheRead");
   return getOrCreateLoader(
     entityReviewSummaryLoaders,
     ["entity-review-summary", entityId],
     () => unstable_cache(
       async () => {
+        countCatalogRead("trackDataCacheFill");
         const { data, error } = await supabasePublic().rpc("get_entity_review_summary", {
           p_entity_id: entityId,
         }).single();
@@ -410,67 +317,94 @@ export const getEntityReviewSummary = cache(async function getEntityReviewSummar
   )();
 });
 
+export const getTrackDiscussion = cache(async function getTrackDiscussion(entityId: string, after: string | null) {
+  const pagePromise = getEntityReviewsPage(entityId, after);
+  if (after) {
+    const [page, reviewSummary] = await Promise.all([pagePromise, getEntityReviewSummary(entityId)]);
+    return { ...page, reviewSummary };
+  }
+
+  const page = await pagePromise;
+  if (page.nextCursor) return { ...page, reviewSummary: await getEntityReviewSummary(entityId) };
+
+  const ratings = page.reviews.flatMap(({ rating }) => rating == null ? [] : [rating]);
+  return {
+    ...page,
+    reviewSummary: {
+      reviewCount: page.reviews.length,
+      averageRating: ratings.length ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length : null,
+    },
+  };
+});
+
+function loadEntityTasteTags(entityId: string) {
+  return measureServerTask(
+    "getEntityTasteTags",
+    async () => {
+      countCatalogRead("trackDataCacheFill");
+      const supabase = supabasePublic();
+
+      type EntityPreferenceTagRow = {
+        source: string;
+        weight: number;
+        preference_tags: {
+          id: string;
+          kind: EntityTasteTag["kind"];
+          slug: string;
+          label: string;
+        } | null;
+      };
+
+      const { data, error } = await supabase
+        .from("entity_preference_tags")
+        .select(
+          `
+            source,
+            weight,
+            preference_tags (
+              id,
+              kind,
+              slug,
+              label
+            )
+          `,
+        )
+        .eq("entity_id", entityId)
+        .eq("source", "manual")
+        .order("tag_id", { ascending: true })
+        .returns<EntityPreferenceTagRow[]>();
+
+      if (error) throw error;
+
+      return (data ?? []).flatMap((row) =>
+        row.preference_tags && row.source === "manual"
+          ? [
+              {
+                id: row.preference_tags.id,
+                kind: row.preference_tags.kind,
+                slug: row.preference_tags.slug,
+                label: row.preference_tags.label,
+                source: row.source,
+                weight: 1,
+              },
+            ]
+          : [],
+      );
+    },
+    { entityId },
+  );
+}
+
 export async function getEntityTasteTags(entityId: string) {
+  countCatalogRead("trackDataCacheRead");
   const loader = getOrCreateLoader(
     entityTasteTagLoaders,
     ["entity-taste-tags", entityId],
     () =>
       unstable_cache(
-        async () =>
-          measureServerTask(
-            "getEntityTasteTags",
-            async () => {
-              const supabase = supabasePublic();
-
-              type EntityPreferenceTagRow = {
-                source: string;
-                weight: number;
-                preference_tags: {
-                  id: string;
-                  kind: EntityTasteTag["kind"];
-                  slug: string;
-                  label: string;
-                } | null;
-              };
-
-              const { data, error } = await supabase
-                .from("entity_preference_tags")
-                .select(
-                  `
-                    source,
-                    weight,
-                    preference_tags (
-                      id,
-                      kind,
-                      slug,
-                      label
-                    )
-                  `,
-                )
-                .eq("entity_id", entityId)
-                .order("weight", { ascending: false })
-                .returns<EntityPreferenceTagRow[]>();
-
-              if (error) throw error;
-
-              return (data ?? []).flatMap((row) =>
-                row.preference_tags
-                  ? [
-                      {
-                        id: row.preference_tags.id,
-                        kind: row.preference_tags.kind,
-                        slug: row.preference_tags.slug,
-                        label: row.preference_tags.label,
-                        source: row.source,
-                        weight: row.weight,
-                      },
-                    ]
-                  : [],
-              );
-            },
-            { entityId },
-          ),
-        ["entity-taste-tags", entityId],
+        // Share the tagged entry between the initial page and Music map route.
+        loadEntityTasteTags.bind(null, entityId),
+        ["entity-taste-tags", "v3", entityId],
         {
           revalidate: 120,
           tags: ["entities", `entity:${entityId}`, `entity:${entityId}:taste-tags`],
@@ -495,14 +429,12 @@ export const getTrackPublicBundle = cache(async function getTrackPublicBundle(
   reviewsAfter: string | null = null,
 ) {
   const entityId = typeof entityOrId === "string" ? entityOrId : entityOrId.id;
-  const [entity, page, tags, reviewSummary] = await measureServerTask(
+  const [entity, discussion] = await measureServerTask(
     "getTrackPublicBundle",
     async () =>
       Promise.all([
         typeof entityOrId === "string" ? getEntityPageById(entityId) : entityOrId,
-        getEntityReviewsPage(entityId, reviewsAfter),
-        getEntityTasteTags(entityId),
-        getEntityReviewSummary(entityId),
+        getTrackDiscussion(entityId, reviewsAfter),
       ]),
     { entityId },
   );
@@ -513,10 +445,9 @@ export const getTrackPublicBundle = cache(async function getTrackPublicBundle(
 
   return {
     entity,
-    tags,
-    reviews: page.reviews,
-    nextReviewCursor: page.nextCursor,
-    reviewSummary,
+    reviews: discussion.reviews,
+    nextReviewCursor: discussion.nextCursor,
+    reviewSummary: discussion.reviewSummary,
   } satisfies TrackPagePublicBundle;
 });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewStack } from "./review-layout";
 import { useQuery } from "@tanstack/react-query";
 import { SavedReviewCard } from "@/components/reviews/review-route-cards";
 import {
@@ -33,7 +34,7 @@ export default function SavedReviewsList({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className={reviewStack}>
       {savedReviews.map((savedReview) => {
         if (!savedReview.review) {
           return null;

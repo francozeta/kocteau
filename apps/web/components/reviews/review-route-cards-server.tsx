@@ -1,3 +1,4 @@
+import { reviewListDisplay } from "./review-layout";
 import type { ComponentPropsWithoutRef } from "react";
 import Link from "next/link";
 import type { EditReviewDialogSeed } from "@/components/reviews/edit-review-dialog";
@@ -48,23 +49,9 @@ type ReviewCardRouteProps = {
 };
 
 type FeedReviewCardProps = ReviewCardRouteProps & {
-  featured?: boolean;
+  imagePriority?: boolean;
   showInteractionBar?: boolean;
 };
-
-type ProfileReviewCardProps = ReviewCardRouteProps & {
-  featured?: boolean;
-};
-
-function buildFeedReviewCardDisplay(
-  featured = false,
-): ReviewCardDisplayOptions {
-  return {
-    featured,
-    bodyClampLines: 4,
-    entityMode: "cover",
-  };
-}
 
 function buildTrackReviewCardDisplay(): ReviewCardDisplayOptions {
   return {
@@ -93,14 +80,11 @@ function getReviewLinkLabel(
   return `Open ${subject} by ${getAuthorLabel(author)}`;
 }
 
-function LinkedAuthorName({ author }: { author: ReviewCardAuthor | null | undefined }) {
-  if (!author) {
-    return null;
-  }
-
+function LinkedAuthorName({ author }: { author: ReviewCardAuthor }) {
   return (
     <Link
       href={`/u/${author.username}`}
+      prefetch={false}
       data-prevent-review-link="true"
       className="relative z-[2] text-xs font-medium text-foreground transition-colors hover:underline sm:text-sm"
     >
@@ -160,7 +144,7 @@ function LinkedEntitySummary({
 
   return (
     <div data-prevent-review-link="true" className="relative z-[2]">
-      <Link href={buildEntityCanonicalPath(entity)} className="block">
+      <Link href={buildEntityCanonicalPath(entity)} prefetch={false} className="block">
         <ReviewCardEntitySummary
           entity={entity}
           mode={mode}
@@ -187,7 +171,7 @@ function LinkedEntityCover({
 
   return (
     <div data-prevent-review-link="true" className="relative z-[2]">
-      <Link href={buildEntityCanonicalPath(entity)} className="block">
+      <Link href={buildEntityCanonicalPath(entity)} prefetch={false} className="block">
         <ReviewCardEntityCover entity={entity} priority={priority} />
       </Link>
     </div>
@@ -204,7 +188,7 @@ async function RoutedReviewCardServer({
 }: RoutedReviewCardProps) {
   const { entityMode = "full" } = display ?? {};
   const entityHeadingLevel = display?.entityHeadingLevel;
-  const entityPriority = Boolean(display?.featured || display?.imagePriority);
+  const entityPriority = Boolean(display?.imagePriority);
   const copyTone = getReviewCardCopyTone(review);
   const { isAuthenticated = false, canManage = false } = permissions ?? {};
   const canUseReviewMenus = isAuthenticated || canManage;
@@ -298,7 +282,7 @@ export async function FeedReviewCard({
   author = null,
   isAuthenticated = false,
   canManage = false,
-  featured = false,
+  imagePriority = false,
   showInteractionBar = true,
 }: FeedReviewCardProps) {
   return (
@@ -306,7 +290,7 @@ export async function FeedReviewCard({
       review={review}
       entity={entity}
       author={author}
-      display={buildFeedReviewCardDisplay(featured)}
+      display={reviewListDisplay(imagePriority)}
       behavior={{ showInteractionBar }}
       permissions={{ isAuthenticated, canManage }}
     />
@@ -326,25 +310,6 @@ export async function TrackReviewCard({
       entity={entity}
       author={author}
       display={buildTrackReviewCardDisplay()}
-      permissions={{ isAuthenticated, canManage }}
-    />
-  );
-}
-
-export async function ProfileReviewCard({
-  review,
-  entity,
-  author = null,
-  isAuthenticated = false,
-  canManage = false,
-  featured = false,
-}: ProfileReviewCardProps) {
-  return (
-    <RoutedReviewCardServer
-      review={review}
-      entity={entity}
-      author={author}
-      display={buildFeedReviewCardDisplay(featured)}
       permissions={{ isAuthenticated, canManage }}
     />
   );

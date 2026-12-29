@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/prefetch-link";
 
 const footerGroups = [
   {
@@ -13,7 +13,6 @@ const footerGroups = [
     links: [
       { label: "Help", href: "/help" },
       { label: "Changelog", href: "/help/changelog" },
-      { label: "Documentation", href: "/docs" },
       { label: "Accessibility", href: "/help/accessibility" },
     ],
   },
@@ -24,6 +23,7 @@ const footerGroups = [
       { label: "Apply to curate", href: "/curators" },
       { label: "GitHub", href: "https://github.com/francozeta/kocteau" },
       { label: "Discord", href: "https://discord.gg/FgrNjkPa8" },
+      { label: "Built by Franco Zeta", href: "https://francozeta.com/" },
     ],
   },
   {

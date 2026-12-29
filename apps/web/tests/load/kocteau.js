@@ -162,8 +162,7 @@ export function authenticatedFeedSurface() {
     "authenticated feed does not redirect to login": (result) =>
       !String(result.url).includes("/login"),
     "authenticated feed renders the selected For You view": (result) =>
-      isHtml(result) && normalizedText(result,
-        '.kocteau-feed-tabs a[aria-current="page"]') === "For You",
+      isHtml(result) && result.html('section[data-feed-view="for-you"]').size() === 1,
   });
   pause();
 }

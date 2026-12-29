@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Plus } from "@/components/ui/icons";
+import { Bookmark } from "@/components/ui/icons";
 import {
   type EntityLibraryState,
   getNextEntityLibraryState,
 } from "@/lib/library/entity-library";
 import { toastActionError, toastActionSuccess, toastAuthRequired } from "@/lib/feedback";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   entityLibraryKeys,
   mutateEntityLibraryItem,
@@ -76,32 +76,19 @@ export default function EntityLibraryActions({
     });
   }
 
+  const label = renderedState.library ? "Remove from library" : "Add to library";
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-center gap-2 md:justify-start",
-        className,
-      )}
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={handleToggle}
+      disabled={mutation.isPending}
+      aria-label={label}
+      title={label}
+      className={className}
     >
-      <button
-        type="button"
-        onClick={handleToggle}
-        disabled={mutation.isPending}
-        aria-pressed={renderedState.library}
-        className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.72rem] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60",
-          renderedState.library
-            ? "border-foreground/55 bg-foreground text-background"
-            : "border-border/24 bg-card/18 text-muted-foreground hover:border-border/45 hover:bg-card/30 hover:text-foreground",
-        )}
-      >
-        {renderedState.library ? (
-          <Bookmark className="size-3.5" aria-hidden="true" />
-        ) : (
-          <Plus className="size-3.5" aria-hidden="true" />
-        )}
-        <span>{renderedState.library ? "In library" : "Add to library"}</span>
-      </button>
-    </div>
+      <Bookmark className={renderedState.library ? "size-4 fill-current" : "size-4"} aria-hidden="true" />
+    </Button>
   );
 }

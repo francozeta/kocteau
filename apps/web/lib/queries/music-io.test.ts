@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import type { EntityPage, EntityTasteTag } from "./entities";
@@ -7,6 +8,7 @@ import type { DeezerTrackResult } from "../deezer";
 
 const calls: string[] = [];
 let retainTasteCache = false;
+let retainArtistCache = false;
 const tasteCache = new Map<string, unknown>();
 const requests: URL[] = [];
 const collectionRequests: string[][] = [];
@@ -40,9 +42,12 @@ const client = createClient("https://music.test", "sb_publishable_test", {
 });
 const stubs = {
   empty: {},
-  cache: { unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
+  cache: {
+    revalidateTag: () => { assert.fail("Read-only music queries must not invalidate cache tags"); },
+    unstable_cache: (run: () => Promise<unknown>, keys: string[]) => async () => {
     const key = JSON.stringify(keys);
-    const retain = retainTasteCache && keys[0] === "entity-taste-tags";
+    const retain = (retainTasteCache && keys[0] === "entity-taste-tags") ||
+      (retainArtistCache && keys[0] === "artist-route-v4");
     if (retain && tasteCache.has(key)) return tasteCache.get(key);
     const result = await run();
     if (retain) tasteCache.set(key, result);
@@ -57,10 +62,19 @@ const stubs = {
   } },
   tags: { getEntityTasteTags: () => { calls.push("tags"); return loadTags(); } },
   deezer: {
+    getDeezerArtist: async () => { calls.push("identity"); return null; },
+    getDeezerArtistAlbums: async () => { calls.push("albums"); return []; },
+    getDeezerArtistTopTracks: async () => { calls.push("top"); return []; },
+    getDeezerAlbum: async () => { calls.push("album"); return { artist_id: "10", artist_name: null }; },
+    getDeezerAlbumTracks: async (_album: unknown, artist: { name: string }, limit: number) => {
+      calls.push(artist.name, String(limit));
+      return [];
+    },
     getDeezerTrack: async () => {
       calls.push("catalog");
       return { artist_id: "10", artist_name: "Artist", artist_fan_count: 1000 };
     },
+    isDeezerProviderId: (value: string) => /^[1-9]\d{0,19}$/.test(value),
     getDeezerErrorDetails: () => ({ kind: "unavailable" }),
   },
   source: {
@@ -79,8 +93,10 @@ const modules = new Map([
   ["@/lib/deezer", "deezer"],
   ["@/lib/deezer-candidate-source", "source"],
 ]);
+let pages: typeof import("../catalog/page-data");
 let recommendations: typeof import("./track-recommendations");
 let entities: typeof import("./entities");
+let artists: typeof import("./artists");
 
 before(async () => {
   Object.defineProperty(globalThis, stubKey, { value: stubs, configurable: true });
@@ -93,17 +109,18 @@ before(async () => {
     },
     load(url, context, nextLoad) {
       if (!url.startsWith("music-test:")) return nextLoad(url, context);
-      const name = url.slice("music-test:".length);
       return {
-        format: "commonjs",
-        source: `module.exports = globalThis[Symbol.for("kocteau.music-io.test")][${JSON.stringify(name)}];`,
+        format: "module",
+        source: fixtureModuleSource("kocteau.music-io.test", stubs, url.slice("music-test:".length)),
         shortCircuit: true,
       };
     },
   });
   try {
+    pages = await import("../catalog/page-data");
     recommendations = await import("./track-recommendations");
     entities = await import("./entities");
+    artists = await import("./artists");
   } finally {
     hooks.deregister();
   }
@@ -111,6 +128,7 @@ before(async () => {
 after(() => { Reflect.deleteProperty(globalThis, stubKey); });
 beforeEach(() => {
   retainTasteCache = false;
+  retainArtistCache = false;
   tasteCache.clear();
   calls.length = 0;
   requests.length = 0;
@@ -209,15 +227,19 @@ const entity: EntityPage = {
 test("a resolved public entity avoids another entity query", async () => {
   const bundle = await entities.getTrackPublicBundle(entity);
   assert.equal(bundle?.entity, entity);
-  assert.deepEqual(calls.sort(), ["entity_preference_tags", "get_entity_review_summary", "reviews"]);
+  assert.deepEqual(calls.sort(), ["reviews"]);
 });
 
 test("id-only callers still load the public entity and preserve missing results", async () => {
-  queryRows = (table) => table === "entities" ? entity : [];
+  queryRows = (table, url) => {
+    if (table !== "entities") return [];
+    assert.equal(url.searchParams.get("short_id"), "eq.000000000000");
+    return [entity];
+  };
   const bundle = await entities.getTrackPublicBundle(entity.id);
   assert.deepEqual(bundle?.entity, entity);
-  assert.deepEqual(calls.sort(), ["entities", "entity_preference_tags", "get_entity_review_summary", "reviews"]);
-  queryRows = (table) => table === "entities" ? null : [];
+  assert.deepEqual(calls.sort(), ["entities", "reviews"]);
+  queryRows = (table) => table === "entities" ? [entity] : [];
   assert.equal(await entities.getTrackPublicBundle("00000000-0000-4000-8000-000000000002"), null);
 });
 
@@ -339,11 +361,13 @@ test("a failed taste-tag lookup does not cache its empty fallback", async (t) =>
   ]);
   queryStatus = 200;
   queryRows = () => [{
-    source: "human", weight: 1,
+    source: "manual", weight: 2.8,
     preference_tags: { id: "dream-pop", kind: "genre", slug: "dream-pop", label: "Dream pop" },
   }];
   const recovered = await entities.getEntityTasteTags(id);
   assert.equal(recovered[0]?.label, "Dream pop");
+  assert.equal(recovered[0]?.weight, 1);
+  assert.equal(requests.at(-1)?.searchParams.get("source"), "eq.manual");
   assert.equal(calls.filter((call) => call === "entity_preference_tags").length, 2);
 });
 
@@ -362,4 +386,81 @@ test("canonical entity failures reject while optional ID reads retain their fall
   queryRows = () => [];
   assert.equal(await entities.getEntityPageByRouteId(shortId), null);
   assert.equal(await entities.getEntityPageByRouteId(id), null);
+});
+
+test("catalog pages reuse artist identity and preserve the missing picture fallback", async () => {
+  const artist = { provider: "deezer", provider_id: "10", name: "Artist", image_url: "cover" } as import("./artists").ArtistPage;
+  const complete = await pages.getArtistPageData(artist);
+  assert.equal(complete.artist.picture_url, "cover");
+  assert.deepEqual(calls.splice(0), ["albums", "top"]);
+  const missing = await pages.getArtistPageData({ ...artist, image_url: null });
+  assert.equal(missing.artist.name, artist.name);
+  assert.deepEqual(calls, ["identity", "albums", "top"]);
+});
+
+test("catalog pages keep local album credit and never send unrelated IDs to Deezer", async () => {
+  const album = { provider: "deezer", provider_id: "20", artist_name: "Local artist" } as EntityPage;
+  await pages.getAlbumPageData(album);
+  assert.deepEqual(calls.splice(0), ["album", "Local artist", "18"]);
+  await pages.getAlbumPageData({ ...album, provider: "other" });
+  await pages.getArtistPageData({ provider: "other" } as import("./artists").ArtistPage);
+  assert.deepEqual(calls, []);
+});
+
+test("artist short-id reads reuse a normalized persistent cache key", async () => {
+  retainArtistCache = true;
+  const artist = { id: "abcdef12-3456-4000-8000-000000000001", name: "Artist" };
+  queryRows = () => [artist];
+  assert.equal((await artists.getArtistPageByRouteId("abcdef123456"))?.id, artist.id);
+  assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.id, artist.id);
+  assert.equal((await artists.getArtistPageById(artist.id))?.id, artist.id);
+  assert.equal(await artists.getArtistPageById(artist.id.slice(0,-1)+"2"), null);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("short_id"), "eq.abcdef123456");
+});
+
+test("artist route cache never turns an origin error into a missing record", async (t) => {
+  retainArtistCache = true;
+  t.mock.method(console, "error", () => {});
+  queryStatus = 503;
+  queryRows = () => ({ code: "XX000", message: "unavailable" });
+  await assert.rejects(artists.getArtistPageByRouteId("abcdef123456"));
+  const failed = requests.length;
+  queryStatus = 200;
+  queryRows = () => [{ id: "abcdef12-3456-4000-8000-000000000001", name: "Artist" }];
+  assert.equal((await artists.getArtistPageByRouteId("ABCDEF123456"))?.name, "Artist");
+  assert.equal(requests.length, failed + 1);
+});
+
+test("canonical track local recommendations do not touch the provider", async () => {
+  const groups = await recommendations.getTrackRecommendations({
+    ...options, tags: [], includeRelatedCandidates: false, includeDeepCuts: false,
+    resolveLocalLinks: false,
+  });
+  assert.deepEqual(groups, []);
+  assert.deepEqual(calls, []);
+});
+
+test("a single joint selection reuses the confirmed artist or looks up the track once", async () => {
+  const input = { ...options, tags: [], contextArtist: { id: "10", name: "Artist", fan_count: null } };
+  await recommendations.getTrackRecommendations(input);
+  assert.deepEqual(calls, ["related", "deep-cut"]);
+  calls.length = 0;
+  await recommendations.getTrackRecommendations({ ...input, contextArtist: null });
+  assert.deepEqual(calls, ["catalog", "related", "deep-cut"]);
+});
+
+test("complete first-page summaries count reviews without counting null ratings in the average", async () => {
+  queryRows = () => [{ rating: 2.5 }, { rating: 4 }, { rating: null }];
+  const summary = (await entities.getTrackDiscussion(entity.id, null)).reviewSummary;
+  assert.deepEqual(summary, { reviewCount: 3, averageRating: 3.25 });
+  assert.deepEqual(calls, ["reviews"]);
+});
+
+test("a lookahead row retains the full-discussion summary RPC", async () => {
+  queryRows = () => Array.from({ length: 13 }, () => ({ rating: 4 }));
+  summaryResult = { review_count: 17, average_rating: 4.25 };
+  assert.deepEqual((await entities.getTrackDiscussion(entity.id, null)).reviewSummary,
+    { reviewCount: 17, averageRating: 4.25 });
+  assert.deepEqual(calls, ["reviews", "get_entity_review_summary"]);
 });

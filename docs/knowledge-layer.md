@@ -17,15 +17,34 @@ discovery application. Delivery and deployment status belong in `CURRENT.md`.
 | Background research | `catalog_enrichment_jobs`, claim/prepare RPCs, `lib/catalog/enrichment.ts`, protected `/api/cron/enrich-catalog` | Shared database lease for MusicBrainz and a worker execution budget; cron resumes interrupted work. |
 | Source evidence | `catalog_source_observations`, `lib/catalog/source-evidence.ts`, `source-normalization.ts` | Curator-only inspection through `/api/starter/research`; existing projected metadata has no reconstructed provenance. |
 | Studio selection | `components/studio/starter-studio-client.tsx`: Kocteau Search, Deezer Scout, responsive editor | Selecting a track starts research; supported signals populate a new or untagged draft without publishing it. |
-| Draft suggestions | `lib/catalog/signal-proposals.ts`, `signal-selection.ts` | Versioned, evidence-linked deterministic output; optional Gateway context is stored separately, while curator decisions are not yet durable. |
+| Draft suggestions | `lib/catalog/signal-proposals.ts`, `signal-selection.ts` | Versioned, evidence-linked deterministic output; curator decisions are not yet durable. |
 | Editorial vocabulary | `preference_tags` with genre, mood, scene, style, era, format | Suggest existing tag IDs with evidence references; do not create a parallel taxonomy. |
 | Editorial publication | `upsert_starter_track`, `starter_tracks`, `starter_track_tags`, `editorial_collections`, `editorial_collection_items` | Version proposals and decisions; add explicit destination selection and atomic acceptance. Current form uses `starter-picks`. |
 | Candidate decisions | `editorial_candidates`, candidate routes and helpers | The current Search/Scout editor does not provide an integrated candidate research queue. Reuse only matching concepts. |
 | Listener discovery | For You SQL ranking; Search catalog lanes and local evaluator; private library | These are existing baselines. Browser-local opens/revisits are not account-wide taste; saves do not yet train the canvas evaluator. |
-| Measurement | `analytics_events`, event validation, recommendation health | Add editorial outcome events with actual consumers; do not duplicate review/save rows or store raw searches by default. |
+| Measurement | Aggregate infrastructure metrics and offline evaluation | Behavioral events retired; no new per-user collection. |
 
 Paths above are relative to `apps/web` where applicable. Schema source lives in
 `supabase/migrations`; the presence of a migration does not prove cloud deployment.
+
+### Historical source provenance
+
+The signal write boundary records known playlist-default associations in the
+existing private catalog schema, keyed by provider/type/ID and tag slug/ID.
+New links and default edits append to it; deletion, deactivation, and reimport
+do not erase provenance. It does not create a public recommendation model or
+change historical tags. A source default with unavailable historical provenance
+is not retrospectively certified as musical knowledge.
+
+### Legacy signal read quarantine
+
+The dependent read candidate admits only manual entity-tag assertions at unit
+weight as editorial taste, not verified music facts. It excludes durable
+source-default records from both Starter RPCs even after source removal or
+reimport. For You derives explicit library intent from `entity_library_items`;
+review likes/bookmarks contribute to author affinity rather than song taste.
+Historical rows remain stored and verifiable. No public identity or provider
+call depends on this quarantine.
 
 ## Three Responsibilities
 
@@ -48,8 +67,7 @@ not the truth of a mood, genre, scene, or editorial recommendation.
 ### Editorial proposals
 
 The deterministic draft layer consumes an identity snapshot and stored source
-observations, then proposes a small set of existing vocabulary IDs. Optional
-Gateway synthesis can explain those signals and evidence gaps through the same boundary.
+observations, then proposes a small set of existing vocabulary IDs.
 Separate external assertions, derived interpretations, and human decisions.
 A provider tag may contain a mood or a style; it is not automatically a genre.
 
@@ -61,10 +79,7 @@ source; they must remain distinguishable from researched claims.
 
 Use strict structured output, validate referenced tags and evidence on the server,
 and allow uncertainty or an empty proposal. Missing context is preferable to an
-invented scene, relationship, or listening description. Keep synthesis optional,
-bounded by cost and time, and outside public page requests. Cache by identity,
-evidence revision, schema, and runtime configuration; never silently overwrite a
-curator's correction on retry.
+invented scene, relationship, or listening description. Never silently overwrite a curator's correction on retry.
 
 ### Recommendation and routing
 
@@ -75,6 +90,9 @@ with deterministic ranking and bounded browser-local memory.
 Editorial selections define useful entry points. Reviews, ratings, saves, follows,
 and intentional exploration determine a listener's path. Ignoring a cover is not
 a dislike, and saving a track is not the same action as bookmarking a review.
+A review author’s preferences never write a global music assertion. Keep historic
+inferred rows for auditing, but exclude them and imported defaults from R1
+knowledge evaluation. Source membership is curation, not an acoustic fact.
 Keep shared public candidate responses unpersonalized; account-specific ranking
 must not leak into a shared cache.
 
@@ -113,6 +131,15 @@ It has no direct browser access and no editorial approval semantics. Observation
 are normally removed with their parent job; proposal foreign keys prevent deleting
 referenced evidence or its parent job. Define retention before increasing collection volume.
 
+The track enrichment write path records a prior local recording projection under
+`lookup.priorProjection` before hydration or replacement can clear it. This
+snapshot is explicitly unverified, not an external source assertion, and never
+contributes to suggestions. Empty projections are omitted; retry snapshots may
+repeat and are subject to the observation history's existing retention. The
+track hydration and final entity projection use the read row revision to reject
+an intervening change; a rejected update uses the existing job retry path.
+No new source request, schema, or automatic backfill is introduced.
+
 Existing source rows are not backfilled as if their provenance were known. Normal
 refreshes collect new observations. A new starter pick also does not necessarily
 have an `entities` row: current starter upsert only syncs tags when that entity
@@ -150,39 +177,14 @@ transaction, reject obsolete proposals after identity changes, and make repeated
 acceptance idempotent. Current `upsert_starter_track` also publishes its collection;
 review that behavior before supporting destinations beyond `starter-picks`.
 
-## Optional Gateway Context
+## Retired Context Generation
 
-`Prepare context` is an explicit curator action after source research completes.
-The server reloads the selected Deezer identity, version-2 observations, and the
-deterministic signal proposal. The browser supplies only a validated track ID.
-The model receives neither personal notes nor listener activity. It may explain
-only proposed tag IDs with their own resolved observation references; its output
-never selects signals, writes notes, or publishes a pick. No call is made when
-deterministic research found no supported signal. Empty insights and uncertainty
-are valid for other drafts. Earlier results based on older research versions are
-stale and are not shown as current context.
-
-AI SDK structured output uses Vercel AI Gateway. The default model is
-`google/gemini-2.5-flash-lite`; `STUDIO_PROPOSAL_MODEL` can name another compatible
-low-cost model. The database reserves an ID before inference and stores the input
-snapshot, prompt version, model, result or failure, token usage, reported cost,
-and up to three referenced observations. Identical current inputs reuse a
-pending or completed result. Input, deterministic rules, model, or prompt changes
-create a new version. A failed attempt requires an explicit retry.
-
-The shared database allowance is 50 attempts per UTC month, including failures.
-Each call must pass an estimate below $0.02, model price ceilings, a 32 KB input
-limit, and a current-credit check. Generation is limited to 2,048 output tokens
-and 35 seconds with no SDK retry, tools, web search, or fallback model. This is
-an application allowance, not a team billing guarantee; configure a Gateway
-budget for an account spend limit. The application never buys or tops up credit.
-See [Gateway pricing](https://vercel.com/docs/ai-gateway/pricing) for current
-credit eligibility.
-
-`STUDIO_PROPOSALS_ENABLED=0` stops new calls while retaining history. Vercel can
-authenticate with OIDC; other environments use a server-only
-`AI_GATEWAY_API_KEY`. Missing access, exhausted credit, quota limits, invalid
-output, and provider failures leave manual curation available.
+Deterministic source research and signal suggestions remain available. The
+former optional context generator is not part of the application. Legacy GET
+returns an unavailable state and POST/ID lookups return 410, all private/no-store,
+with no inference or database access. Preserve historical proposal/observation
+rows and their access controls. Keep the legacy disable flag off if rolling back
+to an earlier build; do not re-enable inference during recovery.
 
 ## Research Runtime
 
@@ -192,11 +194,28 @@ authenticated curator-only POST when research is eligible; the browser supplies 
 a validated Deezer ID. The server resolves missing identity from Deezer, reuses
 the target job, and schedules a targeted claim after the response. Existing
 evidence is reused; reopening the editor does not reset failures or backoff.
-Completed jobs with older lookup versions receive one recorded pass. Version 2
-uses ISRC when available and checks recording title, full artist credit, duration,
-and live/edit/remix context. Ambiguous matches remain unresolved; search scores
-alone do not select a recording. No starter
-pick, collection membership, or taste tag is written by this route.
+Completed jobs with older lookup versions receive one recorded pass. Keep the
+version 2 refresh boundary: do not requeue all completed tracks for a stricter
+recording policy. New recording observations require a valid matching ISRC,
+normalized title, full returned artist credit, finite positive durations agreeing
+within five seconds, and no contradictory version context. Ambiguous or incomplete
+identity remains unresolved; no name-only request is made. Lookup identifiers
+are recorded under `lookup.recordingIdentity` and the returned ISRC and duration
+under `facts.matched_isrc` and `facts.matched_duration_seconds`. Only matching
+source evidence can support recording-derived suggestions; old observations and
+prior projections remain historical. A matched recording is not proof of a release
+edition or artistic affinity. Private track research retains bounded Deezer
+contributor IDs, names and roles as aligned arrays in the existing facts. Only
+a complete ordered Main credit with the canonical primary first and unique IDs
+and names can corroborate a combined MusicBrainz credit. Feature/unknown roles,
+ambiguous joins, malformed or conflicting credit lists abstain; omitted credits
+retain the existing exact single-credit matching path. The actual returned
+credit components and the lookup components are recorded separately and
+rechecked against the Deezer observation before suggesting recording signals.
+No cross-provider artist identity is asserted by a name alone. Public track
+responses, canonical artist display, and the number of upstream requests are
+unchanged. No starter pick, collection membership, or taste
+tag is written by this route.
 
 Studio and cron use the same claim RPC and MusicBrainz lease. The lease excludes
 concurrent source calls, expires after 30 seconds if a worker disappears, and
@@ -230,7 +249,7 @@ suggestions; manual additions, removals, and Clear survive late results and retr
 within the draft. Saving still uses the existing starter RPC. Draft output is
 derived from stored evidence, not a persisted acceptance/rejection audit.
 
-Gateway context is persisted, but cross-session correction history, destination selection,
+Historical context records are retained privately. Cross-session correction history, destination selection,
 and atomic proposal acceptance remain separate work. Their contracts are above; current delivery
 status is in [CURRENT.md](../CURRENT.md), not a second roadmap here.
 

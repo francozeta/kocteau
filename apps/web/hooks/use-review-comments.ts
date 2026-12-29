@@ -52,7 +52,8 @@ export function useReviewComments({
   const commentsQuery = useQuery({
     ...reviewCommentsQueryOptions(reviewId),
     enabled,
-    refetchOnMount: false,
+    refetchOnMount: true,
+    retry: false,
     refetchOnWindowFocus: false,
   });
 

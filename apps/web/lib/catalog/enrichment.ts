@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalog/musicbrainz";
 import {
   collectCatalogSource,
+  priorRecordingProjection,
   catalogResearchVersion,
   type CatalogLookup,
   type CatalogSourceObservation,
@@ -26,6 +27,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import { CatalogResearchDeferred, withMusicBrainzLease } from "./source-lease";
+import { isKnownRecordingDuration, normalizeIsrc, providerMainCreditNames } from "./recording-match";
 
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type EntityRow = Database["public"]["Tables"]["entities"]["Row"];
@@ -54,7 +56,7 @@ async function persistSourceObservation(job: CatalogJob, observation: CatalogSou
   }
 }
 
-function entityLookup(entity: EntityRow): CatalogLookup {
+function entityLookup(entity: EntityRow, preserveRecording = false): CatalogLookup {
   return {
     provider: entity.provider,
     providerId: entity.provider_id,
@@ -62,6 +64,8 @@ function entityLookup(entity: EntityRow): CatalogLookup {
     title: entity.title,
     artistName: entity.artist_name,
     researchVersion: catalogResearchVersion,
+    ...(preserveRecording && entity.type === "track"
+      ? { priorProjection: priorRecordingProjection(entity) } : {}),
   };
 }
 
@@ -196,6 +200,7 @@ async function hydrateTrackContext(entity: EntityRow, track: DeezerTrackResult) 
       deezer_url: track.deezer_url ?? entity.deezer_url,
     })
     .eq("id", entity.id)
+    .eq("updated_at", entity.updated_at)
     .select("*")
     .single();
 
@@ -253,8 +258,8 @@ async function hydrateEntityContext(job: CatalogJob, entity: EntityRow) {
     const track = await collectCatalogSource({
       source: "deezer",
       sourceEntityType: "track",
-      lookup: entityLookup(entity),
-      fetchSource: () => getDeezerTrack(entity.provider_id, { throwOnError: true }),
+      lookup: entityLookup(entity, true),
+      fetchSource: () => getDeezerTrack(entity.provider_id, { throwOnError: true, includeContributors: true }),
       normalize: normalizeDeezerTrack,
       persist: (observation) => persistSourceObservation(job, observation),
     });
@@ -270,7 +275,10 @@ async function hydrateEntityContext(job: CatalogJob, entity: EntityRow) {
         persist: (observation) => persistSourceObservation(job, observation),
       });
     }
-    return { entity: hydrated, identifiers: { isrc: track.isrc, durationSeconds: track.duration_seconds } };
+    const facts = normalizeDeezerTrack(track).facts;
+    const creditNames = providerMainCreditNames(track.artist_name, track.artist_id,
+      facts.contributor_status, facts.contributor_ids, facts.contributor_names, facts.contributor_roles);
+    return { entity: hydrated, identifiers: { isrc: track.isrc, durationSeconds: track.duration_seconds, creditNames } };
   }
 
   const album = await collectCatalogSource({
@@ -323,10 +331,18 @@ async function enrichArtist(job: CatalogJob, artist: ArtistRow, deadline: number
 
 async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number) {
   const { entity: hydratedEntity, identifiers } = await hydrateEntityContext(job, entity);
-  const match = await withMusicBrainzLease(deadline, () => collectCatalogSource({
+  const recordingIdentity = hydratedEntity.type === "track" ? {
+    isrc: normalizeIsrc(identifiers.isrc),
+    durationSeconds: isKnownRecordingDuration(identifiers.durationSeconds) ? identifiers.durationSeconds : null,
+    ...(identifiers.creditNames !== undefined ? { creditNames: identifiers.creditNames } : {}),
+  } : null;
+  const collect = () => collectCatalogSource({
     source: "musicbrainz",
     sourceEntityType: hydratedEntity.type === "album" ? "release-group" : "recording",
-    lookup: entityLookup(hydratedEntity),
+    lookup: {
+      ...entityLookup(hydratedEntity, hydratedEntity.provider !== "deezer"),
+      ...(recordingIdentity ? { recordingIdentity } : {}),
+    },
     fetchSource: () => hydratedEntity.type === "album"
       ? findMusicBrainzReleaseGroup(
           hydratedEntity.title,
@@ -339,7 +355,12 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
         ),
     normalize: normalizeMusicBrainzEntity,
     persist: (observation) => persistSourceObservation(job, observation),
-  }));
+  });
+  // Insufficient provider identity still records a no-match observation, but
+  // does not contend for the shared MusicBrainz network lease.
+  const match = recordingIdentity && (!recordingIdentity.isrc || !recordingIdentity.durationSeconds || recordingIdentity.creditNames === null)
+    ? await collect()
+    : await withMusicBrainzLease(deadline, collect);
   const supabase = supabaseAdmin();
   const { error } = await supabase
     .from("entities")
@@ -360,7 +381,10 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
       genres: match?.genres.length ? match.genres : hydratedEntity.type === "track" ? [] : hydratedEntity.genres,
       musicbrainz_synced_at: new Date().toISOString(),
     })
-    .eq("id", hydratedEntity.id);
+    .eq("id", hydratedEntity.id)
+    .eq("updated_at", hydratedEntity.updated_at)
+    .select("id")
+    .single();
 
   if (error) {
     throw error;

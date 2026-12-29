@@ -66,6 +66,7 @@ export default async function AlbumPage({
   return (
     <CatalogEntityPage
       kind="Album"
+      albumPath={canonicalPath}
       title={data.title}
       subtitle={data.artistName}
       imageUrl={data.coverUrl}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 const SITE_NAME = "Kocteau";
+export const HOME_PAGE_TITLE = "Kocteau — Music reviews & discovery";
 const DEFAULT_DESCRIPTION =
   "Kocteau is a music review and taste discovery app for public listening notes, ratings, and profiles.";
 const DEFAULT_OPEN_GRAPH_IMAGE = "/og/kocteau.webp";
@@ -63,8 +64,8 @@ function getImageContentType(image: string) {
   return "image/png";
 }
 
-function buildImageDescriptor(image: string, title: string) {
-  const alt = `${withSiteName(title)} preview`;
+function buildImageDescriptor(image: string, fullTitle: string) {
+  const alt = `${fullTitle} preview`;
 
   return {
     url: image,
@@ -81,6 +82,7 @@ type CreatePageMetadataOptions = {
   path?: string;
   image?: string | null;
   noIndex?: boolean;
+  absoluteTitle?: boolean;
 };
 
 export function createPageMetadata({
@@ -89,17 +91,18 @@ export function createPageMetadata({
   path,
   image,
   noIndex = false,
+  absoluteTitle = false,
 }: CreatePageMetadataOptions): Metadata {
-  const fullTitle = withSiteName(title);
+  const fullTitle = absoluteTitle ? title : withSiteName(title);
   const canonical = normalizePath(path);
   const normalizedImage = normalizeImage(image);
   const openGraphImage = normalizedImage ?? DEFAULT_OPEN_GRAPH_IMAGE;
   const twitterImage = normalizedImage ?? DEFAULT_TWITTER_IMAGE;
-  const openGraphImageDescriptor = buildImageDescriptor(openGraphImage, title);
-  const twitterImageDescriptor = buildImageDescriptor(twitterImage, title);
+  const openGraphImageDescriptor = buildImageDescriptor(openGraphImage, fullTitle);
+  const twitterImageDescriptor = buildImageDescriptor(twitterImage, fullTitle);
 
   return {
-    title,
+    title: absoluteTitle ? { absolute: fullTitle } : title,
     description,
     alternates: canonical
       ? {

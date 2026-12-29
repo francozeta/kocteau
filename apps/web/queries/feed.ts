@@ -6,7 +6,7 @@ import type {
 } from "@/components/reviews/review-card";
 import type { FeedView, RecommendationReason } from "@/lib/feed-view";
 import type { ActiveProfile } from "@/lib/queries/profiles";
-import { fetchJson, isRetryableFetchJsonError } from "@/queries/http";
+import { fetchJson, FetchJsonError } from "@/queries/http";
 
 export type { FeedView } from "@/lib/feed-view";
 
@@ -58,7 +58,7 @@ function getFeedStaleTime(view: FeedView) {
 }
 
 function shouldRetryFeedRequest(failureCount: number, error: unknown) {
-  return failureCount < 1 && isRetryableFetchJsonError(error);
+  return failureCount < 1 && error instanceof FetchJsonError && error.recoverable && error.status === 503;
 }
 
 export function feedInfiniteQueryOptions(view: FeedView = "latest") {
@@ -71,6 +71,10 @@ export function feedInfiniteQueryOptions(view: FeedView = "latest") {
     staleTime: getFeedStaleTime(view),
     gcTime: feedCacheTimeMs,
     retry: shouldRetryFeedRequest,
+    retryDelay: 5_000,
+    retryOnMount: false,
+    refetchOnMount: (query) => query.state.status !== "error",
+    refetchOnWindowFocus: (query) => query.state.status !== "error",
     refetchOnReconnect: false,
   });
 }

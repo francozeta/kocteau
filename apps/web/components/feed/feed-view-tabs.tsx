@@ -1,89 +1,53 @@
 "use client";
 
-import type { MouseEvent } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { FeedView } from "@/lib/feed-view";
-import { getFeedViewHref } from "@/lib/feed-view";
-import { cn } from "@/lib/utils";
 
-const feedViews: Array<{
-  value: FeedView;
-  label: string;
-}> = [
-  {
-    value: "for-you",
-    label: "For You",
-  },
-  {
-    value: "following",
-    label: "Following",
-  },
-  {
-    value: "top-rated",
-    label: "Trending",
-  },
-];
+const views = [
+  { value: "for-you", label: "For You" },
+  { value: "following", label: "Following" },
+  { value: "top-rated", label: "Trending" },
+] as const;
 
-type FeedViewTabsProps = {
-  activeView: FeedView;
-  fullWidth?: boolean;
-  className?: string;
-  onViewChange?: (view: FeedView) => void;
-};
-
-export default function FeedViewTabs({
-  activeView,
-  fullWidth = false,
-  className,
-  onViewChange,
-}: FeedViewTabsProps) {
-  function handleViewClick(
-    event: MouseEvent<HTMLAnchorElement>,
-    view: FeedView,
-  ) {
-    if (
-      !onViewChange ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    onViewChange(view);
-  }
-
+export default function FeedViewTabs({ activeView, onViewChange }: {
+  activeView: Exclude<FeedView, "latest">;
+  onViewChange: (view: FeedView) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const outsideTouch = useRef(false);
+  const current = views.find(view => view.value === activeView)!;
   return (
-    <div
-      className={cn(
-        "kocteau-feed-tabs relative grid min-w-0 grid-cols-3 gap-1 overflow-visible rounded-full p-0.5",
-        fullWidth ? "w-full" : "w-full max-w-[17.25rem] lg:w-[17.25rem]",
-        className,
-      )}
-    >
-      {feedViews.map((view) => {
-        const isActive = activeView === view.value;
-
-        return (
-          <Link
-            key={view.value}
-            href={getFeedViewHref(view.value)}
-            prefetch={false}
-            onClick={(event) => handleViewClick(event, view.value)}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "relative z-10 inline-flex h-8 items-center justify-center rounded-full px-2.5 text-[13px] font-medium text-muted-foreground/78 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-0",
-              fullWidth ? "min-w-0 px-2" : "min-w-[5.1rem]",
-              isActive ? "kocteau-feed-tab-active text-foreground" : "hover:text-foreground",
-            )}
-          >
-            <span className={cn("relative z-10", fullWidth && "truncate")}>{view.label}</span>
-          </Link>
-        );
-      })}
-    </div>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" data-feed-trigger="" className="flex h-11 items-center rounded-full px-3 text-[1.05rem] font-medium tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {current.label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuPortal>
+        <div
+          aria-hidden="true"
+          className="pointer-events-auto fixed inset-0 z-[49]"
+          onPointerDown={(event) => { outsideTouch.current = event.pointerType === "touch"; }}
+          onPointerCancel={() => { outsideTouch.current = false; }}
+          onClick={() => {
+            if (outsideTouch.current) setOpen(false);
+            outsideTouch.current = false;
+          }}
+        />
+      </DropdownMenuPortal>
+      <DropdownMenuContent
+        onPointerDownOutside={(event) => {
+          // Unmounting on touch-down sends the synthesized click to the review below.
+          if (event.detail.originalEvent.pointerType === "touch") event.preventDefault();
+        }}
+        align="center" sideOffset={2} side="bottom" avoidCollisions={false} className="kocteau-feed-options w-40 border-0 bg-transparent p-0 shadow-none ring-0">
+        {views.filter(view => view !== current).map(({ value, label }) => (
+          <DropdownMenuItem key={value} onSelect={() => onViewChange(value)} className="min-h-12 cursor-pointer justify-center px-5 text-[1.05rem] font-medium tracking-tight focus:bg-transparent focus:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

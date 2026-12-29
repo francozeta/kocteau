@@ -32,10 +32,26 @@ persist its null fallback, so another render can recover. The isolated
 [provider verifier](../../tests/load/verify-provider-cache.mjs) checks cold/warm
 reads, distinct identities, successful absence and failure recovery.
 
-Recommendation sources run in independent local/catalog lanes and join before the
-existing ranking and canonical-link resolution. Passing `tags: []` means tags were
-already resolved; omit `tags` to request a lookup. Source failures keep the existing
-partial fallback behavior.
+The track hero leads directly to #reviews. Keep one provider action, the
+review button and named library/share controls. Mirror the cover and title
+grid in the [loading skeleton](../shell/route-loading-skeletons.tsx). Count and mean use the existing
+public summary. No track recommendation fetch or map endpoint is active.
+Old musicMap queries retain their indexing policy. The former ranking
+experiment is documented in [the evaluation record](../../../../.plan/track-recommendation-deferral.md).
+
+[Catalog page data](../../lib/catalog/page-data.ts) reuses the stored artist name
+and picture for canonical pages. Missing artwork allows a provider lookup.
+Album credits may fall back to the stored artist name. Only Deezer identities
+enter Deezer shelves. A local artist UUID is never a provider artist ID.
+
+Album pages use a centered cover and identity on mobile and side-by-side identity
+on wider screens. The track list preserves provider order and existing links,
+omits the visible Tracks heading, playback controls and duration, and shows
+artist credit only when it differs from the album artist. The header bridge
+observes the existing hero and portals a compact cover into the shell header
+only once the hero is above it. It reuses the displayed image URL, reverses on
+back-scrolling and relinquishes its slot on route change. Artist shelves remain
+tiles.
 
 Known cover dimensions keep layout stable. Catalog decisions
 live in [catalog research](../../../../docs/knowledge-layer.md).
@@ -52,7 +68,9 @@ cursors are rejected. Older/latest links keep the canonical track route and
 the caller's permissions and existing RLS. Public pages and summaries share the
 60-second review cache tags. Query failures propagate rather than being cached as empty pages.
 
-Metadata uses the summary. Sharing images read only the entity identity and cover;
+On the first track page, metadata and JSON-LD share the same public discussion
+reader. A complete page supplies the count and average. A lookahead row or a
+cursor retains the summary RPC. Sharing images read only the entity identity and cover;
 they do not request review bodies, summaries, or taste tags. JSON-LD keeps bounded review excerpts while
 its count and average describe the full discussion.
 

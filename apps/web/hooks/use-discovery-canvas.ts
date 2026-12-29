@@ -8,6 +8,7 @@ import {
   expandCanvasFrame,
   focusCanvasNode,
   recordDiscoveryVisit,
+  PATH_LIMIT,
   type CanvasSession,
   type DiscoveryVisit,
 } from "@/lib/discovery/canvas";
@@ -21,11 +22,21 @@ import {
 import { getDiscoverySeedPath, type DiscoverySeed } from "@/lib/discovery/seed";
 import { frameVariation } from "@/lib/discovery/variation";
 import { discoveryCandidateRequest } from "@/lib/discovery/candidate-request";
-import { matchDiscoverySessionToPath } from "@/lib/discovery/navigation";
+import { discoveryHistoryData, discoverySearchPath, matchDiscoverySessionToPath } from "@/lib/discovery/navigation";
+import { readDiscoverySearchState } from "@/lib/discovery/search-state";
 import {
   mergeTrackRecommendationGroups,
-  type TrackRecommendationGroup,
 } from "@/lib/recommendations/track-recommendation-ranking";
+
+import {
+  createDiscoveryLanes,
+  discoveryLaneStatus,
+  pendingDiscoveryLanes,
+  retryDiscoveryLanes,
+  settleDiscoveryLane,
+  type DiscoveryLanes,
+  type LaneResult,
+} from "@/lib/discovery/lane-state";
 
 async function fetchCandidates(
   url: string,
@@ -33,7 +44,7 @@ async function fetchCandidates(
 ) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error("Could not expand this branch.");
-  return (await response.json()) as { groups: TrackRecommendationGroup[] };
+  return (await response.json()) as LaneResult;
 }
 
 export function useDiscoveryCanvas(
@@ -49,16 +60,21 @@ export function useDiscoveryCanvas(
     cursor: 0,
   }));
   const sessionRef = useRef(session);
+  const backPending = useRef(false);
   const [memory, setMemory] = useState<DiscoveryVisit[]>([]);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Keep completed lanes and usable partial pools across explicit retries and
+  // same-session history. Query caching alone cannot represent frame readiness.
+  const laneFrames = useRef(new Map<string, DiscoveryLanes>());
   const [load, setLoad] = useState<{
-    frameId: string;
-    done: string[];
-    errors: string[];
-  }>({ frameId: "", done: [], errors: [] });
+    key: string;
+    pending: boolean;
+    incomplete: boolean;
+  }>({ key: "", pending: true, incomplete: false });
   const frame = session.frames[session.cursor];
   const { id: frameId, focus, resolved } = frame;
+  const frameKey = `${scope}:${frameId}`;
 
   useEffect(() => {
     sessionRef.current = session;
@@ -98,9 +114,12 @@ export function useDiscoveryCanvas(
       setReady(true);
     };
     const onPopState = (event: PopStateEvent) => {
+      backPending.current = false;
       const entry = event.state?.discovery;
       const restored = parseCanvasSnapshot(entry, Date.now(), scope);
       const path = window.location.pathname;
+      // Other routes belong to the app router, never reload them from discovery.
+      if (!discoverySearchPath(path)) return;
       const matchingSession =
         matchDiscoverySessionToPath(restored, path) ??
         matchDiscoverySessionToPath(sessionRef.current, path);
@@ -121,14 +140,14 @@ export function useDiscoveryCanvas(
   }, [memoryKey, scope, seeds]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !discoverySearchPath(window.location.pathname)) return;
     const depth =
       window.history.state?.discovery?.scope === scope
         ? window.history.state.discovery.historyDepth
         : 0;
     window.history.replaceState(
       {
-        ...window.history.state,
+        ...discoveryHistoryData(window.history.state),
         discovery: { scope, session, historyDepth: depth, savedAt: Date.now() },
       },
       "",
@@ -156,55 +175,62 @@ export function useDiscoveryCanvas(
   useEffect(() => {
     if (!ready || !focus || resolved) return;
     let active = true;
-    const groups: TrackRecommendationGroup[][] = [];
-    const done: string[] = [];
-    const errors: string[] = [];
-    const lanes = ["fast", "deep"] as const;
+    let lanes = laneFrames.current.get(frameKey) ?? createDiscoveryLanes();
+    laneFrames.current.delete(frameKey);
+    laneFrames.current.set(frameKey, lanes);
+    if (laneFrames.current.size > PATH_LIMIT) {
+      const oldest = laneFrames.current.keys().next().value;
+      if (oldest !== undefined) laneFrames.current.delete(oldest);
+    }
     const variation = frameVariation(frameId);
-    const requests = lanes.map((lane) => discoveryCandidateRequest(focus, lane, variation));
-    lanes.forEach((lane, index) => {
+    const requests = pendingDiscoveryLanes(lanes).map((lane) => ({
+      lane,
+      ...discoveryCandidateRequest(focus, lane, variation),
+    }));
+    const updateLoad = () => {
+      const status = discoveryLaneStatus(lanes);
+      setLoad({ key: frameKey, ...status });
+      if (status.resolved) {
+        setSession((current) => {
+          const frame = current.frames[current.cursor];
+          return frame.id === frameId
+            ? {
+                ...current,
+                frames: current.frames.with(current.cursor, { ...frame, resolved: true }),
+              }
+            : current;
+        });
+      }
+    };
+    updateLoad();
+    requests.forEach(({ lane, queryKey, url }) => {
       void queryClient
         .fetchQuery({
-          queryKey: requests[index].queryKey,
-          queryFn: ({ signal }) =>
-            fetchCandidates(requests[index].url, signal),
-          staleTime: (lane === "fast" ? 5 : 10) * 60 * 1000,
+          queryKey,
+          queryFn: ({ signal }) => fetchCandidates(url, signal),
+          // A degraded HTTP 200 is useful, not a fresh complete pool.
+          staleTime: (query) => query.state.data?.partial ? 0 : (lane === "fast" ? 5 : 10) * 60 * 1000,
           gcTime: 15 * 60 * 1000,
-          // A retry restarts the entire provider fan-out and deadline. Keep
-          // recovery explicit instead of silently repeating a failed lane.
           retry: 0,
         })
         .then((result) => {
           if (!active) return;
-          groups[index] = result.groups;
+          lanes = settleDiscoveryLane(lanes, lane, result);
+          laneFrames.current.set(frameKey, lanes);
           const candidates = candidatesFromGroups(
-            mergeTrackRecommendationGroups(...groups),
+            mergeTrackRecommendationGroups(lanes.fast.groups, lanes.deep.groups),
           );
           setSession((current) =>
             expandCanvasFrame(current, frameId, candidates, memory, Date.now()),
           );
         })
         .catch(() => {
-          if (active) errors.push(lane);
+          if (!active) return;
+          lanes = settleDiscoveryLane(lanes, lane, null);
+          laneFrames.current.set(frameKey, lanes);
         })
         .finally(() => {
-          if (!active) return;
-          done.push(lane);
-          setLoad({ frameId, done: [...done], errors: [...errors] });
-          if (done.length === 2 && errors.length === 0) {
-            setSession((current) => {
-              const frame = current.frames[current.cursor];
-              return frame.id === frameId
-                ? {
-                    ...current,
-                    frames: current.frames.with(current.cursor, {
-                      ...frame,
-                      resolved: true,
-                    }),
-                  }
-                : current;
-            });
-          }
+          if (active) updateLoad();
         });
     });
     return () => {
@@ -213,32 +239,54 @@ export function useDiscoveryCanvas(
         void queryClient.cancelQueries({ queryKey, exact: true });
       });
     };
-  }, [attempt, focus, frameId, memory, queryClient, ready, resolved]);
+  }, [attempt, focus, frameId, frameKey, memory, queryClient, ready, resolved]);
 
   const explore = (seed: DiscoverySeed, restart = false) => {
     if (!ready) return false;
-    const next = focusCanvasNode(session, seed, crypto.randomUUID(), restart);
-    if (next === session) return true;
+    const current = sessionRef.current;
+    const next = focusCanvasNode(current, seed, crypto.randomUUID(), restart);
+    if (next === current) return true;
     const historyDepth =
       (window.history.state?.discovery?.historyDepth ?? 0) + 1;
+    const now = Date.now();
+    const path = getDiscoverySeedPath(seed);
+    const previousSearch = readDiscoverySearchState(
+      window.history.state?.discoverySearch, now, memoryKey,
+      window.location.pathname + window.location.search,
+    );
     window.history.pushState(
       {
-        ...window.history.state,
-        discovery: { scope, session: next, historyDepth, savedAt: Date.now() },
+        discovery: { scope, session: next, historyDepth, savedAt: now },
+        discoverySearch: {
+          account: memoryKey, path, savedAt: now,
+          search: { query: "", scope: previousSearch?.scope ?? "all" },
+        },
       },
       "",
-      getDiscoverySeedPath(seed),
+      path,
     );
+    sessionRef.current = next;
     setSession(next);
     setMemory(recordDiscoveryVisit(memory, seed, Date.now()));
     return true;
   };
 
   const back = () => {
-    if ((window.history.state?.discovery?.historyDepth ?? 0) > 0)
+    if (backPending.current) return;
+    if ((window.history.state?.discovery?.historyDepth ?? 0) > 0) {
+      backPending.current = true;
       window.history.back();
-    else if (session.cursor > 0)
-      setSession({ ...session, cursor: session.cursor - 1 });
+    } else if (session.cursor > 0) {
+      const next = { ...session, cursor: session.cursor - 1 };
+      const previous = next.frames[next.cursor].focus;
+      const path = previous ? getDiscoverySeedPath(previous) : "/search";
+      window.history.replaceState(
+        { discovery: { scope, session: next, historyDepth: 0, savedAt: Date.now() } },
+        "", path,
+      );
+      sessionRef.current = next;
+      setSession(next);
+    }
   };
 
   const restart = () => {
@@ -247,7 +295,7 @@ export function useDiscoveryCanvas(
       cursor: 0,
     });
     window.history.replaceState(
-      { ...window.history.state, discovery: null },
+      { discovery: null },
       "",
       "/search",
     );
@@ -275,11 +323,14 @@ export function useDiscoveryCanvas(
       ready &&
         focus &&
         !resolved &&
-        (load.frameId !== frameId || load.done.length < 2),
+        (load.key !== frameKey || load.pending),
     ),
-    hasError: load.frameId === frameId && load.errors.length > 0,
+    hasError: !resolved && load.key === frameKey && !load.pending && load.incomplete,
     retry: () => {
-      setLoad({ frameId: "", done: [], errors: [] });
+      const lanes = laneFrames.current.get(frameKey);
+      if (!lanes || discoveryLaneStatus(lanes).pending || !discoveryLaneStatus(lanes).incomplete) return;
+      laneFrames.current.set(frameKey, retryDiscoveryLanes(lanes));
+      setLoad({ key: frameKey, pending: true, incomplete: false });
       setAttempt((value) => value + 1);
     },
   };

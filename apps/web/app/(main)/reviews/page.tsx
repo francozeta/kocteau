@@ -1,4 +1,10 @@
+import { readingHeading, reviewColumn, reviewStack } from "@/components/reviews/review-layout";
 import { Suspense } from "react";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { KocteauChevronRightSmallIcon } from "@/components/icons/kocteau-icons";
+import { notFound } from "next/navigation";
+import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
 import { FeedReviewCard } from "@/components/reviews/review-route-cards-server";
 import JsonLd from "@/components/shared/json-ld";
@@ -14,7 +20,7 @@ export const metadata = createPageMetadata({
   path: "/reviews",
 });
 
-async function PublicReviewsList() {
+async function PublicReviewsList({ cursor }: { cursor: string | null }) {
   // Public reviews and viewer identity are independent. Start the shared public
   // read immediately instead of serializing it behind session resolution.
   const [publicBundle, userId] = await Promise.all([
@@ -23,6 +29,7 @@ async function PublicReviewsList() {
       includeActiveUsers: false,
       publicOnly: true,
       limit: 14,
+      cursor,
     }),
     getCurrentUserId(),
   ]);
@@ -75,7 +82,7 @@ async function PublicReviewsList() {
   return (
     <>
       <JsonLd data={buildReviewsPageJsonLd(structuredEntries)} id="reviews-structured-data" />
-      <div className="space-y-4">
+      <div className={reviewStack}>
         {reviews.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">No public reviews yet.</p>
         ) : null}
@@ -91,37 +98,54 @@ async function PublicReviewsList() {
               author={author}
               isAuthenticated={Boolean(userId)}
               canManage={Boolean(userId && author?.id === userId)}
-              featured={index === 0}
+              imagePriority={index === 0}
               showInteractionBar
             />
           );
         })}
+        <nav aria-label="Review pages" className="flex items-center justify-between gap-4 pt-4 text-sm">
+          {cursor ? <Link href="/reviews" prefetch={false} className="text-muted-foreground hover:text-foreground">Latest reviews</Link> : <span />}
+          {publicBundle.nextCursor ? (
+            <Link
+              href={`/reviews?after=${encodeURIComponent(publicBundle.nextCursor)}`}
+              prefetch={false}
+              aria-label="Next page of reviews"
+              rel="next"
+              className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2"
+            >
+              <KocteauChevronRightSmallIcon aria-hidden="true" className="size-5" />
+            </Link>
+          ) : null}
+        </nav>
       </div>
     </>
   );
 }
 
-export default function ReviewsPage() {
+export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{after?: string | string[]}> }) {
+  const [{ after }, requestHeaders] = await Promise.all([searchParams, headers()]);
+  const cursor = typeof after === "string" ? canonicalFeedCursor(after) : null;
+  if (after !== undefined && !cursor) notFound();
+  // Stream direct documents. On a client navigation let the existing layout
+  // boundary retain the previous page until the chronological list is ready.
+  const list = <PublicReviewsList cursor={cursor} />;
   return (
-    <section className="w-full max-w-3xl space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0">
-      <header className="space-y-2">
-        <h1 className="font-heading text-[2rem] font-medium leading-[1.05] tracking-normal text-foreground sm:text-[2.45rem]">
-          Music reviews
-        </h1>
-        <p className="max-w-xl text-sm leading-6 text-muted-foreground text-pretty">
-          Recent ratings and listening notes from Kocteau.
-        </p>
-      </header>
+    <section className={`${reviewColumn} space-y-5 pb-4 pt-6 sm:space-y-6 md:pt-0`}>
+      <h1 className={readingHeading}>
+        Music reviews
+      </h1>
 
-      <Suspense
-        fallback={
-          <div aria-busy="true" aria-label="Loading music reviews">
-            <FeedReviewStackSkeleton />
-          </div>
-        }
-      >
-        <PublicReviewsList />
-      </Suspense>
+      {requestHeaders.get("accept")?.includes("text/x-component") ? list : (
+        <Suspense
+          fallback={
+            <div aria-busy="true" aria-label="Loading music reviews">
+              <FeedReviewStackSkeleton />
+            </div>
+          }
+        >
+          {list}
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { DeezerRequestError, getDeezerAlbum, getDeezerArtist, getDeezerArtistTopTracks } from "./deezer.ts";
+import { runWithWorkerRequest } from "./runtime/request-scope.ts";
 import { withSearchDeadline } from "./search/deadline.ts";
 
 const artist = { id: "399", fan_count: 100 };
@@ -70,5 +71,20 @@ describe("optional Deezer resources", () => {
     assert.equal(await getDeezerAlbum("123"), null);
     assert.equal(fetch.mock.callCount(), 2);
     assert.equal(warn.mock.callCount(), 1);
+  });
+});
+
+test("album and artist metadata followed by page lookup reuse provider identity reads", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) =>
+    String(input).includes("/album/")
+      ? Response.json({ id: 123, title: "Album" })
+      : Response.json({ id: 399, name: "Artist" }),
+  );
+  await runWithWorkerRequest(async () => {
+    for (let pass = 0; pass < 2; pass++) {
+      assert.equal((await getDeezerAlbum("123"))?.title, "Album");
+      assert.equal((await getDeezerArtist("399"))?.name, "Artist");
+    }
+    assert.equal(fetch.mock.callCount(), 2);
   });
 });

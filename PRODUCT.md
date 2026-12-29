@@ -111,7 +111,7 @@ To group reviews correctly, `entities` should remain unique by:
 
 ## 5. For You feed
 
-`/` is the primary personalized For You feed for authenticated users. Signed-out visits to `/` redirect to the public, indexable marketing landing at `/home`; signed-in listeners can still open `/home`. `/feed` is a compatibility redirect, not a second app route.
+`/` is the primary personalized For You feed for authenticated users. Signed-out visits to `/` internally rewrite to the public, indexable marketing landing at `/home`, with `/` as canonical; signed-in listeners can still open `/home`. `/feed` is a compatibility redirect, not a second app route.
 
 For You combines:
 
@@ -147,7 +147,7 @@ Catalog research, editorial proposals, and listener ranking are separate
 responsibilities. Provider metadata is evidence, not an approved editorial signal.
 Studio source research reuses its existing dialog/drawer. Selecting music starts
 evidence collection and fills supported signals in new or untagged drafts; the
-curator reviews and saves them. Optional source context never changes the draft.
+curator reviews and saves them. Context generation is retired.
 Transactional acceptance and destination selection are the next connection.
 Research must not publish a starter pick or mutate taste tags before saving. See
 [Knowledge Layer and Search](./docs/knowledge-layer.md) for the implementation
@@ -215,16 +215,15 @@ Shows:
 - pinned/recent reviews
 - user activity surface
 
-## 9. Lightweight analytics
+## 9. Minimal operational monitoring
 
-Kocteau stores minimal first-party events in Supabase:
-
-- taste onboarding completion
-- For You page loads
-- For You review actions
-- recommendation fallback
-
-Analytics are used to understand whether the feed is working. They avoid sensitive fields like email, IP, and user agent.
+Use aggregate infrastructure metrics, errors and bounded performance diagnostics.
+Do not collect per-listener impressions, reading depth, opens, or behavioral event
+streams. Ratings, explicit taste selections, saves, follows and reviews remain
+product data and recommendation signals. Browser-local discovery history remains
+bounded and local. Historical analytics records are retained, not used as fresh
+observations. Curator publication and evidence research remain private tools;
+the recommendation dashboards are retired.
 
 ## Out of Scope For Now
 

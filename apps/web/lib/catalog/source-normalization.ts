@@ -16,6 +16,10 @@ export function normalizeDeezerTrack(track: DeezerTrackResult): ResolvedCatalogS
       release_date: track.release_date,
       isrc: track.isrc,
       duration_seconds: track.duration_seconds,
+      contributor_status: track.contributors === undefined ? undefined : track.contributors === null ? "invalid" : "provided",
+      contributor_ids: track.contributors?.map(credit => credit.id),
+      contributor_names: track.contributors?.map(credit => credit.name),
+      contributor_roles: track.contributors?.map(credit => credit.role),
       cover_url: track.cover_url,
       deezer_url: track.deezer_url,
     }),
@@ -67,7 +71,10 @@ export function normalizeMusicBrainzEntity(entity: MusicBrainzEntityMatch): Reso
       prominent_tags: entity.prominentTags ?? [],
       matched_title: entity.matchedTitle,
       matched_artist: entity.matchedArtist,
+      matched_credit_names: entity.matchedCreditNames,
       match_method: entity.matchMethod,
+      matched_isrc: entity.matchedIsrc,
+      matched_duration_seconds: entity.matchedDurationSeconds,
     }),
   };
 }

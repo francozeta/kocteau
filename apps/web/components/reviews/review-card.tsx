@@ -1,8 +1,8 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import Link from "@/components/shared/prefetch-link";
 import EntityCoverImage from "@/components/music/entity-cover-image";
 import { KocteauReviewsIcon } from "@/components/icons/kocteau-icons";
+import { reviewContent, reviewCover, reviewCoverGrid } from "@/components/reviews/review-layout";
 import ReviewCardBody from "@/components/reviews/review-card-body";
 import UserAvatar from "@/components/profile/user-avatar";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,6 @@ export type ReviewCardDisplayOptions = {
   entityMode?: "full" | "inline" | "cover";
   entityHeadingLevel?: 1 | 2 | 3;
   eyebrow?: string;
-  featured?: boolean;
   imagePriority?: boolean;
   bodyClampLines?: 3 | 4 | 5;
 };
@@ -218,12 +217,13 @@ export function ReviewCardEntityCover({
     <EntityCoverImage
       src={entity.cover_url}
       alt={entity.title}
-      sizes="(max-width: 639px) 104px, (max-width: 1023px) 144px, 156px"
+      sizes="(max-width: 639px) clamp(104px, 31vw, 120px), 144px"
       priority={priority}
       quality={86}
       variant="card"
       className={cn(
-        "aspect-square w-full rounded-[0.78rem] border border-white/[0.055] bg-muted/16 shadow-none",
+        reviewCover,
+        "bg-muted/16 shadow-none",
         className,
       )}
       iconClassName="size-8"
@@ -265,7 +265,7 @@ function ReviewRatingStars({ rating, className }: { rating: number; className?: 
           );
         })}
       </span>
-      <span className="text-[11px] font-medium leading-none text-muted-foreground/86 sm:text-[11.5px] md:text-xs">
+      <span className="text-[11px] font-medium tabular-nums leading-none text-muted-foreground/86 sm:text-[11.5px] md:text-xs">
         {rating.toFixed(1)}
       </span>
     </div>
@@ -289,7 +289,7 @@ export default function ReviewCard({
     entityMode = "full",
     entityHeadingLevel,
     eyebrow,
-    featured = false,
+    imagePriority = false,
     bodyClampLines,
   } = display ?? {};
   const { className, ...articleProps } = rootProps ?? {};
@@ -305,9 +305,8 @@ export default function ReviewCard({
     <article
       {...articleProps}
       className={cn(
-        "kocteau-review-card kocteau-review-card-editorial relative isolate overflow-hidden rounded-[var(--kocteau-radius-card)]",
+        "kocteau-review-card kocteau-review-card-editorial relative isolate overflow-hidden",
         reviewHref && "cursor-pointer",
-        featured && "kocteau-review-card-featured",
         className,
       )}
     >
@@ -319,7 +318,7 @@ export default function ReviewCard({
         />
       ) : null}
 
-      <div className="space-y-3.5 py-3.5 sm:py-4">
+      <div className={reviewContent}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-2">
             {eyebrow ? (
@@ -328,7 +327,7 @@ export default function ReviewCard({
               </p>
             ) : null}
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               {showAuthor ? (
                 <>
                   <UserAvatar
@@ -336,23 +335,21 @@ export default function ReviewCard({
                     displayName={author?.display_name ?? null}
                     username={author?.username ?? null}
                     size="sm"
-                    sizes="24px"
-                    className="size-6"
+                    sizes="20px"
+                    className="size-5"
                   />
 
                   {slots?.authorName ?? (
-                    <span className="text-[13px] font-medium text-foreground">{authorLabel}</span>
+                    <span className="text-xs font-medium text-foreground">{authorLabel}</span>
                   )}
 
                   <span className="text-muted-foreground/50">•</span>
                 </>
               ) : null}
 
-              <span>{formatDate(review.created_at)}</span>
+              <time dateTime={review.created_at} className="text-[11px] tabular-nums text-muted-foreground">{formatDate(review.created_at)}</time>
               {review.is_pinned ? (
-                <Badge variant="outline" className="h-5 rounded-md border-border/40 px-1.5 text-[10px]">
-                  Pinned
-                </Badge>
+                <span className="text-[11px] font-medium text-muted-foreground">Pinned</span>
               ) : null}
             </div>
           </div>
@@ -374,13 +371,10 @@ export default function ReviewCard({
         {isCoverLedEntity ? (
           <>
             <div
-              className={cn(
-                "grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[7.25rem_minmax(0,1fr)] lg:grid-cols-[7.75rem_minmax(0,1fr)] lg:gap-4",
-                featured && "grid-cols-[6.25rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8.5rem_minmax(0,1fr)]",
-              )}
+              className={reviewCoverGrid}
             >
               <div className="min-w-0">
-                {slots?.entityCover ?? <ReviewCardEntityCover entity={entity} priority={featured} />}
+                {slots?.entityCover ?? <ReviewCardEntityCover entity={entity} priority={imagePriority} />}
               </div>
 
               <div className="flex min-w-0 items-center justify-start self-center">
@@ -400,7 +394,7 @@ export default function ReviewCard({
               </div>
             </div>
 
-            <div className={cn("space-y-2", usesBalancedCopy ? "pt-0.5" : "pt-1")}>
+            <div className={cn("space-y-2 empty:hidden", usesBalancedCopy ? "pt-0.5" : "pt-1")}>
               {hasTitle ? (
                 <h3
                   className={cn(
@@ -415,17 +409,16 @@ export default function ReviewCard({
               {review.body ? (
                 <ReviewCardBody
                   body={review.body}
+                  footer={footer}
                   clampLines={bodyClampLines}
                   className={cn(
                     "font-sans text-pretty text-foreground/84",
                     usesBalancedCopy
-                      ? "text-[14px] leading-[1.62] sm:text-[14.45px]"
-                      : "text-[14.35px] leading-[1.6] sm:text-[14.8px]",
+                      ? "text-[14.5px] leading-[1.6] sm:text-[15px]"
+                      : "text-[15px] leading-[1.6]",
                   )}
                 />
-              ) : (
-                <p className="text-[13.5px] leading-6 text-muted-foreground/78">Only a rating was left for this track.</p>
-              )}
+              ) : null}
             </div>
           </>
         ) : (
@@ -441,6 +434,7 @@ export default function ReviewCard({
             {review.body ? (
               <ReviewCardBody
                 body={review.body}
+                footer={footer}
                 clampLines={bodyClampLines}
                 className="font-sans text-[14.45px] leading-[1.6] text-pretty text-foreground/84"
               />
@@ -450,7 +444,7 @@ export default function ReviewCard({
           </>
         )}
 
-        {footer ? (
+        {footer && !review.body ? (
           <div
             data-prevent-review-link="true"
             className="relative z-[2] flex w-full items-center gap-3 pt-0.5"

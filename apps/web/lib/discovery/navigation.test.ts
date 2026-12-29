@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { getDiscoveryEntityPath, matchDiscoverySessionToPath } from "./navigation.ts";
+import { discoveryHistoryData, discoverySearchPath, getDiscoveryEntityPath, matchDiscoverySessionToPath } from "./navigation.ts";
 import type { CanvasSession } from "./canvas.ts";
 import { discoveryCanvasScope, parseCanvasSnapshot } from "./memory.ts";
 import { getDiscoverySeedPath } from "./seed.ts";
@@ -66,6 +66,8 @@ describe("discovery entity navigation", () => {
       1,
     );
     assert.equal(matchDiscoverySessionToPath(session, "/search/artist/other/1"), null);
+    assert.equal(matchDiscoverySessionToPath(session, "/search/track/old-title/6641748")?.cursor, 1);
+    assert.equal(matchDiscoverySessionToPath(session, "/search/album/love-is/6641748"), null);
 
     const snapshot = {
       savedAt: 1_800_000_000_000,
@@ -83,6 +85,24 @@ describe("discovery entity navigation", () => {
       1,
     );
     assert.equal(matchDiscoverySessionToPath(reloaded, "/search")?.cursor, 0);
+  });
+
+  it("passes only app-owned history fields, leaving framework snapshot ownership to the router", () => {
+    const discovery = { historyDepth: 1 };
+    const discoverySearch = { search: { query: "", scope: "track" } };
+    assert.deepEqual(discoveryHistoryData({
+      discovery, discoverySearch, __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ["search"],
+      __vinext_history: { private: true },
+    }), { discovery, discoverySearch });
+    assert.deepEqual(discoveryHistoryData(null), {});
+  });
+
+  it("only handles supported discovery paths, never reloads other app routes", () => {
+    assert.equal(discoverySearchPath("/search"), true);
+    assert.equal(discoverySearchPath("/search/track/a-song/1234"), true);
+    assert.equal(discoverySearchPath("/reviews"), false);
+    assert.equal(discoverySearchPath("/search/invalid/a-song/1234"), false);
+    assert.equal(discoverySearchPath("/search/track/a-song/not-a-provider-id"), false);
   });
 
   it("opens database-backed results on their canonical Kocteau route", () => {

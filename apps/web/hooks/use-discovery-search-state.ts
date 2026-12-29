@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { discoveryHistoryData, discoverySearchPath } from "@/lib/discovery/navigation";
 import { discoveryMemoryKey } from "@/lib/discovery/memory";
 import {
   readDiscoverySearchState,
@@ -22,6 +23,7 @@ export function useDiscoverySearchState(
 
   useEffect(() => {
     const restore = () => {
+      if (!discoverySearchPath(window.location.pathname)) return;
       const path = window.location.pathname + window.location.search;
       let restored = readDiscoverySearchState(
         window.history.state?.discoverySearch,
@@ -71,7 +73,7 @@ export function useDiscoverySearchState(
     };
     window.history.replaceState(
       {
-        ...window.history.state,
+        ...discoveryHistoryData(window.history.state),
         discoverySearch: snapshot,
       },
       "",

@@ -129,12 +129,12 @@ export async function getViewerEntityLibraryState(
   );
 }
 
-export async function getViewerEntityLibraryItems(userId: string) {
+export async function getViewerEntityLibraryItems(userId: string, type?: "track" | "album") {
   return measureServerTask(
     "getViewerEntityLibraryItems",
     async () => {
       const supabase = await supabaseServer();
-      const { data, error } = await supabase
+      const query = supabase
         .from("entity_library_items")
         .select(
           `
@@ -161,6 +161,12 @@ export async function getViewerEntityLibraryItems(userId: string) {
           `,
         )
         .eq("user_id", userId)
+        .eq("item_type", "library");
+
+      // Artists span both saved songs and albums.
+      if (type) query.eq("entities.type", type);
+
+      const { data, error } = await query
         .order("created_at", { ascending: false })
         .returns<EntityLibraryRow[]>();
 
@@ -178,9 +184,7 @@ export async function getViewerEntityLibraryItems(userId: string) {
         };
       }
 
-      const items = (data ?? []).map(normalizeLibraryItem);
-
-      const libraryItems = items.filter((item) => item.item_type === "library");
+      const libraryItems = (data ?? []).map(normalizeLibraryItem);
       const artistsById = new Map<string, ViewerLibraryArtistItem>();
 
       libraryItems.forEach((item) => {

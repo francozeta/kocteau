@@ -7,6 +7,7 @@ allowBuilds:
   esbuild: true
   msw: false
   unrs-resolver: true
+  workerd: true
 
 overrides:
   "brace-expansion@<1.1.13": 1.1.13

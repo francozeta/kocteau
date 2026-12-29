@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHooks } from "node:module";
+import { fixtureModuleSource } from "../testing/module-source.ts";
 import { after, before, beforeEach, test } from "node:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
 
@@ -26,16 +27,16 @@ const stubs = {
   follows: { getViewerFollowingIds: () => { throw new Error("Public reviews must not read follows"); } },
   profiles: { getRecentlyActiveProfiles: () => { throw new Error("Secondary profiles are disabled"); } },
   viewer: { getViewerReviewCollectionState: () => { throw new Error("Viewer state stays outside the public cache"); } },
-  analytics: { trackServerAnalyticsEvent: () => { throw new Error("Public reads do not write analytics"); } },
 };
 const stubKey = Symbol.for("kocteau.feed-cache.test");
 const modules = new Map([
   ["server-only", "empty"], ["@/lib/perf", "perf"],
   ["@/lib/supabase/public", "public"], ["@/lib/supabase/server", "server"],
   ["@/lib/queries/profile-follows", "follows"], ["@/lib/queries/profiles", "profiles"],
-  ["@/lib/queries/viewer", "viewer"], ["@/lib/analytics/server", "analytics"],
+  ["@/lib/queries/viewer", "viewer"],
 ]);
 let feed: typeof import("./feed");
+let profiles: typeof import("./profiles");
 
 before(async () => {
   Object.defineProperty(globalThis, "AsyncLocalStorage", { value: AsyncLocalStorage, configurable: true });
@@ -59,12 +60,16 @@ before(async () => {
     load(url, context, nextLoad) {
       if (!url.startsWith("feed-test:")) return nextLoad(url, context);
       return {
-        format: "commonjs", shortCircuit: true,
-        source: 'module.exports = globalThis[Symbol.for("kocteau.feed-cache.test")][' + JSON.stringify(url.slice("feed-test:".length)) + "];",
+        format: "module",
+        source: fixtureModuleSource("kocteau.feed-cache.test", stubs, url.slice("feed-test:".length)),
+        shortCircuit: true,
       };
     },
   });
-  try { feed = await import("./feed"); } finally { hooks.deregister(); }
+  try {
+    feed = await import("./feed");
+    profiles = await import("./profiles");
+  } finally { hooks.deregister(); }
 });
 after(() => {
   Reflect.deleteProperty(globalThis, stubKey);
@@ -140,4 +145,36 @@ test("public feed requests preserve bounded hydration and separate page sizes", 
   assert.equal(requests[0].searchParams.get("limit"), "29");
   assert.match(requests[0].searchParams.get("select") ?? "", /reviews_author_id_fkey/);
   assert.equal(requests[0].searchParams.get("order"), "created_at.desc,id.desc");
+});
+
+test("public profile embeds ordered reviews and badge in one cacheable read", async () => {
+  rows = [{
+    id: "author", username: "listener",
+    reviews: [{ ...review, is_pinned: true }, { ...review, id: "second" }],
+    perks: [{ unlocked_at: "2026-10-23" }],
+  }];
+  const bundle = await profiles.getProfilePublicBundle("listener");
+  assert.equal(bundle?.pinnedReview?.id, review.id);
+  assert.deepEqual(bundle?.reviews.map(row => row.id), ["second"]);
+  assert.equal(bundle?.creatorPerk?.unlocked_at, "2026-10-23");
+  assert.deepEqual(await profiles.getProfilePublicBundle("listener"), bundle);
+  assert.equal(requests.length, 1);
+  const { pathname, searchParams } = requests[0];
+  assert.equal(pathname, "/rest/v1/profiles");
+  assert.equal(searchParams.get("reviews.order"), "is_pinned.desc,created_at.desc");
+  assert.equal(searchParams.get("perks.perk_key"), "eq.first_reviewer_v0_builder");
+  assert.doesNotMatch(searchParams.get("select") ?? "", /!inner|viewer_|first_review_id/);
+});
+
+test("profile failures remain retryable and an empty profile is distinct from a missing one", async () => {
+  failOrigin();
+  await assert.rejects(profiles.getProfilePublicBundle("empty"));
+  assert.equal(entries.size, 0);
+  status = 200;
+  rows = [{ id: "empty", username: "empty", reviews: [], perks: [] }];
+  const bundle = await profiles.getProfilePublicBundle("empty");
+  assert.deepEqual(bundle?.reviews, []);
+  assert.equal(bundle?.creatorPerk, null);
+  rows = [];
+  assert.equal(await profiles.getProfilePublicBundle("missing"), null);
 });

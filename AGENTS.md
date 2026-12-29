@@ -17,6 +17,7 @@ Use this order when gathering context:
 3. `DESIGN.md` defines visual, interaction, and motion decisions.
 4. `CURRENT.md` records the current phase, active work, decisions, blockers, and next priority.
 5. `README.md` and `docs/README.md` route setup and specialized documentation.
+6. [ENGINEERING.md](./ENGINEERING.md) defines cross-project security, resource and release principles; [edge security](./docs/maintainers/edge-security.md) owns Kocteau's Cloudflare-specific policy.
 
 Before repository work, read `AGENTS.md` and `CURRENT.md` completely. Read `PRODUCT.md`, `DESIGN.md`, and specialized documents when the task touches their domain. Inspect the current branch, worktree status, and recent commits before changing files. Reconcile written status with repository evidence rather than trusting stale prose blindly.
 
@@ -59,7 +60,7 @@ context links to canonical facts; verification records its baseline and limits.
 - Keep one owner per fact: setup in `docs/setup/local-development.md`, environment variables in `docs/security/environment.md`, implementation boundaries in `docs/core-architecture.md` and the relevant domain guide, verified status in `CURRENT.md`.
 - Keep `README.md` an entry point and `docs/README.md` a navigation index. Link to the owning document instead of copying its instructions.
 - Read the relevant flow README under `apps/web/components/<flow>/` before changing that flow. Keep its entry points, invariants, and checks current; shared product/design decisions remain in their owning contracts.
-- `docs/meta.json` selects public documentation and navigation order. Edit canonical Markdown sources, run `pnpm docs:check`, and keep generated documentation ignored. Public guides must be safe for the open web.
+- Documentation is repository-only. `docs/meta.json` lists Markdown sources for local link and heading checks; run `pnpm docs:check`. Do not compile or publish repository guides as product routes, raw Markdown endpoints, or sitemap entries.
 - When changing a documented command, environment variable, route, permission, or file path, update its owning guide in the same change and check local links.
 - Use `.node-version`, `package.json`, and `pnpm-lock.yaml` for runtime and dependency versions. Install with `pnpm install --frozen-lockfile` when setting up or synchronizing a device.
 - Fetch and inspect remote history before a handoff. Advance clean branches with fast-forward updates; an open PR is available work, not integrated product behavior.

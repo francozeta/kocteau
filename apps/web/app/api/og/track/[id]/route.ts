@@ -1,5 +1,6 @@
 import { createTrackOgImage } from "@/lib/og";
 import { getEntityPageById } from "@/lib/queries/entities";
+import { isFullUuid } from "@/lib/seo-routes";
 
 export const runtime = "nodejs";
 export const revalidate = 300;
@@ -9,10 +10,17 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const entity = await getEntityPageById(id);
-
-  if (!entity) {
-    return new Response("Not found", { status: 404 });
+  if (!isFullUuid(id)) {
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  let entity;
+  try {
+    entity = await getEntityPageById(id, { throwOnError: true });
+  } catch {
+    return new Response("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!entity || entity.type !== "track") {
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   return createTrackOgImage({

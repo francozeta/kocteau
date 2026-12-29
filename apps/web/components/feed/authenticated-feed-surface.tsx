@@ -1,8 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { FeedRouteShelfSkeleton } from "@/components/feed/feed-loading-skeletons";
-import FeedInRotationShelf from "@/components/feed/feed-in-rotation-shelf";
+import { reviewColumn } from "@/components/reviews/review-layout";
+import { useCallback, useEffect, useRef, useState } from "react";
 import FeedReviewList from "@/components/feed/feed-review-list";
 import FeedViewTabs from "@/components/feed/feed-view-tabs";
 import {
@@ -11,14 +10,16 @@ import {
   type FeedView,
 } from "@/lib/feed-view";
 import type { CurrentViewerProfile } from "@/lib/auth/server";
-import type { StarterTrack } from "@/lib/starter";
+import { createPortal } from "react-dom";
+import { useRouteHeader } from "@/components/shell/route-header-context";
+import { useIsPresent } from "motion/react";
 import type { FeedBundleQueryData } from "@/queries/feed";
 
 type AuthenticatedFeedSurfaceProps = {
   initialView: Exclude<FeedView, "latest">;
-  initialPage: FeedBundleQueryData;
+  initialPage: FeedBundleQueryData | null;
+  initialRecovery: boolean;
   viewer: CurrentViewerProfile | null;
-  starterTracks: Promise<StarterTrack[]>;
 };
 
 function readViewFromLocation() {
@@ -29,10 +30,20 @@ function readViewFromLocation() {
 export default function AuthenticatedFeedSurface({
   initialView,
   initialPage,
+  initialRecovery,
   viewer,
-  starterTracks,
 }: AuthenticatedFeedSurfaceProps) {
+  const { feedSlot } = useRouteHeader();
+  const present = useIsPresent();
   const [activeView, setActiveView] = useState(initialView);
+  const recoveryClaim = useRef(initialRecovery);
+  const [recoveryAvailable, setRecoveryAvailable] = useState(initialRecovery);
+  const claimInitialRecovery = useCallback(() => {
+    if (!recoveryClaim.current) return false;
+    recoveryClaim.current = false;
+    setRecoveryAvailable(false);
+    return true;
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => setActiveView(readViewFromLocation());
@@ -52,38 +63,27 @@ export default function AuthenticatedFeedSurface({
       window.history.pushState(null, "", getFeedViewHref(nextView));
       setActiveView(nextView);
 
-      document
-        .querySelector<HTMLElement>("[data-kocteau-scroll-main]")
-        ?.scrollTo({ top: 0, behavior: "instant" });
+      const main = document.querySelector<HTMLElement>("[data-kocteau-scroll-main]");
+      const scroller = main && getComputedStyle(main).overflowY === "auto" ? main : window;
+      scroller.scrollTo({ top: 0, behavior: "instant" });
     },
     [activeView],
   );
 
   return (
-    <section className="w-full max-w-5xl space-y-5 sm:space-y-6 lg:max-w-none lg:space-y-5">
-      <div className="lg:hidden">
-        <FeedViewTabs
-          activeView={activeView}
-          fullWidth
-          onViewChange={handleViewChange}
-        />
-      </div>
-      <div className="hidden max-w-[44rem] justify-start lg:flex">
-        <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />
-      </div>
-      {activeView === "for-you" ? (
-        <Suspense fallback={<FeedRouteShelfSkeleton desktop />}>
-          <FeedInRotationShelf tracks={starterTracks} />
-        </Suspense>
+    <section data-feed-view={activeView} className={reviewColumn}>
+      {present && feedSlot ? createPortal(
+        <FeedViewTabs activeView={activeView} onViewChange={handleViewChange} />,
+        feedSlot,
       ) : null}
       <div className="w-full space-y-4">
         <FeedReviewList
           view={activeView}
           initialPage={activeView === initialView ? initialPage : undefined}
+          initialRecovery={activeView === initialView && recoveryAvailable}
+          claimInitialRecovery={claimInitialRecovery}
           isAuthenticated
           viewer={viewer}
-          starterTracks={starterTracks}
-          showReviewCta={false}
         />
       </div>
     </section>

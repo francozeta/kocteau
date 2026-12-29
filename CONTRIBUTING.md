@@ -48,7 +48,7 @@ git diff --check
 TypeScript validation. It does not exercise a real database, OTP delivery, or an
 authenticated curator session. For docs-only edits, check local links and commands;
 runtime or CI changes also need the relevant executable checks. `pnpm docs:check`
-validates public sources, repository links, and registered heading anchors.
+validates repository-only sources, relative links, and registered heading anchors.
 
 UI changes need desktop/mobile, keyboard, and relevant signed-in/out and sparse
 states. Schema or permission changes also need local database lint, relevant

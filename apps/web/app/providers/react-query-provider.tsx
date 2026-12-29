@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createAccountQueryCache, makeQueryClient } from "@/lib/react-query/account-cache";
 import { accountTransitionPath } from "@/lib/react-query/account-navigation";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { observeBrowserAccount } from "@/lib/auth/browser-account";
 
 const ReactQueryDevtools = dynamic(
   () =>
@@ -34,27 +34,24 @@ export default function Providers({ children, accountId }: {
 
   React.useEffect(() => {
     let navigating = false;
-    const { data: { subscription } } = supabaseBrowser().auth.onAuthStateChange(
-      (event, session) => {
-        if (navigating) return;
-        let storage: Storage | null = null;
-        try { storage = window.sessionStorage; } catch {}
-        const path = accountTransitionPath({
-          serverAccountId: accountId,
-          browserAccountId: session?.user.id ?? null,
-          event,
-          currentPath: window.location.href,
-          storage,
-        });
-        if (!path) return;
-        navigating = true;
-        browserQueryCache.clear();
-        // Server-rendered viewer props must change with the cookie, too.
-        if (path === window.location.href) window.location.reload();
-        else window.location.replace(path);
-      },
-    );
-    return () => subscription.unsubscribe();
+    return observeBrowserAccount((browserAccountId, event) => {
+      if (navigating) return;
+      let storage: Storage | null = null;
+      try { storage = window.sessionStorage; } catch {}
+      const path = accountTransitionPath({
+        serverAccountId: accountId,
+        browserAccountId,
+        event,
+        currentPath: window.location.href,
+        storage,
+      });
+      if (!path) return;
+      navigating = true;
+      browserQueryCache.clear();
+      // Server-rendered viewer props must change with the cookie, too.
+      if (path === window.location.href) window.location.reload();
+      else window.location.replace(path);
+    });
   }, [accountId]);
 
   return (

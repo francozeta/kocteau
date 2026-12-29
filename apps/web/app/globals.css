@@ -394,14 +394,13 @@
   --kocteau-dock-review-surface: #ffffff;
   --kocteau-dock-review-hover: #f5f4f2;
   --kocteau-dock-tab-hover: rgba(0, 0, 0, 0.045);
+  --kocteau-dock-current: oklch(0.66 0 0);
   --kocteau-dock-tab-active: #efeeec;
   --kocteau-dock-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.055),
     0 1px 2px -1px rgba(0, 0, 0, 0.07),
     0 3px 7px rgba(0, 0, 0, 0.052),
     0 12px 28px rgba(0, 0, 0, 0.065);
   --kocteau-dock-selected-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.035),
     0 1px 2px rgba(0, 0, 0, 0.035);
   --kocteau-radius-card: 0.82rem;
   --kocteau-radius-control: 0.68rem;
@@ -488,19 +487,15 @@
   --kocteau-dock-review-surface: var(--kocteau-surface-control);
   --kocteau-dock-review-hover: var(--kocteau-surface-control-hover);
   --kocteau-dock-tab-hover: rgba(255, 255, 255, 0.065);
+  --kocteau-dock-current: oklch(0.5 0 0);
   --kocteau-dock-tab-active:
     color-mix(in oklch, var(--kocteau-gray-3) 64%, var(--kocteau-gray-2));
   --kocteau-dock-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.044),
-    0 0 0 1px rgba(0, 0, 0, 0.17),
     0 2px 2px rgba(0, 0, 0, 0.12),
     0 4px 6px rgba(0, 0, 0, 0.14),
     0 10px 17px rgba(0, 0, 0, 0.14),
     0 20px 32px rgba(0, 0, 0, 0.12);
   --kocteau-dock-selected-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.038),
     0 1px 2px rgba(0, 0, 0, 0.14);
   --kocteau-radius-card: 0.74rem;
   --kocteau-radius-control: 0.62rem;
@@ -780,17 +775,6 @@
     }
   }
 
-  .kocteau-feed-tabs {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .kocteau-feed-tab-active {
-    background: color-mix(in oklch, var(--foreground) 7%, transparent);
-    box-shadow: none;
-  }
-
   .kocteau-rail-row {
     background: transparent;
     transition-duration: 160ms;
@@ -820,11 +804,6 @@
 
   .kocteau-carousel-mask-r-from-tight {
     --kocteau-carousel-mask-from-r: calc(100% - 1.25rem);
-  }
-
-  .kocteau-sidebar-note {
-    background: color-mix(in oklch, var(--foreground) 5%, transparent);
-    box-shadow: none;
   }
 
   .kocteau-sidebar-label,
@@ -906,82 +885,13 @@
     pointer-events: none;
   }
 
-  .kocteau-review-card {
-    border: 1px solid var(--kocteau-line-soft);
-    background: var(--kocteau-surface-raised);
-    box-shadow: none;
-    transition-duration: 200ms;
-    transition-property: background-color, border-color;
-    transition-timing-function: var(--kocteau-ease);
-  }
-
-  .kocteau-review-card:hover {
-    border-color: var(--kocteau-line);
-    background: var(--kocteau-surface-raised-hover);
-  }
-
   .kocteau-review-card [data-prevent-review-link="true"] {
     position: relative;
     z-index: 2;
   }
 
-  .kocteau-review-card-featured {
-    background: var(--kocteau-surface-featured);
-  }
-
-  .kocteau-review-card-featured:hover {
-    background: var(--kocteau-surface-featured-hover);
-  }
-
-  .kocteau-review-card-editorial {
-    border: 0;
-    border-radius: 0 !important;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .kocteau-review-card-editorial:hover {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial.kocteau-review-card-featured,
-  .kocteau-review-card-editorial.kocteau-review-card-featured:hover {
-    background: transparent;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item {
-    margin-top: 1.25rem !important;
-  }
-
   .kocteau-review-card-list-item {
     position: relative;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item .kocteau-review-card-editorial {
-    padding-top: 2rem;
-  }
-
-  .kocteau-review-card-editorial + .kocteau-review-card-editorial::before,
-  .kocteau-review-card-list-item + .kocteau-review-card-list-item .kocteau-review-card-editorial::before {
-    content: "";
-    position: absolute;
-    left: calc(50% - 3.625rem);
-    top: 0;
-    width: 1rem;
-    height: 2px;
-    border-radius: 999px;
-    color: color-mix(in oklch, var(--foreground) 18%, transparent);
-    background: currentColor;
-    box-shadow:
-      1.25rem 0 0 currentColor,
-      2.5rem 0 0 currentColor,
-      3.75rem 0 0 currentColor,
-      5rem 0 0 currentColor,
-      6.25rem 0 0 currentColor;
-    pointer-events: none;
   }
 
   .kocteau-toast {
@@ -1245,60 +1155,6 @@
   }
 }
 
-@keyframes kocteau-like-pop {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(1.1);
-  }
-  65% {
-    transform: scale(0.98);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes kocteau-like-count-pop {
-  0% {
-    transform: translateY(0);
-    opacity: 0.84;
-  }
-  40% {
-    transform: translateY(-1px);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.kocteau-like-pop {
-  animation: kocteau-like-pop 200ms ease-out;
-}
-
-.kocteau-like-count-pop {
-  animation: kocteau-like-count-pop 200ms ease-out;
-}
-
-@keyframes kocteau-save-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.kocteau-save-pop {
-  animation: kocteau-save-pop 180ms ease-out;
-}
-
 @keyframes kocteau-review-glow {
   0% {
     transform: translateX(-130%) rotate(14deg);
@@ -1452,6 +1308,62 @@
   }
 }
 
+/* Extend the header behind the portalled menu. The moving edge fades
+   before the next review, without resizing the four mobile blur layers. */
+.kocteau-feed-header::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(100% + 11.5rem);
+  pointer-events: none;
+  background: color-mix(in oklab, var(--kocteau-document-canvas) 66%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(black 0 61%, transparent);
+  mask-image: linear-gradient(black 0 61%, transparent);
+  transform: translateY(-68%);
+  opacity: 0;
+  transition: transform 190ms var(--kocteau-ease), opacity 150ms ease-out;
+}
+
+.kocteau-feed-header:has([data-feed-trigger][data-state="open"])::after {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition-duration: 320ms, 180ms;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .kocteau-feed-header::after { background: var(--kocteau-document-canvas); }
+}
+
+.kocteau-feed-options[data-state="open"] {
+  animation: none;
+}
+
+.kocteau-feed-options[data-state="open"] [role="menuitem"] {
+  animation: feed-option-in 240ms var(--kocteau-ease) 45ms backwards;
+}
+
+.kocteau-feed-options[data-state="open"] [role="menuitem"]:last-child {
+  animation-delay: 85ms;
+}
+
+.kocteau-feed-options[data-state="closed"] {
+  animation: feed-option-in 120ms ease-in reverse;
+}
+
+@keyframes feed-option-in {
+  from { opacity: 0; transform: translateY(-0.55rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kocteau-feed-header::after { transition: none; }
+  .kocteau-feed-options[data-state],
+  .kocteau-feed-options[data-state="open"] [role="menuitem"] { animation: none; }
+}
+
 /* Progressive mobile bottom haze: blur what's behind the docks without
    darkening or hiding review text through an opaque canvas gradient. */
 @media (max-width: 767px) {
@@ -1473,40 +1385,84 @@
 
 /* Mobile navigation overlays the unchanged page, header and bottom dock. */
 @media (max-width: 767px) {
+  [data-kocteau-mobile-sidebar-popup],
   [data-kocteau-mobile-sidebar-backdrop] {
-    opacity: calc(0.48 * (1 - var(--drawer-swipe-progress, 0)));
-    transition: opacity 220ms var(--kocteau-ease, cubic-bezier(0.2, 0, 0, 1));
+    --drawer-duration: 320ms;
+    --drawer-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+    --drawer-edge: -100%;
+    transition-duration: var(--drawer-duration);
+    transition-timing-function: var(--drawer-ease);
   }
 
-  [data-kocteau-mobile-sidebar-backdrop][data-starting-style],
-  [data-kocteau-mobile-sidebar-backdrop][data-ending-style] {
+  [data-kocteau-mobile-sidebar-popup][data-side="right"],
+  [data-kocteau-mobile-sidebar-backdrop][data-side="right"] {
+    --drawer-edge: 100%;
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop] {
+    overflow: hidden;
+    --drawer-fade: linear-gradient(to right, black 0 55%, transparent 100%);
+  }
+
+  /* Fading the parent would isolate both backdrop filters during motion. */
+  [data-kocteau-mobile-sidebar-backdrop]::before {
+    opacity: calc(1 - var(--drawer-swipe-progress, 0));
+    background: color-mix(in oklab, var(--sidebar) 30%, transparent);
+    transition: opacity var(--drawer-duration) var(--drawer-ease);
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop][data-side="right"] {
+    --drawer-fade: linear-gradient(to left, black 0 55%, transparent 100%);
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop]::before,
+  [data-kocteau-mobile-sidebar-backdrop]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop]::after {
+    /* Move the soft edge with the drawer. Keep the blur radius constant. */
+    transform: translateX(calc(var(--drawer-edge) * var(--drawer-swipe-progress, 0)));
+    transition: transform var(--drawer-duration) var(--drawer-ease);
+    background: color-mix(in oklab, var(--sidebar) 80%, transparent);
+    -webkit-mask-image: var(--drawer-fade);
+    mask-image: var(--drawer-fade);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    [data-kocteau-mobile-sidebar-backdrop]::after { background: var(--sidebar); }
+  }
+
+  [data-kocteau-mobile-sidebar-backdrop]:is([data-starting-style], [data-ending-style])::before {
     opacity: 0;
   }
 
   [data-kocteau-mobile-sidebar-popup] {
     transform: translateX(var(--drawer-swipe-movement-x, 0px));
-    transition: transform 230ms var(--kocteau-ease, cubic-bezier(0.2, 0, 0, 1));
+    transition-property: transform;
   }
 
-  [data-kocteau-mobile-sidebar-popup][data-side="left"][data-starting-style],
-  [data-kocteau-mobile-sidebar-popup][data-side="left"][data-ending-style] {
-    transform: translateX(calc(-100% + var(--drawer-swipe-movement-x, 0px)));
-  }
-
-  [data-kocteau-mobile-sidebar-popup][data-side="right"][data-starting-style],
-  [data-kocteau-mobile-sidebar-popup][data-side="right"][data-ending-style] {
-    transform: translateX(calc(100% + var(--drawer-swipe-movement-x, 0px)));
+  [data-kocteau-mobile-sidebar-popup]:is([data-starting-style], [data-ending-style]),
+  [data-kocteau-mobile-sidebar-backdrop]:is([data-starting-style], [data-ending-style])::after {
+    transform: translateX(var(--drawer-edge));
   }
 
   [data-kocteau-mobile-sidebar-popup][data-swiping],
   [data-kocteau-mobile-sidebar-backdrop][data-swiping] {
-    transition-duration: 0ms;
+    --drawer-duration: 0ms;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-kocteau-mobile-sidebar-popup],
   [data-kocteau-mobile-sidebar-backdrop] {
-    transition-duration: 0ms;
+    --drawer-duration: 0ms;
   }
 }

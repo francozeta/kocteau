@@ -1,15 +1,24 @@
 import { NextResponse } from "next/server";
-import { getCurrentUserId } from "@/lib/auth/server";
+import { getCurrentFeedIdentity } from "@/lib/auth/server";
 import { isFeedView } from "@/lib/feed-view";
-import { getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
+import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
+import { canRecoverFeedRead, getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
 import { getViewerFollowingProfileIds } from "@/lib/queries/profile-follows";
 import { measureServerTask } from "@/lib/perf";
 
 async function getFeedResponse(req: Request) {
   const url = new URL(req.url);
   const viewParam = url.searchParams.get("view") ?? undefined;
-  const cursor = url.searchParams.get("cursor");
-  const userId = await getCurrentUserId();
+  const rawCursor = url.searchParams.get("cursor");
+  const cursor = canonicalFeedCursor(rawCursor);
+  if (rawCursor !== null && !cursor) {
+    return NextResponse.json({ error: "Invalid feed cursor." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+  const { userId, unavailable } = await getCurrentFeedIdentity();
+  if (unavailable) return NextResponse.json(
+    { error: "Reviews are temporarily unavailable. Please try again.", recoverable: false },
+    { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "5" } },
+  );
   const activeView = isFeedView(viewParam)
     ? viewParam
     : userId
@@ -21,9 +30,9 @@ async function getFeedResponse(req: Request) {
       cursor,
       includeActiveUsers: false,
     });
-  } catch {
+  } catch (error) {
     return NextResponse.json(
-      { error: "Reviews are temporarily unavailable. Please try again." },
+      { error: "Reviews are temporarily unavailable. Please try again.", recoverable: canRecoverFeedRead(error) },
       {
         status: 503,
         headers: { "Cache-Control": "private, no-store", "Retry-After": "5" },

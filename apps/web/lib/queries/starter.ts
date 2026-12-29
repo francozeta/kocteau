@@ -89,10 +89,12 @@ export async function getPublicStarterTracks({
 } = {}): Promise<StarterTrack[]> {
   const requestedLimit = Math.max(1, Math.min(limit, 32));
   const rotationSeed = `${seed ?? createStarterRotationSeed()}:${contextKey ?? "public"}`;
+  const lookupLimit = Math.max(24, Math.min(requestedLimit * 12, 120));
 
+  // The SQL pool depends on its size, not on caller-controlled rotation context.
   const loader = getOrCreateLoader(
     publicStarterLoaders,
-    ["public-starter-tracks", requestedLimit, rotationSeed],
+    ["public-starter-pool-v2", lookupLimit],
     () =>
       unstable_cache(
         async () =>
@@ -100,10 +102,6 @@ export async function getPublicStarterTracks({
             "getPublicStarterTracks",
             async () => {
               const supabase = supabasePublic();
-              const lookupLimit = Math.max(
-                24,
-                Math.min(requestedLimit * 12, 120),
-              );
               const { data, error } = await supabase
                 .from("starter_tracks")
                 .select(`
@@ -137,17 +135,13 @@ export async function getPublicStarterTracks({
                 throw error;
               }
 
-              return rotateStarterTracks(
-                (data ?? []).map(mapPublicStarterTrack),
-                rotationSeed,
-              ).slice(0, requestedLimit);
+              return (data ?? []).map(mapPublicStarterTrack);
             },
             {
-              limit: requestedLimit,
-              contextKey,
+              lookupLimit,
             },
           ),
-        ["public-starter-tracks", String(requestedLimit), rotationSeed],
+        ["public-starter-pool-v2", String(lookupLimit)],
         {
           revalidate: 15 * 60,
           tags: ["starter-tracks"],
@@ -156,7 +150,7 @@ export async function getPublicStarterTracks({
   );
 
   try {
-    return await loader();
+    return rotateStarterTracks(await loader(), rotationSeed).slice(0, requestedLimit);
   } catch {
     // A failed fill must not become a reusable empty catalog.
     return [];

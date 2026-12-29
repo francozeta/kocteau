@@ -16,6 +16,9 @@ export default function robots(): MetadataRoute.Robots {
     "/studio",
     "/auth/",
     "/api/",
+    "/publication/",
+    "/publication-demo/",
+    "/search",
     "/track/deezer/",
     "/album/deezer/",
     "/artist/deezer/",
@@ -47,7 +50,7 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: restrictedCrawlers,
-        allow: ["/docs", "/llms.txt"],
+        allow: ["/llms.txt"],
         disallow: ["/"],
       },
       {

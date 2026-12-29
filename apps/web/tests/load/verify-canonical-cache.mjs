@@ -95,6 +95,7 @@ try {
     [
       'import { getPublicReviewByRouteId, getPublicReviewById } from "@/lib/queries/reviews";',
       'import { getEntityPageByRouteId, getEntityPageById } from "@/lib/queries/entities";',
+      'import { getArtistPageByRouteId, getArtistPageById } from "@/lib/queries/artists";',
       ...(!baselineRef
         ? [
             'import { expireCanonicalRouteReads } from "@/lib/queries/canonical-cache";',
@@ -103,11 +104,11 @@ try {
       'import { revalidateTag } from "next/cache";',
       'export const dynamic = "force-dynamic";',
       "export async function GET(req) { const p = new URL(req.url).searchParams; try {",
-      ' const kind=p.get("kind"), id=p.get("id"); const row=await (kind==="review-id" ? getPublicReviewById(id,{throwOnError:true}) : kind==="entity-id" ? getEntityPageById(id,{throwOnError:true}) : kind==="review" ? getPublicReviewByRouteId(id) : getEntityPageByRouteId(id));',
+      ' const kind=p.get("kind"), id=p.get("id"); const row=await (kind==="review-id" ? getPublicReviewById(id,{throwOnError:true}) : kind==="entity-id" ? getEntityPageById(id,{throwOnError:true}) : kind==="review" ? getPublicReviewByRouteId(id) : kind==="artist" ? getArtistPageByRouteId(id) : kind==="artist-id" ? getArtistPageById(id,{throwOnError:true}) : getEntityPageByRouteId(id));',
       ' return Response.json(row); } catch { return Response.json({error:"source unavailable"}, {status:503}); }}',
       ...(!baselineRef
         ? [
-            'export async function POST(req) {const p=new URL(req.url).searchParams; if(p.get("kind")==="global-entities") revalidateTag("entities",{expire:0}); else expireCanonicalRouteReads(p.get("kind"),p.get("id")); return Response.json({ok:true});}',
+            'export async function POST(req) {const p=new URL(req.url).searchParams; if(p.get("kind")==="global-entities") revalidateTag("entities",{expire:0}); else if(p.get("kind")==="global-reviews") revalidateTag("reviews",{expire:0}); else if(p.get("kind")==="review-metadata") revalidateTag("review-public-metadata",{expire:0}); else expireCanonicalRouteReads(p.get("kind"),p.get("id")); return Response.json({ok:true});}',
           ]
         : []),
     ].join("\n"),
@@ -196,19 +197,25 @@ try {
   if (!baselineRef) {
     const legacy = review.short_id.slice(0, 8);
     await check("legacy fill", "review", legacy, 1);
-    await check("UUID fill", "review", review.id, 1);
+    await check("UUID shares canonical cache", "review", review.id, 0);
+    const differentUuid = review.id.slice(0, -1) + "9";
+    assert.equal(await check("full UUID suffix must match", "review-id", differentUuid, 0), null);
+    await request("global-reviews", "unused", "POST");
+    await check("list invalidation retains canonical review", "review", review.short_id, 0);
+    await request("review-metadata", "unused", "POST");
+    await check("metadata invalidation refreshes canonical review", "review", review.short_id, 1);
     review.body = "Edited source content";
     await request("review", review.id, "POST");
     for (const id of [review.short_id, legacy, review.id])
       assert.equal(
-        (await check("edit invalidates " + id.length, "review", id, 1)).body,
+        (await check("edit invalidates " + id.length, "review", id, id.length === 36 ? 0 : 1)).body,
         review.body,
       );
     upstream.reviews.splice(upstream.reviews.indexOf(review), 1);
     await request("review", review.id, "POST");
     for (const id of [review.short_id, legacy, review.id])
       assert.equal(
-        await check("delete invalidates " + id.length, "review", id, 1),
+        await check("delete invalidates " + id.length, "review", id, id.length === 36 ? 0 : 1),
         null,
       );
     await check("absence repeat", "review", review.short_id, 0);
@@ -234,7 +241,12 @@ try {
     upstream.state.identityMode = "normal";
     const entityLegacy = upstream.entity.short_id.slice(0, 8);
     await check("entity legacy fill", "entity", entityLegacy, 1);
-    await check("entity UUID fill", "entity", upstream.entity.id, 1);
+    await check("entity UUID shares canonical cache", "entity", upstream.entity.id, 0);
+    assert.equal(await check("entity full UUID suffix must match", "entity-id", upstream.entity.id.slice(0,-1)+"9", 0),null);
+    const artistId = "30000000-1234-4000-8000-000000000001";
+    await check("artist cold", "artist", "300000001234", 1);
+    assert.equal((await check("artist UUID shares canonical cache","artist-id",artistId,0)).id,artistId);
+    assert.equal(await check("artist full UUID suffix must match","artist-id",artistId.slice(0,-1)+"9",0),null);
     upstream.entity.title = "Updated fixture track";
     await request("entity", upstream.entity.id, "POST");
     for (const id of [
@@ -243,7 +255,7 @@ try {
       upstream.entity.id,
     ])
       assert.equal(
-        (await check("entity update invalidates " + id.length, "entity", id, 1))
+        (await check("entity update invalidates " + id.length, "entity", id, id.length===36?0:1))
           .title,
         upstream.entity.title,
       );

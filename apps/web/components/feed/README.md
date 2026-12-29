@@ -4,7 +4,8 @@
 
 - Canonical route: `app/(main)/page.tsx` (`/` with session); `/feed` retains only a compatibility redirect. Composition: `authenticated-feed-surface.tsx`.
 - Views and lists: `feed-view-tabs.tsx`, `feed-review-list.tsx`.
-- Discovery: `feed-starter-layer.tsx`, `feed-starter-shelf.tsx`, `feed-in-rotation-shelf.tsx`.
+- The current view opens a centered menu in the shell header. The trigger expands the header blur behind the options. Keep the menu transparent. A full-screen transparent layer below the options catches outside taps.
+- Open the menu over a review and tap its link or the dock. Only the menu should close. Check unchanged URL, view and scroll, focus return, a deliberate second tap, Escape, reduced motion and Back.
 - Reads: `lib/queries/feed.ts`; client state: `queries/feed.ts`.
 
 ## Preserve
@@ -16,7 +17,7 @@ Starter picks are editorial prompts. Ranking and signal contracts live in
 ## Check
 
 Run tests, lint, and the web build. Check For You/Following/Trending, pagination,
-empty and sparse feeds, optimistic review actions, and mobile rail placement.
+empty and sparse feeds, optimistic review actions, and mobile header placement.
 Record an aggregate baseline before changing ranking.
 
 Public list reads and HTTP failure handling follow the
@@ -25,20 +26,18 @@ read errors offer manual retry; a cached successful list survives failed refresh
 
 ## Primary Rendering
 
-The route starts its private starter promise alongside the feed read, but waits
-only for reviews, viewer profile and viewer flags before returning the surface.
-Only the editorial shelf/layer consumes that promise, inside Suspense. All slots
-share the same promise; none starts another starter request. Review impressions
-retain their resolved starter count without blocking review rendering.
-
-Shelf skeletons reserve the same responsive card and heading geometry. Empty or
-unavailable picks may remove the optional section; they must not remove reviews.
-The initial primary read still uses the route's explicit recovery boundary.
-
-Run `node tests/load/verify-primary-render.mjs` from `apps/web` for isolated
-Next/WebKit checks. Supply `KOCTEAU_PLAYWRIGHT_MODULE` when Playwright is installed
-outside the workspace. The [verification record](../../../../.plan/primary-render.md)
-owns the pinned comparison and the distinction from production latency.
+The authenticated feed requests reviews only. Do not mount a starter shelf or
+request starter picks. Keep the signed-in shell when profile data is unavailable.
+A failed initial For You read allows at most one automatic recovery only for a
+classified transient recommendation RPC failure. The recovery consumes the
+server render's one-shot claim and cannot enter the normal client retry loop.
+Denials, unknown errors, and other initial views retain manual retry. Keep
+previously loaded cards and do not retry on focus/remount after failure. A failed
+next page stops the scroll sentinel after the bounded attempts; its explicit
+Retry loads only that page, keeping previously loaded cards.
+Test the three menu options, Back and an empty result on a narrow viewport. The
+historical primary-render fixture predates the move from /feed to / and is not
+an acceptance test for this screen.
 
 ## Authenticated read bundle
 
@@ -90,7 +89,10 @@ See [stage evidence](../../../../.plan/authenticated-feed-read-bundle.md).
 Only a missing `get_recommended_feed_bundle` function (`PGRST202`/`42883` with
 that function named in the error) uses the bounded Latest compatibility path.
 Other RPC failures propagate to the existing HTTP 503/private-no-store recovery
-boundary; they do not trigger extra catalog reads or analytics writes.
+boundary with a coarse recoverable flag (no upstream details). A normal client
+retry requires this explicit flag and waits five seconds; a failed SSR read
+gets at most one client read with retries disabled. No additional catalog
+reads or analytics writes are performed on failure.
 Private flags remain outside public card data and shared caches.
 
 `perf:feed:verify` waits for both local apps without warming their authenticated
@@ -114,8 +116,9 @@ installation. No cloud account or cloud data is used by these fixture commands.
 Surface starter RPCs rank narrow rows and hydrate public track content after
 bounded lane selection. Preserve scores, source quotas, daily rotation,
 reviewed-track/provider exclusions and caller-specific preferences when tuning
-the query. The separate public starter loader and homepage ISR retain their
-own behavior.
+the query. The public starter loader caches the ordered catalog pool by lookup size, then
+rotates and slices it per request using the existing seed and context. Contexts
+must not multiply origin cache keys. Homepage ISR retains its existing behavior.
 
 Run `pnpm perf:starter:verify` from the root with the local Docker stack for a
 rollback-only comparison. The [starter query record](../../../../.plan/starter-query-work.md)

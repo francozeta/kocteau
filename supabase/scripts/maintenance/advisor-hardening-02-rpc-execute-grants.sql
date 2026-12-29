@@ -13,6 +13,15 @@
 
 BEGIN;
 
+-- Historical script. The authoritative write migration supersedes it.
+DO $$
+BEGIN
+  IF to_regprocedure('public.publish_catalog_review(uuid,text,public.entity_type,text,numeric,text,text,boolean,jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This historical maintenance script predates the catalog authority gate; do not run it.';
+  END IF;
+END;
+$$;
+
 DO $$
 DECLARE
   fn record;

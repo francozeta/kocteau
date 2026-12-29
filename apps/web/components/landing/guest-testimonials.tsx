@@ -108,11 +108,12 @@ export default function GuestTestimonials() {
   }, []);
 
   useEffect(() => {
+    if (!isShaderReady) return;
     testimonials.forEach(({ avatarUrl }) => {
       const image = new window.Image();
       image.src = avatarUrl;
     });
-  }, []);
+  }, [isShaderReady]);
 
   useEffect(() => {
     return () => {
@@ -143,14 +144,14 @@ export default function GuestTestimonials() {
   );
 
   useEffect(() => {
-    if (isPaused || isTransitioning || prefersReducedMotion) return;
+    if (!isShaderReady || isPaused || isTransitioning || prefersReducedMotion) return;
 
     const interval = window.setInterval(() => {
       showTestimonial((activeIndex + 1) % testimonials.length);
     }, 6_500);
 
     return () => window.clearInterval(interval);
-  }, [activeIndex, isPaused, isTransitioning, prefersReducedMotion, showTestimonial]);
+  }, [activeIndex, isPaused, isTransitioning, prefersReducedMotion, showTestimonial, isShaderReady]);
 
   const initials = testimonial.author
     .split(" ")

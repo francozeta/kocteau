@@ -10,6 +10,36 @@ This keeps release control with the maintainer while avoiding manual version and
 
 The release surface is `apps/web`. A native mobile app is outside the current workspace.
 
+## Deployment identity
+
+Workers Builds emits a static `/version.txt` from the web package version and
+the first 12 characters of `WORKERS_CI_COMMIT_SHA`. Check this against the
+deployed commit, including after a rollback. The suffix distinguishes builds
+between releases. Only Release Please advances the shared semantic version.
+Without a valid commit the asset is omitted. Never expose environment dumps.
+
+## Initial asset version recovery
+
+A document from an older Worker can reference hashed JS or CSS absent in the
+currently selected asset manifest. Cloudflare documents this as
+[version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
+Without a healthy entry chunk, a client error component cannot repair hydration.
+For Workers Builds with an exact commit, the root document registers a small
+initial-load resource-error listener before hydration. Only same-origin static
+JS/CSS failures can request the existing no-store `/version.txt`; a valid,
+different commit permits one reload, with a session guard against repetition.
+There is no version request on healthy loads and no polling. An unavailable,
+invalid or matching version, unavailable session storage, or prior user input
+leaves the document alone. The listener stops at initial load; it must never
+reload a live editor or change auth, cache, or asset routing policy. Persisted
+review drafts and URLs survive the tested reload. It does not recover pages
+whose HTML was emitted before this listener was introduced, all dynamic-import
+errors after load, or physical iOS suspension. Keep those cases separate.
+
+The isolated browser fixture `tests/load/verify-initial-asset-recovery.mjs`
+checks missing JS/CSS, same-build failures, input, repeat failures and late
+errors in the existing Next/Chromium and Vinext/WebKit catalog CI matrix.
+
 ## How It Works
 
 1. Contributors open PRs with clear titles.
