@@ -351,7 +351,7 @@ export default function ProfileOnboardingFlow({
 
       startTransition(() => {
         router.refresh();
-        router.replace(appendInternalNext("/onboarding/taste", nextPath));
+        router.replace(nextPath ?? "/?welcome=kocteau");
       });
     } catch (error) {
       const profileError = error as Error & { code?: string };

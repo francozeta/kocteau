@@ -39,10 +39,6 @@ export default async function AppShell({
     redirect("/onboarding");
   }
 
-  if (userId && onboardingState && !onboardingState.tasteOnboarded) {
-    redirect("/onboarding/taste");
-  }
-
   const isAuthenticated = Boolean(userId);
   const isStudio = variant === "studio";
 

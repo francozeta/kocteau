@@ -91,7 +91,25 @@ confirms a mechanical bias, not musical satisfaction. The existing exact-track
 revisit penalty, same-seed exclusion, artist quota, variation, lane order, stored
 memory format, frozen frames and provider budgets remain unchanged. No behavior
 collection, API, UI, DB or dependency changes. 456 web tests, nine experimental
-MMR tests, typecheck and lint passed locally. CI and protected preview pending.
+MMR tests, typecheck and lint passed locally. Exact CI, real WebKit at 390
+and 1440px and protected preview passed. #362 deployed at `ca4b07f` with
+matching successful Cloudflare build and 100% Worker version. No SQL changes.
+
+## Optional taste onboarding candidate
+
+The required 3–8 manual taste tags are no longer an admission gate. OTP,
+required profile identity, validated internal return paths, existing explicit
+preferences and the legacy flag remain unchanged. Legacy taste URLs redirect
+to the requested destination unless edit is explicitly requested; no new
+taste rows are fabricated. The existing four-step profile UI remains intact.
+For You already derives eligible private signals from reviews and Library;
+no ranking or migration changes. The new catalog integration fixture
+completes an initially incomplete account through real OTP and profile UI,
+expects zero preference rows, tests the old taste URL and checks Feed.
+All 460 web unit tests, typecheck, lint and 34-source Markdown checks passed
+locally. Local Docker is unavailable; exact CI,
+isolated OTP browser matrix and protected preview are pending. No production
+change.
 
 ## Root and Feed session recovery
 

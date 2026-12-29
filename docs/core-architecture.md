@@ -48,8 +48,8 @@ reviews use `/reviews/{slug}-{id}`, profiles `/u/{username}`. Legacy singular
 routes redirect, and Deezer resolver routes handle music without a Kocteau ID.
 Route helpers in `apps/web/lib/seo-routes.ts` own canonical path construction.
 
-`/login`, `/signup`, `/onboarding`, and `/onboarding/taste` implement the OTP/profile/
-taste loop. `/studio/starter` and `/studio/curators` are private
+`/login`, `/signup`, `/onboarding`, and `/onboarding/taste` implement the OTP/profile loop and optional taste editor. Legacy taste links
+redirect through the validated internal return path unless edit is requested. `/studio/starter` and `/studio/curators` are private
 role-gated tools; an official badge is not permission to use them.
 
 Post-auth `next` paths are checked by `apps/web/lib/internal-path.ts` against browser URL

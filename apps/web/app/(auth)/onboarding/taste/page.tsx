@@ -50,7 +50,9 @@ export default async function TasteOnboardingPage({
     redirect(appendInternalNext("/onboarding", nextPath));
   }
 
-  if (profile?.taste_onboarded && !isEditMode) {
+  // Old clients may still navigate here after OTP/profile setup. Taste is
+  // optional; only an explicit edit opens the existing preference form.
+  if (!isEditMode) {
     redirect(nextPath ?? "/");
   }
 
