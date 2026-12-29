@@ -184,48 +184,35 @@ test("candidate ranking preserves distinct tracks with shared or missing artwork
   assert.deepEqual(ranked.map(({ seed }) => seed.provider_id).sort(), ["2", "3", "4", "5", "6"]);
 });
 
-test("opening an artist changes ranking without requiring reviews or penalizing ignored covers", () => {
-  const memory = recordDiscoveryVisit([], seed(50, "Familiar"), now);
-  const familiar = candidate(3, "Familiar");
-  const other = candidate(2, "Unfamiliar");
-  assert.equal(
-    rankDiscoveryCandidates(seed(1), [other, familiar], [], now)[0].seed
-      .provider_id,
-    "2",
-  );
-  assert.equal(
-    rankDiscoveryCandidates(seed(1), [other, familiar], memory, now)[0].seed
-      .provider_id,
-    "3",
-  );
-  assert.equal(
-    evaluateCandidate({
-      seed: seed(1),
-      candidate: other,
-      context: { memory, now },
-    }),
-    evaluateCandidate({
-      seed: seed(1),
-      candidate: other,
-      context: { memory: [], now },
-    }),
-  );
-  const visited = recordDiscoveryVisit(memory, familiar.seed, now);
-  assert(
-    evaluateCandidate({
-      seed: seed(1),
-      candidate: familiar,
-      context: { memory: visited, now },
-    }) <
-      evaluateCandidate({
-        seed: seed(1),
-        candidate: familiar,
-        context: { memory, now },
-      }),
-  );
+test("opening an unrelated track does not infer an artist preference", () => {
+  const focus = seed(1);
+  const stronger = { ...candidate(2, "Unfamiliar"), score: 81 };
+  const weaker = { ...candidate(3, "Familiar"), score: 55 };
+  const opened = seed(50, "Familiar");
+  const memory = recordDiscoveryVisit([], opened, now);
+  let repeated = memory;
+  for (let index = 0; index < 3; index++) {
+    repeated = recordDiscoveryVisit(repeated, opened, now);
+  }
+  const pool = [stronger, weaker];
+  for (let index = 0; index < 256; index++) {
+    const variation = String(index);
+    const baseline = rankDiscoveryCandidates(focus, pool, [], now, variation);
+    assert.deepEqual(rankDiscoveryCandidates(focus, pool, memory, now, variation), baseline);
+    assert.deepEqual(rankDiscoveryCandidates(focus, pool, repeated, now, variation), baseline);
+  }
+  assert.equal(rankDiscoveryCandidates(focus, pool, memory, now)[0].seed.provider_id, "2");
+  const visited = recordDiscoveryVisit(memory, weaker.seed, now);
+  const score = (memory: typeof visited) => evaluateCandidate({
+    seed: focus,
+    candidate: weaker,
+    context: { memory, now },
+  });
+  assert.equal(score(memory) - score(visited), 6, "Exact revisit retains its anti-repeat adjustment");
+  assert.equal(score(memory), score([]), "An unrelated open is neither preference nor rejection");
 });
 
-test("artist IDs distinguish homonyms and retain familiarity through renamed labels", () => {
+test("artist IDs distinguish homonyms and preserve quotas through renamed labels", () => {
   const artist = { ...seed(45, "Shared label"), type: "artist" as const };
   const memory = recordDiscoveryVisit([], artist, now);
   assert.equal(memory[0].artist, "deezer:artist:45");
@@ -238,7 +225,7 @@ test("artist IDs distinguish homonyms and retain familiarity through renamed lab
     candidate: item,
     context: { memory: visits, now },
   });
-  assert(score(known) > score(known, []));
+  assert.equal(score(known), score(known, []));
   assert.equal(score(homonym), score(homonym, []));
 
   const sameArtist = [2, 3, 4].map((id) => {

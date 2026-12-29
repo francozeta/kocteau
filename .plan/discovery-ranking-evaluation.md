@@ -32,6 +32,23 @@ memory make selections replayable. Memory fixtures use the actual
 when the experiment is rebased onto the stable-artist-identity correction.
 Re-run on the same commit before comparing
 runtime samples; its `current` baseline imports the actual canvas evaluator.
+Once the neutral-open candidate is evaluated, rebase all comparators onto its
+score or pin the original evaluator to `a80b715` for a historical comparison;
+changing a shared relevance function is not evidence for MMR.
+
+### Neutral-open replay
+
+Historical baseline: `a80b715`. At frozen time `1700000000000`, use a track
+seed provider ID 100 (artist ID S) and two distinct tracks in the nearby lane:
+provider ID 1 (artist ID A, score 81) and provider ID 2 (artist ID B, score 55).
+Call `recordDiscoveryVisit` with another track, provider ID 20, artist ID B at
+that time. Compare `rankDiscoveryCandidates` across the decimal frame-ID strings
+0–255, both empty memory and after one/four opens. The baseline inverted 207/256
+and 217/256 respectively; neutral opens inverted 0/256, with identical cold-start
+ordering and exact destination revisit, seed exclusion and artist quota retained.
+This uses synthetic mechanics, not actual listening evidence. The regression in
+`canvas.test.ts` repeats invariance across 256 frame variants; no new model is
+introduced and existing snapshots remain unchanged.
 
 ## Offline capture and replay
 

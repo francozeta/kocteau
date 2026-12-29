@@ -67,7 +67,8 @@ export function recordDiscoveryVisit(
   ].slice(0, MEMORY_LIMIT);
 }
 
-// Taste is a small influence, not a gate: unfamiliar artists keep room to surface.
+// An open records traversal, not preference. Discourage revisiting the same
+// destination without promoting other tracks by its artist.
 export function evaluateCandidate({
   seed,
   candidate,
@@ -80,18 +81,6 @@ export function evaluateCandidate({
   if (seedKey(seed) === seedKey(candidate.seed))
     return -Infinity;
   const artist = artistKey(candidate.seed);
-  const familiarity = artist
-    ? context.memory.reduce((total, visit) => {
-        const recency = Math.max(
-          0,
-          1 - (context.now - visit.lastOpened) / MEMORY_TTL,
-        );
-        return (
-          total +
-          (visit.artist === artist ? Math.min(visit.count, 3) * recency : 0)
-        );
-      }, 0)
-    : 0;
   const visited = context.memory.some(
     (visit) =>
       visit.key === seedKey(candidate.seed) &&
@@ -99,7 +88,6 @@ export function evaluateCandidate({
   );
   return (
     Math.log1p(Math.max(0, candidate.score)) +
-    Math.min(familiarity, 3) +
     (visited ? -4 : 2) -
     (artist && artist === artistKey(seed) ? 2 : 0) +
     (context.variation
