@@ -56,7 +56,7 @@ Current app behavior:
 - `/login` and `/signup` both use `signInWithOtp`.
 - New emails are allowed through `shouldCreateUser: true`.
 - The app verifies codes as a normal email OTP first, then falls back to a signup confirmation OTP for newly-created users.
-- After verification, users are routed through profile onboarding, taste onboarding, or `/`.
+- After verification, users are routed through required profile onboarding or their validated internal destination (default `/`). Taste selection is optional.
 
 ## Supabase Email Templates
 
@@ -157,7 +157,7 @@ After deploying auth or recommendation changes:
 6. Confirm the `Confirm Signup` email contains only a 6-digit code.
 7. Verify the code.
 8. Complete profile onboarding if needed.
-9. Complete taste onboarding if needed.
+9. Confirm no taste selection is required and a legacy taste link redirects with the same safe return path.
 10. Confirm `/` loads For You.
 11. Like, bookmark, and open comments from For You.
 12. Verify that the browser sends no behavioral analytics and the legacy event endpoint returns 204 without storing payloads.
@@ -223,7 +223,7 @@ when needed, and archives picks without deleting historical rows.
 
 Starter tags affect recommendations in two stages:
 
-1. `get_starter_tracks()` ranks starter picks against the viewer's onboarding taste.
+1. `get_starter_tracks()` ranks starter picks against the viewer's available taste signals; new accounts may have none.
 2. The private, role-gated curator upsert can project non-default starter assertions into `entity_preference_tags`. Listener review creation/editing never writes global taste tags. Existing inferred, imported and manual rows are preserved; source defaults are quarantined rather than copied or removed. The private quarantine uses stable catalog provider/type/ID and tag slug/ID, and captures source edits and links monotonically; source removal or reimport cannot clear it. An explicit curator edit can still replace ordinary system projections.
 
 ### Signal write gate release and rollback

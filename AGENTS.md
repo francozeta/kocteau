@@ -116,7 +116,7 @@ Protect and improve this loop:
 
 1. User enters with email OTP.
 2. User completes profile onboarding.
-3. User chooses initial taste signals.
+3. User enters Discovery or reviews; taste choices are optional.
 4. User reviews a track.
 5. User interacts with reviews through likes, bookmarks, comments, or follows.
 6. User returns to a personalized For You feed that improves from behavior.
@@ -431,7 +431,7 @@ Kocteau is OTP-first:
 - The app verifies the OTP inside Kocteau.
 - Profile onboarding can happen after auth.
 - Username can remain nullable until onboarding is complete.
-- Taste onboarding happens after profile setup.
+- Taste preferences are optional after profile setup; do not gate access on them.
 
 Do not change Supabase OTP, onboarding, RLS, recommendation RPCs, or profile completion flows unless the task explicitly requires it.
 

@@ -40,7 +40,7 @@ Included:
 - post-auth redirect handling
 - incomplete profile state
 - profile onboarding after auth
-- taste onboarding after profile setup
+- optional taste preferences after profile setup
 
 Important decision:
 
@@ -61,7 +61,7 @@ Included:
 - `onboarded`
 - `taste_onboarded`
 
-Taste onboarding collects explicit first-party signals through `preference_tags` and `user_preference_tags`.
+Taste preferences are optional explicit first-party signals through `preference_tags` and `user_preference_tags`. Preserve existing selections and the legacy flag; profile completion alone grants normal app navigation. A new listener can start without tags, and existing review and Library signals inform private recommendations over time.
 
 ### 3. Review creation
 
@@ -244,7 +244,7 @@ When the MVP is healthy, a user should be able to:
 
 1. log in or sign up with email OTP
 2. complete profile onboarding
-3. choose initial taste tags
+3. enter Discovery or reviews (taste selection optional)
 4. publish a track review
 5. see relevant reviews on `/`
 6. like, bookmark, comment, or follow

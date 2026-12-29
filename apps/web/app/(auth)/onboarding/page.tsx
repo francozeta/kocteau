@@ -60,10 +60,6 @@ export default async function OnboardingPage({
     : profileQuery.data;
 
   if (isProfileOnboarded(profile)) {
-    if (profile?.taste_onboarded === false) {
-      redirect(appendInternalNext("/onboarding/taste", nextPath));
-    }
-
     redirect(nextPath ?? "/");
   }
 

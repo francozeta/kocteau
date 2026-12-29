@@ -10,7 +10,7 @@ import ReviewCard from "@/components/reviews/review-card";
 
 | Directory | Start here |
 | --- | --- |
-| [auth](../apps/web/components/auth/README.md) | OTP, profile onboarding, taste onboarding |
+| [auth](../apps/web/components/auth/README.md) | OTP, profile onboarding, optional taste preferences |
 | [feed](../apps/web/components/feed/README.md) | For You, feed views, starter shelves, editorial rail |
 | [discovery](../apps/web/components/discovery/README.md) | Search, canvas navigation, catalog selection |
 | [reviews](../apps/web/components/reviews/README.md) | Composer, cards, comments, likes, bookmarks |

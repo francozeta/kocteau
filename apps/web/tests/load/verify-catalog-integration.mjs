@@ -143,9 +143,9 @@ async function createAccount(role) {
   assert.ok(role === "listener" || role === "curator");
   const fixtures = `
     insert into public.profiles(id,username,display_name,onboarded,taste_onboarded)
-      values ('${id}','${username}','K1 fixture ${role}',true,true)
+      values ('${id}',${role === "listener" ? "null" : "'" + username + "'"},${role === "listener" ? "null" : "'K1 fixture curator'"},${role === "curator"},${role === "curator"})
       on conflict(id) do update set username=excluded.username,
-      display_name=excluded.display_name,onboarded=true,taste_onboarded=true;
+      display_name=excluded.display_name,onboarded=excluded.onboarded,taste_onboarded=excluded.taste_onboarded;
     ${role === "curator" ? `insert into public.profile_roles(user_id,role) values ('${id}','curator');` : ""}
   `;
   execFileSync("docker", ["exec", "-i", "supabase_db_kocteau", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
@@ -332,8 +332,33 @@ try {
   await guest.close();
   console.log("PASS guest write and Studio denied");
 
-  const a = await signIn(ordinary);
-
+  // Real OTP starts an incomplete profile. Complete the existing profile UI,
+  // without choosing taste tags, and preserve an intentional internal return.
+  const aContext = await context();
+  const aPage = await aContext.newPage();
+  await aPage.goto(appUrl + "/login?next=%2Fsearch");
+  const a = await signIn(ordinary, { ctx: aContext, page: aPage });
+  await a.page.waitForURL((url) => url.pathname === "/onboarding");
+  assert.equal(new URL(a.page.url()).searchParams.get("next"), "/search");
+  await a.page.getByPlaceholder("Fran Cocteau", { exact: true }).fill("K1 fixture listener");
+  await a.page.getByRole("button", { name: "Continue", exact: true }).click();
+  await a.page.getByPlaceholder("fran_cocteau", { exact: true }).fill(ordinary.username);
+  await a.page.getByRole("button", { name: "Continue", exact: true }).click();
+  await a.page.getByText("Choose a profile image.", { exact: true }).waitFor();
+  await a.page.getByRole("button", { name: "Continue", exact: true }).click();
+  await a.page.getByText("Write a short taste note.", { exact: true }).waitFor();
+  await a.page.getByRole("button", { name: "Continue", exact: true }).click();
+  await a.page.waitForURL((url) => url.pathname === "/search", { timeout: 30000 });
+  const newProfile = await admin.from("profiles").select("username,onboarded,taste_onboarded").eq("id", ordinary.id).single();
+  assert.ifError(newProfile.error);
+  assert.deepEqual(newProfile.data, { username: ordinary.username, onboarded: true, taste_onboarded: false });
+  const tags = await admin.from("user_preference_tags").select("tag_id", { count: "exact", head: true }).eq("user_id", ordinary.id);
+  assert.ifError(tags.error);
+  assert.equal(tags.count, 0, "Skipping taste must not fabricate preferences");
+  await a.page.goto(appUrl + "/onboarding/taste?next=%2Fsearch");
+  await a.page.waitForURL((url) => url.pathname === "/search");
+  assert.equal((await request(a.page, "/api/feed?view=for-you")).status, 200);
+  console.log("PASS real OTP and profile completion without taste: next preserved, zero tags, legacy redirect and Feed 200");
 
   const beforeCold = providerCount(trackId);
   const first = await request(a.page, "/api/reviews", { ...review, actor: curator.id });

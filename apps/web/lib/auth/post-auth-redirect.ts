@@ -39,15 +39,8 @@ export async function getPostAuthRedirect(
     : profileQuery.data;
 
   const needsOnboarding = !isProfileOnboarded(profile);
-  const needsTasteOnboarding =
-    !needsOnboarding && profile?.taste_onboarded === false;
-
   if (needsOnboarding) {
     return appendInternalNext("/onboarding", nextPath);
-  }
-
-  if (needsTasteOnboarding) {
-    return appendInternalNext("/onboarding/taste", nextPath);
   }
 
   return nextPath ?? "/";

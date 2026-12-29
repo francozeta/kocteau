@@ -326,7 +326,7 @@ export default function ProfileEditorForm({
       if (mode === "onboarding") {
         startTransition(() => {
           router.refresh();
-          router.replace("/onboarding/taste");
+          router.replace("/?welcome=kocteau");
         });
         setSaving(false);
         return;

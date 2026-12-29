@@ -198,10 +198,6 @@ export default function OtpAuthPageClient({ mode }: OtpAuthPageClientProps) {
       return appendInternalNext("/onboarding", nextPath);
     }
 
-    if (profile?.taste_onboarded === false) {
-      return appendInternalNext("/onboarding/taste", nextPath);
-    }
-
     return nextPath ?? "/";
   }, [supabase]);
 
