@@ -30,11 +30,8 @@ globalThis.fetch = (input, init) => {
       url.pathname === "/rest/v1/rpc/get_recommended_feed_bundle";
     const unavailable = mode === "unavailable" && isBundle;
     const denied = mode === "denied" && isBundle;
-    const missing =
-      (mode === "missing" || mode === "fallback-unavailable") && isBundle;
-    const fallbackFailed =
-      mode === "fallback-unavailable" && url.pathname === "/rest/v1/reviews";
-    if (unavailable || denied || missing || fallbackFailed) {
+    const missing = mode === "missing" && isBundle;
+    if (unavailable || denied || missing) {
       return Promise.resolve(
         new Response(
           JSON.stringify({

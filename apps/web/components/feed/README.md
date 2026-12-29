@@ -86,10 +86,10 @@ See [stage evidence](../../../../.plan/authenticated-feed-read-bundle.md).
 
 ### Integration recovery and measurement
 
-Only a missing `get_recommended_feed_bundle` function (`PGRST202`/`42883` with
-that function named in the error) uses the bounded Latest compatibility path.
-Other RPC failures propagate to the existing HTTP 503/private-no-store recovery
-boundary with a coarse recoverable flag (no upstream details). A normal client
+A missing `get_recommended_feed_bundle` function (`PGRST202`/`42883`) fails closed
+without substituting a public chronology for personalized results. All RPC
+failures propagate to the existing HTTP 503/private-no-store recovery boundary
+with a coarse recoverable flag (no upstream details). A normal client
 retry requires this explicit flag and waits five seconds; a failed SSR read
 gets at most one client read with retries disabled. No additional catalog
 reads or analytics writes are performed on failure.
@@ -101,8 +101,7 @@ Use `FEED_READ_MEASUREMENT_PHASE` to label a controlled process restart or warm
 sequence. Both apps share a warm local database; this is not a cold-database test.
 When the candidate observer and verifier share `FEED_READ_FAULT_FILE` pointing
 to the candidate's ignored `.codex-private/feed/fault.json`, the verifier also
-checks unavailable/denied RPCs, failed fallback hydration and missing-function
-compatibility. The observer refuses any non-loopback Data API target.
+checks unavailable, denied and missing RPCs, each with exactly one origin call. The observer refuses any non-loopback Data API target.
 
 After parity checks finish, `pnpm perf:feed:browser` verifies real local sessions,
 private flags, view changes, pagination and reversible like/save actions in
