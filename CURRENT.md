@@ -38,6 +38,15 @@ No research-version bump, automatic backfill, new provider, ranking or migration
 The policy is conservative identity evidence, not proof of edition or musical
 relevance. Source licensing and wider catalog acquisition remain separate.
 
+#357 released at `5978516` with no migration or backfill. Its first organic
+30-minute window had 21 Worker invocations, zero execution errors and two
+external Feed 503s; the cause is not established. The next contributor-evidence
+candidate retains the provider's bounded credit tuples privately and accepts a
+combined recording credit only when both sources agree on all ordered Main
+components under the same strict ISRC, title, duration and version gates.
+It does not change the canonical artist title, public payload, ranking,
+historical observations or research refresh policy. No production write.
+
 ## Production resource diagnosis
 
 The Dec 28 overnight seven-hour window accounted for 5,560 of 6,199 Worker

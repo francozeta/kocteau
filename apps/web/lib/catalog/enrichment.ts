@@ -27,7 +27,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import { CatalogResearchDeferred, withMusicBrainzLease } from "./source-lease";
-import { isKnownRecordingDuration, normalizeIsrc } from "./recording-match";
+import { isKnownRecordingDuration, normalizeIsrc, providerMainCreditNames } from "./recording-match";
 
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type EntityRow = Database["public"]["Tables"]["entities"]["Row"];
@@ -259,7 +259,7 @@ async function hydrateEntityContext(job: CatalogJob, entity: EntityRow) {
       source: "deezer",
       sourceEntityType: "track",
       lookup: entityLookup(entity, true),
-      fetchSource: () => getDeezerTrack(entity.provider_id, { throwOnError: true }),
+      fetchSource: () => getDeezerTrack(entity.provider_id, { throwOnError: true, includeContributors: true }),
       normalize: normalizeDeezerTrack,
       persist: (observation) => persistSourceObservation(job, observation),
     });
@@ -275,7 +275,10 @@ async function hydrateEntityContext(job: CatalogJob, entity: EntityRow) {
         persist: (observation) => persistSourceObservation(job, observation),
       });
     }
-    return { entity: hydrated, identifiers: { isrc: track.isrc, durationSeconds: track.duration_seconds } };
+    const facts = normalizeDeezerTrack(track).facts;
+    const creditNames = providerMainCreditNames(track.artist_name, track.artist_id,
+      facts.contributor_status, facts.contributor_ids, facts.contributor_names, facts.contributor_roles);
+    return { entity: hydrated, identifiers: { isrc: track.isrc, durationSeconds: track.duration_seconds, creditNames } };
   }
 
   const album = await collectCatalogSource({
@@ -331,6 +334,7 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
   const recordingIdentity = hydratedEntity.type === "track" ? {
     isrc: normalizeIsrc(identifiers.isrc),
     durationSeconds: isKnownRecordingDuration(identifiers.durationSeconds) ? identifiers.durationSeconds : null,
+    ...(identifiers.creditNames !== undefined ? { creditNames: identifiers.creditNames } : {}),
   } : null;
   const collect = () => collectCatalogSource({
     source: "musicbrainz",
@@ -354,7 +358,7 @@ async function enrichEntity(job: CatalogJob, entity: EntityRow, deadline: number
   });
   // Insufficient provider identity still records a no-match observation, but
   // does not contend for the shared MusicBrainz network lease.
-  const match = recordingIdentity && (!recordingIdentity.isrc || !recordingIdentity.durationSeconds)
+  const match = recordingIdentity && (!recordingIdentity.isrc || !recordingIdentity.durationSeconds || recordingIdentity.creditNames === null)
     ? await collect()
     : await withMusicBrainzLease(deadline, collect);
   const supabase = supabaseAdmin();

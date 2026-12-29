@@ -27,6 +27,8 @@ export type DeezerTrackResult = {
   isrc?: string | null;
   duration_seconds?: number | null;
   rank: number | null;
+  // Only populated for private source research, not public catalog responses.
+  contributors?: { id: string; name: string; role: string }[] | null;
 };
 
 export type DeezerArtistResult = {
@@ -58,6 +60,7 @@ type DeezerTrackApiItem = {
   rank?: number | null;
   isrc?: string | null;
   duration?: number | null;
+  contributors?: unknown;
   artist?: {
     id?: number | string | null;
     name?: string | null;
@@ -203,6 +206,23 @@ async function fetchOptionalDeezerJson<T extends { error?: unknown }>(
 
 function getOptionalNumber(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function mapDeezerContributors(value: unknown): DeezerTrackResult["contributors"] {
+  if (value === undefined) return undefined;
+  // Never truncate the credit and accidentally treat it as complete.
+  if (!Array.isArray(value) || !value.length || value.length > 16) return null;
+  const credits: NonNullable<DeezerTrackResult["contributors"]> = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" ||
+        !["number", "string"].includes(typeof item.id) ||
+        (typeof item.id === "number" && !Number.isSafeInteger(item.id)) ||
+        !isDeezerProviderId(String(item.id)) ||
+        typeof item.name !== "string" || !item.name.trim() || item.name.length > 200 ||
+        typeof item.role !== "string" || !item.role.trim() || item.role.length > 64) return null;
+    credits.push({ id: String(item.id), name: item.name.trim(), role: item.role.trim() });
+  }
+  return credits;
 }
 
 function mapDeezerTrack(
@@ -515,7 +535,7 @@ export async function getDeezerAlbumTracks(
 
 export async function getDeezerTrack(
   providerId: string,
-  { signal, throwOnError = false }: DeezerResourceOptions = {},
+  { signal, throwOnError = false, includeContributors = false }: DeezerResourceOptions & { includeContributors?: boolean } = {},
 ): Promise<DeezerTrackResult | null> {
   if (!isDeezerProviderId(providerId)) {
     if (throwOnError) {
@@ -543,5 +563,6 @@ export async function getDeezerTrack(
     return null;
   }
 
-  return mapDeezerTrack(json);
+  const track = mapDeezerTrack(json);
+  return includeContributors ? { ...track, contributors: mapDeezerContributors(json.contributors) } : track;
 }

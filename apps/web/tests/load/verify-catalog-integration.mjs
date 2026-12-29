@@ -58,6 +58,7 @@ const provider = createServer(async (request, response) => {
   const [kind, id] = url.pathname.slice(1).split("/");
   const artist = { id: Number(artistId), name: "K1 synthetic artist", nb_fan: 0 };
   const album = { id: Number(albumId), title: "K1 synthetic album", release_date: "2019-01-01", record_type: "album" };
+  const secondArtist = { id: 991000009, name: "K1 synthetic collaborator", role: "Main" };
   let body;
   if (kind === "track" && id) {
     if (id === raceTrackId && beforeRaceResponse) {
@@ -70,11 +71,11 @@ const provider = createServer(async (request, response) => {
       }
     }
     body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180,
-      ...(id === researchId ? { isrc: exactIsrc } : {}) };
+      ...(id === researchId ? { isrc: exactIsrc, contributors: [{ ...artist, role: "Main" }, secondArtist] } : {}) };
   } else if (url.pathname === "/ws/2/recording") {
     assert.equal(url.searchParams.get("query"), "isrc:" + exactIsrc);
     body = { recordings: [{ id: exactRecordingId, score: 100, title: fixtureTitle(researchId),
-      length: 181200, isrcs: [exactIsrc], "artist-credit": [{ name: artist.name }], "first-release-date": "2019-01-01" }] };
+      length: 181200, isrcs: [exactIsrc], "artist-credit": [{ name: artist.name, joinphrase: " & " }, { name: secondArtist.name }], "first-release-date": "2019-01-01" }] };
   } else if (kind === "artist" && id && url.pathname === "/artist/" + id) {
     body = { ...artist, id: Number(id) };
   } else if (kind === "album" && id && url.pathname === "/album/" + id) {
@@ -501,8 +502,15 @@ try {
   assert.ifError(exactEvidence.error);
   assert.equal(exactEvidence.data.status, "resolved");
   assert.equal(exactEvidence.data.source_entity_id, exactRecordingId);
-  assert.deepEqual(exactEvidence.data.lookup.recordingIdentity, { isrc: exactIsrc, durationSeconds: 180 });
+  assert.deepEqual(exactEvidence.data.lookup.recordingIdentity, { isrc: exactIsrc, durationSeconds: 180, creditNames: ["K1 synthetic artist", "K1 synthetic collaborator"] });
   assert.equal(exactEvidence.data.facts.matched_isrc, exactIsrc);
+  assert.deepEqual(exactEvidence.data.facts.matched_credit_names, ["K1 synthetic artist", "K1 synthetic collaborator"]);
+  const providerCredit = await admin.from("catalog_source_observations").select("facts")
+    .eq("job_id", exactJob.id).eq("source", "deezer").eq("source_entity_type", "track").single();
+  assert.ifError(providerCredit.error);
+  assert.deepEqual(providerCredit.data.facts.contributor_ids, [artistId, "991000009"]);
+  assert.deepEqual(providerCredit.data.facts.contributor_roles, ["Main", "Main"]);
+  assert.deepEqual(providerCredit.data.facts.contributor_names, ["K1 synthetic artist", "K1 synthetic collaborator"]);
   assert.equal(exactEvidence.data.facts.matched_duration_seconds, 181.2);
   const exactProjection = await admin.from("entities").select("musicbrainz_recording_id").eq("id", studioEntity.data.id).single();
   assert.ifError(exactProjection.error);
