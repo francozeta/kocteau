@@ -62,3 +62,16 @@ test("multiple eligible recordings and mismatched identifier responses abstain",
   assert.equal(await musicbrainz.findMusicBrainzRecording(candidate.title, "Fixture Artist", identifiers), null);
   assert.equal(fetch.mock.callCount(), 2);
 });
+
+test("full corroborated credits are searched once while ambiguous supplied credits never request upstream", async (t) => {
+  const names = ["Fixture Artist", "Fixture Collaborator"];
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ recordings: [{
+    ...candidate, "artist-credit": [{ name: names[0], joinphrase: " & " }, { name: names[1] }],
+  }] }));
+  assert.equal(await musicbrainz.findMusicBrainzRecording(candidate.title, names[0], { ...identifiers, creditNames: null }), null);
+  assert.equal(fetch.mock.callCount(), 0);
+  const match = await musicbrainz.findMusicBrainzRecording(candidate.title, names[0], { ...identifiers, creditNames: names });
+  assert.ok(match);
+  assert.deepEqual(normalizeMusicBrainzEntity(match).facts.matched_credit_names, names);
+  assert.equal(fetch.mock.callCount(), 1);
+});

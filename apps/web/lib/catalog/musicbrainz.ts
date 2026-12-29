@@ -1,5 +1,5 @@
 import "server-only";
-import { isKnownRecordingDuration, normalizeCatalogText, normalizeIsrc, recordingArtistCredit, selectRecordingMatch, type RecordingCandidate, type RecordingIdentity } from "./recording-match";
+import { isKnownRecordingDuration, normalizeCatalogText, normalizeIsrc, recordingArtistCredit, recordingCreditNames, selectRecordingMatch, type RecordingCandidate, type RecordingIdentity } from "./recording-match";
 
 const musicBrainzApiUrl = "https://musicbrainz.org/ws/2";
 const musicBrainzUserAgent = "Kocteau/0.3.8 (https://kocteau.com)";
@@ -70,6 +70,7 @@ export type MusicBrainzEntityMatch = {
   prominentTags?: string[];
   matchedTitle?: string;
   matchedArtist?: string;
+  matchedCreditNames?: string[];
   matchMethod?: "isrc";
   matchedIsrc?: string;
   matchedDurationSeconds?: number;
@@ -184,12 +185,12 @@ export async function findMusicBrainzArtist(
 export async function findMusicBrainzRecording(
   title: string,
   artistName: string | null,
-  identifiers: Pick<RecordingIdentity, "isrc" | "durationSeconds"> = {},
+  identifiers: Pick<RecordingIdentity, "isrc" | "durationSeconds" | "creditNames"> = {},
 ): Promise<MusicBrainzEntityMatch | null> {
   const isrc = normalizeIsrc(identifiers.isrc);
   // A name-only search is not proof of a recording. Do not spend an upstream
   // request when the provider has no usable recording identifiers.
-  if (!isrc || !isKnownRecordingDuration(identifiers.durationSeconds) ||
+  if (!isrc || identifiers.creditNames === null || !isKnownRecordingDuration(identifiers.durationSeconds) ||
       !normalizeCatalogText(title) || !normalizeCatalogText(artistName ?? "")) return null;
   const result = await fetchMusicBrainz<MusicBrainzRecordingSearchResult>(
     "recording",
@@ -213,6 +214,7 @@ export async function findMusicBrainzRecording(
     )),
     matchedTitle: match.title,
     matchedArtist: recordingArtistCredit(match),
+    matchedCreditNames: recordingCreditNames(match),
     matchMethod: "isrc",
     matchedIsrc: match.isrcs?.map(normalizeIsrc).find(value => value === isrc) ?? undefined,
     matchedDurationSeconds: isKnownRecordingDuration(match.length) ? match.length / 1_000 : undefined,

@@ -101,3 +101,25 @@ test("a newer provider ISRC or missing duration invalidates prior recording evid
     assert.deepEqual(result.signals.map(signal => signal.tagId), ["90s"]);
   }
 });
+
+test("combined credit proposals require matching ordered provider, lookup and returned credit evidence", () => {
+  const names = [identity.artistName!, "Fixture Collaborator"];
+  const creditedTrack = { ...track, facts: { ...track.facts as object, artist_id: "1",
+    contributor_status: "provided", contributor_ids: ["1", "2"], contributor_names: names,
+    contributor_roles: ["Main", "Main"] } };
+  const creditedRecording = { ...recording,
+    lookup: { ...identity, researchVersion: 2, recordingIdentity: { isrc: "GBAAA9800322", durationSeconds: 327, creditNames: names } },
+    facts: { ...recording.facts as object, matched_artist: names.join(" & "), matched_credit_names: names },
+  };
+  const proposal = buildCatalogSignalProposal(identity, [creditedTrack, creditedRecording], vocabulary)!;
+  assert.ok(proposal.signals.some(signal => signal.tagId === "trip"));
+  for (const [t, r] of [
+    [creditedTrack, recording],
+    [track, creditedRecording],
+    [{ ...creditedTrack, facts: { ...creditedTrack.facts, contributor_roles: ["Main", "Featured"] } }, creditedRecording],
+    [creditedTrack, { ...creditedRecording, facts: { ...creditedRecording.facts, matched_credit_names: names.slice().reverse() } }],
+    [creditedTrack, { ...creditedRecording, lookup: { ...creditedRecording.lookup, recordingIdentity: { ...creditedRecording.lookup.recordingIdentity, creditNames: names.slice(0, 1) } } }],
+  ]) {
+    assert.equal(buildCatalogSignalProposal(identity, [t, r], vocabulary)!.signals.some(signal => signal.tagId === "trip"), false);
+  }
+});

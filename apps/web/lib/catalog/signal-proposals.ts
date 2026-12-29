@@ -1,6 +1,6 @@
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { PreferenceKind } from "@/lib/taste";
-import { normalizeCatalogText, normalizeIsrc, recordingDurationsAgree } from "./recording-match";
+import { normalizeCatalogText, normalizeIsrc, recordingDurationsAgree, providerMainCreditNames, sameCreditNames } from "./recording-match";
 import { catalogResearchVersion } from "./source-evidence";
 
 export type CatalogEvidence = Pick<Database["public"]["Tables"]["catalog_source_observations"]["Row"],
@@ -47,6 +47,8 @@ export function buildCatalogSignalProposal(
   if (!track) return null;
   const trackFacts = catalogObject(track.facts);
   const trackIsrc = typeof trackFacts.isrc === "string" ? normalizeIsrc(trackFacts.isrc) : null;
+  const creditNames = providerMainCreditNames(identity.artistName, trackFacts.artist_id,
+    trackFacts.contributor_status, trackFacts.contributor_ids, trackFacts.contributor_names, trackFacts.contributor_roles);
   const recording = resolved.find((source) => {
     const facts = catalogObject(source.facts);
     const lookup = catalogObject(catalogObject(source.lookup).recordingIdentity ?? null);
@@ -55,7 +57,11 @@ export function buildCatalogSignalProposal(
       lookup.durationSeconds === trackFacts.duration_seconds &&
       recordingDurationsAgree(trackFacts.duration_seconds, facts.matched_duration_seconds) &&
       typeof facts.matched_title === "string" && normalizeCatalogText(facts.matched_title) === normalizeCatalogText(identity.title) &&
-      !!identity.artistName && typeof facts.matched_artist === "string" && normalizeCatalogText(facts.matched_artist) === normalizeCatalogText(identity.artistName) &&
+      !!identity.artistName && typeof facts.matched_artist === "string" &&
+      (creditNames === undefined
+        ? lookup.creditNames === undefined && normalizeCatalogText(facts.matched_artist) === normalizeCatalogText(identity.artistName)
+        : creditNames !== null && sameCreditNames(creditNames, lookup.creditNames) &&
+          sameCreditNames(creditNames, facts.matched_credit_names)) &&
       facts.match_method === "isrc";
   });
   const album = resolved.find((source) => source.source === "deezer" &&

@@ -204,7 +204,17 @@ are recorded under `lookup.recordingIdentity` and the returned ISRC and duration
 under `facts.matched_isrc` and `facts.matched_duration_seconds`. Only matching
 source evidence can support recording-derived suggestions; old observations and
 prior projections remain historical. A matched recording is not proof of a release
-edition or artistic affinity. No starter pick, collection membership, or taste
+edition or artistic affinity. Private track research retains bounded Deezer
+contributor IDs, names and roles as aligned arrays in the existing facts. Only
+a complete ordered Main credit with the canonical primary first and unique IDs
+and names can corroborate a combined MusicBrainz credit. Feature/unknown roles,
+ambiguous joins, malformed or conflicting credit lists abstain; omitted credits
+retain the existing exact single-credit matching path. The actual returned
+credit components and the lookup components are recorded separately and
+rechecked against the Deezer observation before suggesting recording signals.
+No cross-provider artist identity is asserted by a name alone. Public track
+responses, canonical artist display, and the number of upstream requests are
+unchanged. No starter pick, collection membership, or taste
 tag is written by this route.
 
 Studio and cron use the same claim RPC and MusicBrainz lease. The lease excludes

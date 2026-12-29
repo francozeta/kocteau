@@ -26,3 +26,23 @@ test("malformed source identities and responses fail strict collection", async (
   await assert.rejects(getDeezerAlbum("123", { throwOnError: true }), DeezerRequestError);
   await assert.rejects(getDeezerTrack("invalid", { throwOnError: true }), DeezerRequestError);
 });
+
+test("private research retains bounded observed contributor tuples without another request", async (t) => {
+  const contributors = [{ id: 1, name: "Primary", role: "Main" }, { id: 2, name: "Guest", role: "Featured" }];
+  let supplied: unknown = contributors;
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+    id: 123, title: "Fixture", artist: { id: 1, name: "Primary" }, contributors: supplied,
+  }));
+  const publicTrack = await getDeezerTrack("123");
+  assert.equal("contributors" in publicTrack!, false);
+  const privateTrack = await getDeezerTrack("123", { includeContributors: true });
+  assert.equal(privateTrack?.artist_name, "Primary");
+  assert.deepEqual(privateTrack?.contributors, contributors.map(credit => ({ ...credit, id: String(credit.id) })));
+  assert.equal(fetch.mock.callCount(), 2);
+  for (const malformed of [[], [...Array(17)].map(() => contributors[0]), [{ id: 2, name: "Guest" }]]) {
+    supplied = malformed;
+    assert.equal((await getDeezerTrack("123", { includeContributors: true }))?.contributors, null);
+  }
+  supplied = undefined;
+  assert.equal((await getDeezerTrack("123", { includeContributors: true }))?.contributors, undefined);
+});
