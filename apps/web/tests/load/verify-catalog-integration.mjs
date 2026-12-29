@@ -48,6 +48,7 @@ const admin = createClient(supabaseUrl, secretKey, {
 const trackId = "991000001", researchId = "991000002", artistId = "991000003", albumId = "991000004", draftId = "991000005", incompleteId = "991000006";
 const providerReads = [];
 const raceTrackId = "991000008";
+const truncatedTrackId = "991000010", truncatedIsrc = "XXABC2600002";
 const exactIsrc = "XXABC2600001", exactRecordingId = "00000000-0000-4000-8000-000000000123";
 let beforeRaceResponse;
 const fixtureTitle = (id) => "K1 verified fixture " + id;
@@ -71,11 +72,17 @@ const provider = createServer(async (request, response) => {
       }
     }
     body = { id: Number(id), title: fixtureTitle(id), artist, album, duration: 180,
-      ...(id === researchId ? { isrc: exactIsrc, contributors: [{ ...artist, role: "Main" }, secondArtist] } : {}) };
+      ...((id === researchId || id === truncatedTrackId) ? {
+        isrc: id === researchId ? exactIsrc : truncatedIsrc, contributors: [{ ...artist, role: "Main" }, secondArtist] } : {}) };
   } else if (url.pathname === "/ws/2/recording") {
-    assert.equal(url.searchParams.get("query"), "isrc:" + exactIsrc);
-    body = { recordings: [{ id: exactRecordingId, score: 100, title: fixtureTitle(researchId),
-      length: 181200, isrcs: [exactIsrc], "artist-credit": [{ name: artist.name, joinphrase: " & " }, { name: secondArtist.name }], "first-release-date": "2019-01-01" }] };
+    const query = url.searchParams.get("query");
+    assert.ok(["isrc:" + exactIsrc, "isrc:" + truncatedIsrc].includes(query));
+    const truncated = query === "isrc:" + truncatedIsrc;
+    const recording = { id: exactRecordingId, score: 100, title: fixtureTitle(truncated ? truncatedTrackId : researchId),
+      length: 181200, isrcs: [truncated ? truncatedIsrc : exactIsrc], "artist-credit": [{ name: artist.name, joinphrase: " & " }, { name: secondArtist.name }], "first-release-date": "2019-01-01" };
+    body = { count: truncated ? 11 : 1, offset: 0, recordings: truncated
+      ? [recording, ...Array.from({ length: 9 }, (_, i) => ({ ...recording, title: "Other synthetic recording " + i }))]
+      : [recording] };
   } else if (kind === "artist" && id && url.pathname === "/artist/" + id) {
     body = { ...artist, id: Number(id) };
   } else if (kind === "album" && id && url.pathname === "/album/" + id) {
@@ -517,6 +524,34 @@ try {
   assert.equal(exactProjection.data.musicbrainz_recording_id, exactRecordingId);
   assert.equal(providerReads.filter(path => path === "/ws/2/recording").length - recordingReadsBefore, 1);
   console.log("PASS exact recording evidence and projection via one isolated MusicBrainz request");
+  const beforeTruncation = providerReads.filter(path => path === "/ws/2/recording").length;
+  const truncatedResearch = await request(b.page, "/api/starter/research", { provider_id: truncatedTrackId });
+  assert.ok([200, 202].includes(truncatedResearch.status));
+  const truncatedEntity = await admin.from("entities").select("id")
+    .eq("provider", "deezer").eq("type", "track").eq("provider_id", truncatedTrackId).single();
+  assert.ifError(truncatedEntity.error);
+  let truncatedJob;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const { data, error } = await admin.from("catalog_enrichment_jobs").select("id,status")
+      .eq("target_type", "entity").eq("target_id", truncatedEntity.data.id).single();
+    assert.ifError(error);
+    if (["complete", "failed"].includes(data.status)) { truncatedJob = data; break; }
+    await delay(250);
+  }
+  assert.equal(truncatedJob?.status, "complete", "truncated search must finish without another lookup");
+  const truncatedEvidence = await admin.from("catalog_source_observations").select("status,source_entity_id,facts")
+    .eq("job_id", truncatedJob.id).eq("source", "musicbrainz").eq("source_entity_type", "recording").single();
+  assert.ifError(truncatedEvidence.error);
+  assert.equal(truncatedEvidence.data.status, "no_match");
+  assert.equal(truncatedEvidence.data.source_entity_id, null);
+  assert.deepEqual(truncatedEvidence.data.facts, {});
+  const truncatedProjection = await admin.from("entities").select("musicbrainz_recording_id")
+    .eq("id", truncatedEntity.data.id).single();
+  assert.ifError(truncatedProjection.error);
+  assert.equal(truncatedProjection.data.musicbrainz_recording_id, null);
+  assert.equal(providerReads.filter(path => path === "/ws/2/recording").length - beforeTruncation, 1);
+  console.log("PASS truncated search abstains without projection or extra upstream request");
+
 
   // Test retirement with stored, current deterministic evidence. Seed a
   // separate disposable row so the actual background research job above

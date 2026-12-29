@@ -30,6 +30,8 @@ type MusicBrainzArtistSearchResult = {
 };
 
 type MusicBrainzRecordingSearchResult = {
+  count?: number;
+  offset?: number;
   recordings?: Array<RecordingCandidate & {
     "first-release-date"?: string;
     tags?: MusicBrainzTag[];
@@ -196,6 +198,14 @@ export async function findMusicBrainzRecording(
     "recording",
     `isrc:${isrc}`,
   );
+  // Uniqueness cannot be established from a truncated or malformed page.
+  // Keep the one-request budget: abstain instead of paging through ambiguity.
+  if (!result || result.offset !== 0 || typeof result.count !== "number" ||
+      !Number.isSafeInteger(result.count) || !Array.isArray(result.recordings) ||
+      result.count < result.recordings.length) {
+    throw new MusicBrainzRequestError("MusicBrainz recording search returned an invalid page.");
+  }
+  if (result.count !== result.recordings.length) return null;
   const match = selectRecordingMatch(result.recordings, { title, artistName, ...identifiers });
 
   if (!match) {

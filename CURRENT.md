@@ -47,6 +47,20 @@ components under the same strict ISRC, title, duration and version gates.
 It does not change the canonical artist title, public payload, ranking,
 historical observations or research refresh policy. No production write.
 
+## Recording search completeness candidate
+
+The single recording lookup is limited to ten results. An isolated response with
+eleven total matches and one eligible row among the ten returned reproduced
+admission without full search coverage. The focused candidate requires consistent
+first-page metadata and abstains when the page is truncated; malformed pages are
+source failures. No paging, extra upstream calls, ranking, UI, migration, or
+backfill. The local repro now abstains. All 455 unit tests passed with the pinned
+TSX loader; TypeScript, lint and 34-source Markdown checks passed. The added
+disposable catalog integration case checks that a truncated response produces no
+projection and exactly one provider request; real-browser CI and protected
+preview remain pending. Direct provider evaluation returned HTTP 403; no evidence
+of newly verified live recording identities.
+
 ## Root and Feed session recovery
 
 #359 and #358 are deployed at `8870595` and `77507b1`; complete exact CI
@@ -66,9 +80,10 @@ the request-local claims read; no DB, ranking, dependency or worker config
 changes. All 453 unit tests, TypeScript, lint and Markdown checks passed. The
 isolated production Vinext build and real pinned SDK returned 503 for both
 root and Feed API without reading the ranking RPC, recovered to 200, and
-preserved a completed refresh despite a subsequent Auth 503. Real WebKit,
-exact CI and protected preview are required before promotion. No assertion
-that this explains the production Feed 503.
+preserved a completed refresh despite a subsequent Auth 503. Real WebKit, exact
+CI and protected preview passed. #318 deployed at `6c4631a`; the first 30 minutes
+had 112 external requests, 18 invocations and zero 5xx, with no Feed sample.
+No assertion that this explains the production Feed 503.
 
 ## Production resource diagnosis
 

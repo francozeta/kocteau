@@ -199,7 +199,9 @@ version 2 refresh boundary: do not requeue all completed tracks for a stricter
 recording policy. New recording observations require a valid matching ISRC,
 normalized title, full returned artist credit, finite positive durations agreeing
 within five seconds, and no contradictory version context. Ambiguous or incomplete
-identity remains unresolved; no name-only request is made. Lookup identifiers
+identity remains unresolved; no name-only request is made. A truncated recording
+search cannot establish uniqueness and abstains without another request. Missing
+or inconsistent page metadata is treated as a failed source response. Lookup identifiers
 are recorded under `lookup.recordingIdentity` and the returned ISRC and duration
 under `facts.matched_isrc` and `facts.matched_duration_seconds`. Only matching
 source evidence can support recording-derived suggestions; old observations and
