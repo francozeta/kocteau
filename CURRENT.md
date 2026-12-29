@@ -48,6 +48,14 @@ is justified without comparable human-use evidence. Two external feed 503s
 preceded the latest releases; historical logs were unavailable to classify them.
 Current Feed fault fixtures and Worker-local provider reuse tests pass. Continue
 the existing monitoring; internal Help Cache API misses are not visitor 504s.
+A second two-response Feed 503 burst after #357 correlates with two PostgREST
+timeout-manager events; no request-level attribution or SQL denial was established.
+An isolated TanStack observer test reproduced repeated next-page attempts after
+terminal failure while retaining cards. The focused candidate stops automatic
+pagination after the bounded attempts and permits an explicit next-page retry
+without reloading earlier cards. Local 28 Feed checks, TypeScript, lint and
+Vinext Worker build passed; the official real WebKit paging gate is pending.
+No SQL, permission, provider, ranking or production change.
 
 ## Initial asset version recovery candidate
 

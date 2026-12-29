@@ -123,6 +123,52 @@ try {
   await run("denied initial feed", [denied], 1, false, { revisit: true });
   await run("masked denial with 503", [disguisedDenial], 1, false);
   await run("unclassified 503", [unknown], 1, false, { token: fixture.secondAccessToken });
+
+  // A failed next-page request leaves hasNextPage true. Re-observing the
+  // sentinel after every failure otherwise starts a fresh retry cycle.
+  fixture.state.recommendedFeedPagination = true;
+  async function runPagination(label, failure, expectedAttempts) {
+    fixture.state.recommendedFeedFailures = [];
+    const context = await session(fixture.accessToken);
+    const page = await context.newPage();
+    const responses = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.pathname === "/api/feed" && url.searchParams.has("cursor")) responses.push(response);
+    });
+    try {
+      const before = calls();
+      await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+      await review(page).waitFor();
+      assert.equal(calls() - before, 1, label + " initial read");
+      fixture.state.recommendedFeedFailures = Array(10).fill(failure);
+      await page.getByText("Fixture review 8", { exact: true }).first().scrollIntoViewIfNeeded();
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      await retry.waitFor({ timeout: 20_000 });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await review(page).scrollIntoViewIfNeeded();
+      await page.getByText("Fixture review 8", { exact: true }).first().scrollIntoViewIfNeeded();
+      await delay(5_500);
+      assert.equal(calls() - before, 1 + expectedAttempts, label + " bounded page attempts");
+      assert.equal(responses.length, expectedAttempts, label + " browser page requests");
+      for (const response of responses) {
+        assert.equal(response.status(), 503);
+        assert.equal((await response.allHeaders())["cache-control"], "private, no-store");
+      }
+      assert.ok(await review(page).isVisible(), label + " previous cards retained");
+      fixture.state.recommendedFeedFailures = [];
+      await retry.click();
+      await page.getByText("Fixture review 14", { exact: true }).first().waitFor();
+      assert.ok(await review(page).isVisible());
+      assert.equal(calls() - before, 2 + expectedAttempts, label + " manual next page only");
+      assert.equal(responses.length, 1 + expectedAttempts);
+      console.log("PASS " + label + ": " + expectedAttempts + " failed next-page attempts; manual retry appends cards");
+    } finally {
+      await context.close();
+    }
+  }
+  await runPagination("denied pagination", denied, 1);
+  await runPagination("persistent transient pagination", transient, 2);
 } catch (error) {
   console.error(output.slice(-8_000));
   throw error;
