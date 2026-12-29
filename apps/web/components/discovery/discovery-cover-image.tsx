@@ -69,7 +69,26 @@ function LoadingCover({ src, sizes }: Props) {
   );
 }
 
-export default function DiscoveryCoverImage(props: Props) {
+export default function DiscoveryCoverImage({
+  src,
+  sizes,
+}: {
+  src: string | null;
+  sizes: string;
+}) {
+  if (!src) {
+    return (
+      <div className={styles.cover} data-discovery-cover="" data-cover-state="missing">
+        <EntityCoverImage
+          src={null}
+          alt=""
+          sizes={sizes}
+          variant="card"
+          className="absolute inset-0"
+        />
+      </div>
+    );
+  }
   // Cover identity, not carousel focus, owns the loading lifecycle.
-  return <LoadingCover key={props.src} {...props} />;
+  return <LoadingCover key={src} src={src} sizes={sizes} />;
 }

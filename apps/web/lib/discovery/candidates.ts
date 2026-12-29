@@ -193,9 +193,7 @@ export async function getDiscoveryCandidates(input: Input, source = catalog) {
       if (!tracks.length && !deepTracks.length && failures)
         throw new Error("Discovery sources unavailable");
       const valid = (track: DeezerTrackResult) =>
-        track.provider_id !== seed!.provider_id &&
-        Boolean(track.cover_url) &&
-        track.cover_url?.split("?")[0] !== seed!.cover_url?.split("?")[0];
+        track.provider_id !== seed!.provider_id;
       return {
         seedProviderId: seed.provider_id,
         variation: input.variation,

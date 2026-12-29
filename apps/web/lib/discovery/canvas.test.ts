@@ -148,7 +148,7 @@ test("backtracking retains its snapshot and branching discards forward frames", 
   assert.equal(branched.frames[1], a.frames[1]);
 });
 
-test("candidate ranking retains lateral lanes and limits repeated artists and covers", () => {
+test("candidate ranking retains lateral lanes and limits repeated artists", () => {
   const candidates = [
     candidate(2, "Same"),
     candidate(3, "Same"),
@@ -164,6 +164,24 @@ test("candidate ranking retains lateral lanes and limits repeated artists and co
   );
   assert.equal(ranked[1].lane, "left-field");
   assert(!ranked.some((item) => item.seed.provider_id === "1"));
+});
+
+test("candidate ranking preserves distinct tracks with shared or missing artwork", () => {
+  const focus = seed(1);
+  const sameCover = candidate(2);
+  sameCover.seed.cover_url = focus.cover_url;
+  const anotherCover = candidate(3);
+  anotherCover.seed.cover_url = focus.cover_url + "?size=small";
+  const missing = candidate(4);
+  missing.seed.cover_url = null;
+  const upper = candidate(5);
+  upper.seed.cover_url = "https://example.com/A.jpg";
+  const lower = candidate(6);
+  lower.seed.cover_url = "https://example.com/a.jpg";
+  const ranked = rankDiscoveryCandidates(
+    focus, [sameCover, anotherCover, missing, upper, lower, sameCover, candidate(1)], [], now,
+  );
+  assert.deepEqual(ranked.map(({ seed }) => seed.provider_id).sort(), ["2", "3", "4", "5", "6"]);
 });
 
 test("opening an artist changes ranking without requiring reviews or penalizing ignored covers", () => {

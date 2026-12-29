@@ -74,7 +74,7 @@ try {
       });
     });
     let initialSeeds = [];
-    let mode = "success";
+    let mode = "artwork";
     const requests = [];
     await page.route("**/api/discovery/map?**", async (route) => {
       const params = new URL(route.request().url()).searchParams;
@@ -100,13 +100,17 @@ try {
         type: "track",
         title: `Seed ${params.get("providerId")} neighbor ${index}`,
         artist_name: `Related artist ${index}`,
-        cover_url: covers[index]?.cover_url,
+        cover_url: mode === "artwork" && index === 7
+          ? null
+          : mode === "artwork" && (index === 5 || index === 6)
+            ? initialSeeds.find((seed) => seed.provider_id === params.get("providerId"))?.cover_url
+            : covers[index]?.cover_url,
         deezer_url: null,
         href: "/search",
         reason: "Isolated seed-specific fixture",
         source: "deezer-related",
         sourceLabel: "Nearby",
-        score: 50 + index,
+        score: mode === "artwork" && index === 7 ? 10_000 : 50 + index,
       }));
       await new Promise((resolve) =>
         setTimeout(resolve, params.get("lane") === "fast" ? 80 : 250),
@@ -165,6 +169,17 @@ try {
     await page.locator('[data-gallery-center="true"]').click();
     const a = await expanded();
     assert.ok(a.nodes.length >= 6);
+    const missingCover = a.nodes.find((node) => node.seed.cover_url === null);
+    assert.ok(missingCover, "Missing artwork must not suppress a distinct track");
+    const sharedCover = a.nodes.filter((node) => node.seed.cover_url === a.focus.cover_url);
+    assert.equal(sharedCover.length, 2);
+    for (const node of [...sharedCover, missingCover]) {
+      const card = page.locator("[data-discovery-gallery-card]").filter({ hasText: node.seed.title });
+      assert.equal(await card.count(), 1, "Every distinct ID is rendered despite shared artwork");
+    }
+    const missingCard = page.locator("[data-discovery-gallery-card]").filter({ hasText: missingCover.seed.title });
+    assert.equal(await missingCard.locator('[data-cover-state="missing"]').count(), 1);
+    assert.equal(requests.length, 2, "Artwork does not add a map fetch");
     assert.ok(
       a.nodes.every((node) => !initialIds.includes(node.seed.provider_id)),
     );
@@ -181,14 +196,13 @@ try {
       true,
       "Seed navigation must retain one live gallery instead of duplicating route owners",
     );
-    const side = page
-      .locator(
-        '[data-gallery-center="false"][data-discovery-gallery-card]:not([aria-hidden])',
-      )
-      .first();
-    await side.click();
+    mode = "success";
+    await missingCard.click();
     const b = await expanded();
     assert.notEqual(a.focus.provider_id, b.focus.provider_id);
+    assert.equal(b.focus.provider_id, missingCover.seed.provider_id);
+    assert.equal(await page.locator('[data-gallery-center="true"] [data-cover-state="missing"]').count(), 1,
+      "A missing-artwork seed retains its central identity");
     assert.notDeepEqual(
       a.nodes.map((node) => node.seed.provider_id),
       b.nodes.map((node) => node.seed.provider_id),

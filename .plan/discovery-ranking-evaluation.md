@@ -63,6 +63,7 @@ existing identity policy. Relevance-only sorts globally with stable artist IDs
 and the same hard constraints as MMR. MMR variants use lambda 0.7 and 0.4.
 Compare MMR with relevance-only to isolate the redundancy term. Comparing only
 current versus MMR would confound lane policy, artist identity and MMR.
+After the artwork eligibility correction, the frozen MMR reference retains its original artwork gate; selection comparisons must equalize the eligible pool to isolate MMR, or explicitly report artwork-policy differences.
 
 MMR greedily selects `lambda * normalizedBaseRelevance - (1-lambda) *
 maximumRedundancyWithSelected`. Base relevance is min/max-normalized within the

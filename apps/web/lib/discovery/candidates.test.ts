@@ -116,15 +116,18 @@ test("variants change entry points but remain reproducible for Back/reload", asy
   assert.deepEqual(ids(a), ids(await getDiscoveryCandidates(input, source)));
 });
 
-test("deep lane adds actual other-release tracks; no seed or seed-cover duplicates survive", async () => {
+test("deep lane adds other-release tracks and does not conflate a shared cover with the seed", async () => {
   const { source } = fixture();
   source.top = async () => [
     track("1"),
     { ...track("999"), cover_url: track("1").cover_url },
+    { ...track("998"), cover_url: null },
   ];
   const a = await getDiscoveryCandidates({ ...input, lane: "deep" }, source);
   assert.ok(a?.groups.some((group) => group.id === "deep-cut"));
-  assert.ok(!ids(a)?.some((id) => id === "1" || id === "999"));
+  assert.ok(!ids(a)?.includes("1"));
+  assert.ok(ids(a)?.includes("999"));
+  assert.ok(ids(a)?.includes("998"));
 });
 
 test("a partial source outage preserves successful candidates without a starter fallback", async () => {
