@@ -32,7 +32,9 @@ A failed initial For You read allows at most one automatic recovery only for a
 classified transient recommendation RPC failure. The recovery consumes the
 server render's one-shot claim and cannot enter the normal client retry loop.
 Denials, unknown errors, and other initial views retain manual retry. Keep
-previously loaded cards and do not retry on focus/remount after failure.
+previously loaded cards and do not retry on focus/remount after failure. A failed
+next page stops the scroll sentinel after the bounded attempts; its explicit
+Retry loads only that page, keeping previously loaded cards.
 Test the three menu options, Back and an empty result on a narrow viewport. The
 historical primary-render fixture predates the move from /feed to / and is not
 an acceptance test for this screen.
