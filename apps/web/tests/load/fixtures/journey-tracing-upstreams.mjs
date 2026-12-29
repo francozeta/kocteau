@@ -136,6 +136,8 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     starterTracks: [],
     viewerReads: 0,
     authReads: 0,
+    authFailure: null,
+    authRefreshResponse: null,
     publicIdentityAuthViolations: 0,
     transactions: [],
     envelopeTypes: {},
@@ -163,8 +165,17 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       res.writeHead(req.method === "OPTIONS" || viewer ? 204 : 401).end();
       return;
     }
+    if (url.pathname === "/auth/v1/token" && state.authRefreshResponse) {
+      res.end(JSON.stringify(state.authRefreshResponse));
+      return;
+    }
     if (url.pathname === "/auth/v1/user") {
       state.authReads++;
+      if (state.authFailure) {
+        const {status, code} = state.authFailure;
+        res.writeHead(status).end(JSON.stringify({code, message:"Fixture auth unavailable"}));
+        return;
+      }
       if (viewer)
         res.end(JSON.stringify(viewer));
       else

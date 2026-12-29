@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
+import { classifyAuthClaims } from "@/lib/auth/claims-policy";
 import { measureSessionFetch } from "@/lib/runtime/catalog-measurement";
 import { deniedPublicRead, isRetiredDocumentationPath } from "@/lib/publication/traffic-policy";
 
@@ -29,6 +30,34 @@ function copyResponseCookies(source: NextResponse, target: NextResponse) {
   source.cookies.getAll().forEach((cookie) => {
     target.cookies.set(cookie);
   });
+}
+
+function authUnavailableResponse(source: NextResponse) {
+  // Verification can fail after the SDK has successfully rotated a token.
+  // Preserve that complete cookie batch, but not a deletion-only batch on an
+  // unclassified failure. No private content is rendered without verification.
+  const unavailable = new NextResponse(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kocteau temporarily unavailable</title><body style="margin:0;background:#080808;color:#ededed;font:15px system-ui;display:grid;min-height:100svh;place-items:center"><main style="max-width:25rem;padding:1.5rem"><h1 style="font-size:1.2rem">Kocteau is temporarily unavailable</h1><p style="line-height:1.6;color:#aaa">We could not verify your session right now. Your account is still here.</p><a href="/" style="color:#ededed">Try again</a></main></body></html>`,
+    {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        "Retry-After": "5",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    },
+  );
+  if (source.cookies.getAll().some(({ name, value }) =>
+    /-auth-token(?:\.\d+)?$/.test(name) && value.length > 0
+  )) {
+    copyResponseCookies(source, unavailable);
+    for (const name of ["Expires", "Pragma"]) {
+      const value = source.headers.get(name);
+      if (value) unavailable.headers.set(name, value);
+    }
+  }
+  return unavailable;
 }
 
 // Serve the same ISR-backed public landing at / without redirecting the browser.
@@ -113,10 +142,19 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  // Only the root proxy decides which audience receives the landing.
+  // A verification outage is not a confirmed anonymous session.
+  const claims = await supabase.auth.getClaims().catch((error: unknown) => {
+    if (pathname !== "/") throw error;
+    return null;
+  });
 
   if (pathname === "/") {
-    if (claimsError || !claimsData?.claims?.sub) {
+    const outcome = claims
+      ? classifyAuthClaims(claims.data?.claims?.sub, claims.error)
+      : "unavailable";
+    if (outcome === "unavailable") return authUnavailableResponse(response);
+    if (outcome === "anonymous") {
       return rewritePublicHome(request, response);
     }
     // The authenticated Feed must never be cached on a shared edge.

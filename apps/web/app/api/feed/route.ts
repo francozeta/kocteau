@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUserId } from "@/lib/auth/server";
+import { getCurrentFeedIdentity } from "@/lib/auth/server";
 import { isFeedView } from "@/lib/feed-view";
 import { canonicalFeedCursor } from "@/lib/queries/feed-pagination";
 import { canRecoverFeedRead, getFeedPageBundle, type FeedPageBundle } from "@/lib/queries/feed";
@@ -14,7 +14,11 @@ async function getFeedResponse(req: Request) {
   if (rawCursor !== null && !cursor) {
     return NextResponse.json({ error: "Invalid feed cursor." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
-  const userId = await getCurrentUserId();
+  const { userId, unavailable } = await getCurrentFeedIdentity();
+  if (unavailable) return NextResponse.json(
+    { error: "Reviews are temporarily unavailable. Please try again.", recoverable: false },
+    { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "5" } },
+  );
   const activeView = isFeedView(viewParam)
     ? viewParam
     : userId

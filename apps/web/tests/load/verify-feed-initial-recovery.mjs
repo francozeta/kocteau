@@ -116,6 +116,72 @@ try {
       await context.close();
     }
   }
+  // Root audience selection must not convert an unverified session into a
+  // public Home response. Use the real pinned SDK and its loopback Auth endpoint.
+  const authContext = await session(fixture.accessToken);
+  try {
+    const authPage = await authContext.newPage();
+    const cookiesBefore = await authContext.cookies();
+    const readsBefore = calls();
+    const authBefore = fixture.state.authReads;
+    fixture.state.authFailure = {status:503, code:"unexpected_failure"};
+    const rejected = await authPage.goto(base + "/", { waitUntil:"domcontentloaded" });
+    assert.equal(rejected.status(),503);
+    assert.equal((await rejected.allHeaders())["cache-control"],"private, no-store");
+    assert.equal((await rejected.allHeaders())["retry-after"],"5");
+    assert.match((await rejected.allHeaders())["x-robots-tag"], /noindex/);
+    assert.equal((await rejected.allHeaders())["set-cookie"], undefined);
+    await authPage.getByRole("link",{name:"Try again",exact:true}).waitFor();
+    assert.equal(calls(),readsBefore,"no personalized data before token verification");
+    assert.equal(fixture.state.authReads-authBefore,1,"one Auth attempt");
+    assert.deepEqual(await authContext.cookies(),cookiesBefore);
+    const apiFailure = await authContext.request.get(base+"/api/feed");
+    assert.equal(apiFailure.status(),503,"a private Feed read cannot silently become Latest");
+    assert.equal(apiFailure.headers()["cache-control"],"private, no-store");
+    assert.equal((await apiFailure.json()).recoverable,false);
+    assert.equal(calls(),readsBefore,"no private Feed RPC on Auth outage");
+    fixture.state.authFailure = null;
+    await authPage.getByRole("link",{name:"Try again",exact:true}).click();
+    await review(authPage).waitFor({timeout:20_000});
+    assert.equal(calls()-readsBefore,1,"successful recovery reads one feed page");
+    console.log("PASS Auth outage: private 503, session retained, recovery through existing root");
+  } finally {
+    fixture.state.authFailure = null;
+    await authContext.close();
+  }
+
+  // A successful refresh can precede a failed JWT verification request. Keep
+  // the SDK's rotated cookie batch rather than leaving an obsolete refresh token.
+  const rotationContext = await session(fixture.accessToken);
+  try {
+    const cookie = (await rotationContext.cookies()).find(({name}) => name.endsWith("-auth-token"));
+    assert.ok(cookie?.value.startsWith("base64-"));
+    const stale = JSON.parse(Buffer.from(cookie.value.slice(7),"base64url").toString());
+    stale.expires_at = Math.floor(Date.now()/1000)-60;
+    await rotationContext.addCookies([{name:cookie.name, value:"base64-"+Buffer.from(JSON.stringify(stale)).toString("base64url"), url:base, sameSite:"Lax"}]);
+    fixture.state.authRefreshResponse = {
+      access_token:fixture.accessToken, token_type:"bearer", expires_in:3600,
+      refresh_token:"rotated-isolated-token", user:stale.user,
+    };
+    fixture.state.authFailure = {status:503, code:"unexpected_failure"};
+    const denied = await rotationContext.request.get(base+"/");
+    assert.equal(denied.status(),503);
+    assert.equal(denied.headers()["cache-control"],"private, no-store");
+    const rotated = (await rotationContext.cookies()).find(({name}) => name===cookie.name);
+    assert.ok(rotated?.value.startsWith("base64-"));
+    const state = JSON.parse(Buffer.from(rotated.value.slice(7),"base64url").toString());
+    assert.equal(state.refresh_token,"rotated-isolated-token");
+    fixture.state.authFailure = null;
+    const rotationPage = await rotationContext.newPage();
+    await rotationPage.goto(base+"/", {waitUntil:"domcontentloaded"});
+    await review(rotationPage).waitFor({timeout:20_000});
+    console.log("PASS Auth refresh then outage: rotated token retained; private Feed recovers");
+  } finally {
+    fixture.state.authFailure = null;
+    fixture.state.authRefreshResponse = null;
+    await rotationContext.close();
+  }
+
   await run("healthy initial feed", [], 1, true, { revisit: true });
   await run("transient then healthy", [transient], 2, true, { revisit: true });
   await run("persistent transient", [transient, transient], 2, false, { revisit: true });

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { OnboardingWelcomeFromUrl } from "@/components/auth/onboarding-welcome-dialog";
 import AuthenticatedFeedSurface from "@/components/feed/authenticated-feed-surface";
-import { getCurrentUserId, getCurrentViewerProfile } from "@/lib/auth/server";
+import { getCurrentFeedIdentity, getCurrentViewerProfile } from "@/lib/auth/server";
 import { getAuthenticatedFeedView } from "@/lib/feed-view";
 import { createPageMetadata } from "@/lib/metadata";
 import { measureServerTask } from "@/lib/perf";
@@ -22,11 +22,13 @@ export default async function FeedPage({
 }: {
   searchParams: Promise<{ view?: string; welcome?: string }>;
 }) {
-  const [params, userId] = await Promise.all([
+  const [params, identity] = await Promise.all([
     searchParams,
-    measureServerTask("getFeedViewer", getCurrentUserId, { route: "/" }),
+    measureServerTask("getFeedViewer", getCurrentFeedIdentity, { route: "/" }),
   ]);
 
+  if (identity.unavailable) throw new Error("Session verification unavailable");
+  const { userId } = identity;
   if (!userId) {
     redirect("/home");
   }

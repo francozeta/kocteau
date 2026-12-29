@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { classifyAuthClaims } from "@/lib/auth/claims-policy";
 import {
   isLegacyTasteOnboardedColumnError,
   VIEWER_CONTEXT_READ_BUDGET_MS,
@@ -48,7 +49,7 @@ export const getCurrentUser = cache(async () => {
   return user;
 });
 
-export const getCurrentUserId = cache(async (): Promise<string | null> => {
+const getCurrentClaims = cache(async () => {
   const cookieStore = await cookies();
   const hasSupabaseCookie = cookieStore
     .getAll()
@@ -59,11 +60,28 @@ export const getCurrentUserId = cache(async (): Promise<string | null> => {
   }
 
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.getClaims();
-  const subject = data?.claims?.sub;
-
-  return !error && typeof subject === "string" ? subject : null;
+  return supabase.auth.getClaims();
 });
+
+export const getCurrentUserId = cache(async (): Promise<string | null> => {
+  const claims = await getCurrentClaims();
+  const subject = claims?.data?.claims?.sub;
+  return !claims?.error && typeof subject === "string" ? subject : null;
+});
+
+// The root Feed and its private API must distinguish a temporary failure from
+// confirmed guest access. Reuse the request-local claims read with the shell.
+export async function getCurrentFeedIdentity() {
+  try {
+    const claims = await getCurrentClaims();
+    const subject = claims?.data?.claims?.sub;
+    const outcome = classifyAuthClaims(subject, claims?.error);
+    return { userId: outcome === "authenticated" && typeof subject === "string" ? subject : null,
+      unavailable: outcome === "unavailable" };
+  } catch {
+    return { userId: null, unavailable: true };
+  }
+}
 
 const getCurrentViewerContext = cache(async (): Promise<CurrentViewerContext | null> => {
   const userId = await getCurrentUserId();

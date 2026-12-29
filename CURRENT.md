@@ -47,6 +47,29 @@ components under the same strict ISRC, title, duration and version gates.
 It does not change the canonical artist title, public payload, ranking,
 historical observations or research refresh policy. No production write.
 
+## Root and Feed session recovery
+
+#359 and #358 are deployed at `8870595` and `77507b1`; complete exact CI
+and protected previews passed. The last organic half-hour after #358 had
+209 external requests, 20 Worker invocations and zero 5xx; no Feed sample.
+A later isolated 503 and 200 at the same minute coincided with PostgREST
+timeout messages but no request-level attribution. The old #318 auth outage
+candidate has a verified independent defect on current main: a returned Auth
+503 misroutes the cookie-bearing root to the public landing, and a thrown
+transport error escapes the proxy. The private Feed API can also return a
+guest list when Auth verification fails.
+
+The narrowed candidate fails closed with a private retryable root response,
+guards Feed's second verification and API, retains the SDK's completed
+rotation cookie batch, and preserves public/expired-session routing. Reuses
+the request-local claims read; no DB, ranking, dependency or worker config
+changes. All 453 unit tests, TypeScript, lint and Markdown checks passed. The
+isolated production Vinext build and real pinned SDK returned 503 for both
+root and Feed API without reading the ranking RPC, recovered to 200, and
+preserved a completed refresh despite a subsequent Auth 503. Real WebKit,
+exact CI and protected preview are required before promotion. No assertion
+that this explains the production Feed 503.
+
 ## Production resource diagnosis
 
 The Dec 28 overnight seven-hour window accounted for 5,560 of 6,199 Worker

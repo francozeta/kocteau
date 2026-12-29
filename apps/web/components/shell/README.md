@@ -46,6 +46,14 @@ Use SDK events for startup and normal foreground changes. A persisted
 `pageshow` checks for account changes missed while frozen. Ignore reads
 superseded by newer events. Keep authorization on the server. The proxy
 forwards cache prevention headers on refresh, including profile routes.
+The root distinguishes confirmed anonymous access from unavailable Auth
+verification. On temporary failure it returns private 503 with a manual
+retry, never a guest landing or a private Feed. Preserve a completed SDK
+refresh cookie batch even if subsequent token verification fails. The root
+page and Feed API share request-local claims with the shell and do not treat
+an unavailable verification as a guest result. Other routes keep their
+current behavior. Check the real isolated Auth outage and refresh cases in
+`tests/load/verify-feed-initial-recovery.mjs`.
 
 Run `node tests/load/verify-account-cache.mjs` from the web app with Playwright.
 The fixture simulates restore events. Check physical iOS Back, resume, session
