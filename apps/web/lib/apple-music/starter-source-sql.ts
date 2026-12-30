@@ -143,9 +143,9 @@ collection_upsert AS (
   )
   VALUES (
     ${sqlString(collectionSlug)},
-    'Starter picks',
+    'Selections',
     'A compact set of records to help new listeners start reviewing.',
-    'Apple Music source mirror for fast Kocteau starter curation.',
+    'Apple Music source mirror for fast Kocteau selection editing.',
     true,
     0,
     now()

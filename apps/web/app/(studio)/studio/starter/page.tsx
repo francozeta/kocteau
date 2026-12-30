@@ -5,8 +5,8 @@ import { createPageMetadata } from "@/lib/metadata";
 import { getStarterCuratorAccess } from "@/lib/queries/curation";
 
 export const metadata = createPageMetadata({
-  title: "Starter Studio",
-  description: "Internal Kocteau starter picks curation.",
+  title: "Selections",
+  description: "Manage Kocteau Selections.",
   path: "/studio/starter",
   noIndex: true,
 });

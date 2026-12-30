@@ -42,7 +42,7 @@ const sourceScore: Record<KocteauSearchSource, number> = {
 
 const sourceLabel: Record<KocteauSearchSource, string> = {
   local: "Kocteau",
-  starter: "Starter pick",
+  starter: "Selections",
   "artist-match": "Artist match",
   deezer: "Deezer",
 };
