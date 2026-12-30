@@ -27,17 +27,17 @@ export const FEED_PAGE_SIZE = 8;
 
 // Do not infer recoverability from the outward HTTP 503: permission failures,
 // missing objects and unknown errors also use that private response boundary.
-class RecommendedFeedUnavailable extends Error {
+class FeedReadUnavailable extends Error {
   constructor(readonly recoverable: boolean) {
-    super("Recommended feed unavailable");
+    super("Feed read unavailable");
   }
 }
 
 export function canRecoverFeedRead(error: unknown): boolean {
-  return error instanceof RecommendedFeedUnavailable && error.recoverable;
+  return error instanceof FeedReadUnavailable && error.recoverable;
 }
 
-function isTransientRecommendationFailure(error: { code?: string; message?: string }, status: number): boolean {
+function isTransientFeedReadFailure(error: { code?: string; message?: string }, status: number): boolean {
   const { code, message } = error;
   if (status === 401 || status === 403 || status === 429) return false;
   if (status >= 500 && (code === "57014" || code === "PGRST000" || code === "PGRST001" ||
@@ -266,8 +266,8 @@ async function queryRecommendedFeedBundle({
     });
     // A missing ranking function is a release/schema problem, not permission
     // to present a public chronology as a personalized feed.
-    throw new RecommendedFeedUnavailable(
-      isTransientRecommendationFailure(result.error, result.status),
+    throw new FeedReadUnavailable(
+      isTransientFeedReadFailure(result.error, result.status),
     );
   }
 
@@ -330,7 +330,12 @@ export async function getFeedPage({
   }
 
   if (view === "following") {
-    const followingIds = await getViewerFollowingIds(viewerId);
+    const { followingIds, error, status } = await getViewerFollowingIds(viewerId);
+    if (error) {
+      // Unknown following relationships are not proof of an empty Following feed.
+      // Reuse the bounded Feed recovery policy instead of hidden SDK retries.
+      throw new FeedReadUnavailable(isTransientFeedReadFailure(error, status));
+    }
 
     return measureServerTask(
       "getFeedFollowingPage",

@@ -116,32 +116,38 @@ export async function getViewerFollowingIds(
   limit = 500,
 ) {
   if (!viewerId) {
-    return [];
+    return { followingIds: [] as string[], error: null, status: 200 };
   }
 
   return measureServerTask(
     "getViewerFollowingIds",
     async () => {
       const supabase = await supabaseServer();
-      const { data, error } = await supabase
+      const { data, error, status } = await supabase
         .from("profile_follows")
         .select("following_id")
         .eq("follower_id", viewerId)
-        .limit(limit);
+        .limit(limit)
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(5_000));
 
       if (error) {
         logProfileFollowsQueryError("getViewerFollowingIds", error, {
           viewerId,
           limit,
         });
-        return [];
+        return { followingIds: [] as string[], error, status };
       }
 
-      return normalizeProfileIds(
-        (data ?? [])
-          .map((row) => row.following_id)
-          .filter((value): value is string => typeof value === "string" && value.length > 0),
-      );
+      return {
+        followingIds: normalizeProfileIds(
+          (data ?? [])
+            .map((row) => row.following_id)
+            .filter((value): value is string => typeof value === "string" && value.length > 0),
+        ),
+        error: null,
+        status,
+      };
     },
     {
       viewerId,

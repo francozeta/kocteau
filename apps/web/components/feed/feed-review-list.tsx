@@ -59,6 +59,8 @@ export default function FeedReviewList({
   });
   const { data, fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage, isPending, isFetching, refetch } =
     feedQuery;
+  const followingRefreshFailed =
+    view === "following" && feedQuery.isRefetchError && !isFetchNextPageError;
   const recover = useCallback(() => {
     void refetch({ cancelRefetch: false }).then((result) => {
       if (paused && result.isSuccess) setRecoveredView(view);
@@ -87,7 +89,7 @@ export default function FeedReviewList({
   useEffect(() => {
     const node = sentinelRef.current;
 
-    if (!enablePagination || !node || !hasNextPage || isFetching || isFetchNextPageError) {
+    if (!enablePagination || !node || !hasNextPage || isFetching || isFetchNextPageError || followingRefreshFailed) {
       return;
     }
 
@@ -109,7 +111,7 @@ export default function FeedReviewList({
     return () => {
       observer.disconnect();
     };
-  }, [enablePagination, fetchNextPage, hasNextPage, isFetchNextPageError, isFetching]);
+  }, [enablePagination, fetchNextPage, hasNextPage, isFetchNextPageError, isFetching, followingRefreshFailed]);
 
   if (!data && (paused || feedQuery.isError) && !isFetching && !initialRecovery) {
     return (
@@ -128,7 +130,7 @@ export default function FeedReviewList({
     );
   }
 
-  if (reviews.length === 0) {
+  if (reviews.length === 0 && !followingRefreshFailed) {
     return <p className="py-12 text-center text-sm text-muted-foreground">No reviews yet</p>;
   }
 
@@ -152,6 +154,13 @@ export default function FeedReviewList({
           </div>
         );
       })}
+
+      {followingRefreshFailed && !isFetching ? (
+        <div role="alert" className="flex items-center justify-center gap-3 py-2 text-sm">
+          Reviews could not be refreshed
+          <Button variant="outline" size="sm" onClick={recover}>Try again</Button>
+        </div>
+      ) : null}
 
       {!enablePagination ? null : hasNextPage ? (
         <div
