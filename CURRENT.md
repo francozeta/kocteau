@@ -236,6 +236,27 @@ typecheck and focused lint passed. Official combined CI and protected preview
 remain required before promotion; no production changes or performance claim
 for #366.
 
+A third Native CI run (52652030055, exact `b9b1df1`) reported successful
+retry lanes but no mounted gallery. The diagnostic replay counted 99 native
+History API writes before total-retry settlement (13.5 s); WebKit's upstream
+History implementation limits writes to 100 per 30 s. Injecting a
+SecurityError at the redundant write reproduced the same resolved history
+frame, missing gallery, empty pageerror list and React error boundary.
+The official CI log did not capture the exception itself; causation there
+remains a supported hypothesis, not a confirmed field incident.
+
+Preserve the exact immutable canvas session after a push or history restore
+and skip only its redundant passive replaceState; independently skip a
+valid, same-account/path/query/scope search snapshot. Do not catch or suppress
+History API errors, alter navigation ownership, or weaken scope checks.
+In the same isolated desktop recovery flow, 99 → 53 native writes (-46.5%);
+mobile recorded 41. Full canvas 59 desktop / 47 mobile, zero rejections
+under the 100/30 s injected limit, same rail counts 1→1→1. Workerd/WebKit
+passed recovery, empty result, Back/Forward, restart, forget, typing,
+cross-route restoration and a separate direct seed fixture (zero rail
+on direct route, one on return to all music). 22 focused tests, typecheck
+and lint passed. Exact official CI and protected preview remain required.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,

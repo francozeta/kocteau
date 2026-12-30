@@ -44,6 +44,10 @@ try {
     });
     const page = await context.newPage();
     const errors = [];
+    const consoleErrors = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text().slice(0, 500));
+    });
     const mapResponses = [];
     page.on("response", (response) => {
       if (response.url().includes("/api/discovery/map?")) mapResponses.push({ url: response.url(), status: response.status() });
@@ -60,6 +64,26 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
       // Observe real hit targets without synthesizing or intercepting clicks.
+      // WebKit limits History API writes to 100 per 30 seconds. Count the
+      // native calls before the router wraps them, including its own writes.
+      // Enforce the same ceiling on builds whose local policy differs.
+      window.historyBudget = { writes: 0, maxWindow: 0, rejected: 0 };
+      const recentWrites = [];
+      for (const method of ["pushState", "replaceState"]) {
+        const write = history[method].bind(history);
+        history[method] = (...args) => {
+          const now = performance.now();
+          while (recentWrites.length && recentWrites[0] <= now - 30000) recentWrites.shift();
+          if (recentWrites.length >= 100) {
+            window.historyBudget.rejected++;
+            throw new DOMException("Isolated History API write budget exceeded", "SecurityError");
+          }
+          recentWrites.push(now);
+          window.historyBudget.writes++;
+          window.historyBudget.maxWindow = Math.max(window.historyBudget.maxWindow, recentWrites.length);
+          return write(...args);
+        };
+      }
       window.galleryInputTrace = [];
       for (const type of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture", "click"]) {
         document.addEventListener(type, (event) => {
@@ -274,8 +298,12 @@ try {
             cards: gallery?.querySelectorAll("[data-discovery-gallery-card]:not([aria-hidden])").length,
           };
         });
-        console.error("Gallery settle failure", { surface, errors, mode, requests, mapResponses,
-          inputTrace: await page.evaluate(() => window.galleryInputTrace) });
+        console.error("Gallery settle failure", { surface, errors, consoleErrors, mode, requests, mapResponses,
+          details: await page.evaluate(() => ({
+            path: location.pathname, body: document.body.innerText.slice(0, 600),
+            route: document.querySelector("[data-kocteau-route-page]")?.dataset.kocteauRoutePage,
+            budget: window.historyBudget, inputTrace: window.galleryInputTrace,
+          })) });
         throw error;
       }
     }
@@ -307,7 +335,8 @@ try {
             inputTrace: window.galleryInputTrace,
           };
         });
-        console.error("Canvas resolution failure", JSON.stringify({ state, mode, requests, mapResponses, errors }));
+        console.error("Canvas resolution failure", JSON.stringify({ state, mode, requests, mapResponses, errors, consoleErrors,
+          historyBudget: await page.evaluate(() => window.historyBudget) }));
         throw error;
       }
       await settle();
@@ -531,6 +560,7 @@ try {
       .getByRole("button", { name: "Some paths couldn’t load. Retry" })
       .click();
     const recovered = await expanded();
+    console.log(JSON.stringify({ browser: browserName, viewport, historyBudgetAtRecovery: await page.evaluate(() => window.historyBudget) }));
     assert.equal(requests.length - beforeFailure, 4, "Total failure retries exactly both missing lanes");
     assert.ok(recovered.nodes.length >= 6);
     assert.ok(
@@ -561,6 +591,9 @@ try {
     );
     assert.deepEqual(errors, []);
     if (process.env.GALLERY_EXPECT_LAZY === "1") assert.equal(railRequests, 1, "One rail request survives the entire canvas traversal");
+    const historyBudget = await page.evaluate(() => window.historyBudget);
+    assert.equal(historyBudget.rejected, 0, "Canvas must stay within the native History API budget");
+    console.log(JSON.stringify({ browser: browserName, viewport, historyBudget }));
     if (process.env.GALLERY_VERIFY_STATIC_OUTLET === "1") {
       const railBeforeCrossRoute = railRequests;
       // Cross a route group with actual motion enabled. A static outlet must
@@ -633,6 +666,40 @@ try {
       assert.equal(documents.length, documentCount, "cross-route history uses native navigation");
       assert.equal(await page.evaluate(() => window.outletMaximum), 1);
       assert.equal(await page.locator("[data-discovery-gallery]").count(), 1);
+      // Restart and Forget must still persist their new empty-root identity and
+      // account-scoped search state, even when the prior query was already empty.
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        const prior = await snapshot();
+        const railsBeforeRestart = railRequests;
+        await page.getByRole("button", { name: "Canvas options" }).click();
+        await page.getByRole("button", { name: "New canvas" }).click();
+        await page.waitForFunction((previousId) => {
+          const entry = history.state?.discovery;
+          const session = entry?.session;
+          const frame = session?.frames[session.cursor];
+          return session?.frames.length === 1 && !frame?.focus &&
+            frame?.id !== previousId && frame.nodes.length >= 8 &&
+            history.state?.discoverySearch?.search.query === "";
+        }, prior.id);
+        const restarted = await snapshot();
+        assert.ok(railRequests - railsBeforeRestart <= 1, "Restart needs at most one new rail");
+        const railsBeforeForget = railRequests;
+        await page.getByRole("button", { name: "Canvas options" }).click();
+        await page.getByRole("button", { name: "Clear discovery memory" }).click();
+        await page.waitForFunction((previousId) => {
+          const entry = history.state?.discovery;
+          const session = entry?.session;
+          const frame = session?.frames[session.cursor];
+          const key = entry?.scope?.replace(/:canvas$/, "");
+          const memory = key && localStorage.getItem(key);
+          return session?.frames.length === 1 && !frame?.focus &&
+            frame?.id !== previousId && frame.nodes.length >= 8 &&
+            history.state?.discoverySearch?.search.query === "" &&
+            (!memory || JSON.parse(memory).visits?.length === 0);
+        }, restarted.id);
+        assert.equal(railRequests, railsBeforeForget, "Forget retains the already loaded starter pool");
+        assert.equal(await page.evaluate(() => window.historyBudget.rejected), 0);
+      }
       assert.deepEqual(errors, []);
     }
     console.log(
