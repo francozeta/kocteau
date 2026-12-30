@@ -416,6 +416,58 @@ try {
       ),
     );
     assert.deepEqual(errors, []);
+    if (process.env.GALLERY_VERIFY_STATIC_OUTLET === "1") {
+      // Cross a route group with actual motion enabled. A static outlet must
+      // neither hold the incoming content nor mount a second live route tree.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(new URL("/reviews", target).href, { waitUntil: "networkidle" });
+      await page.locator('a[href^="/reviews/"]').first().waitFor();
+      await page.evaluate(() => {
+        window.outletMaximum = 0;
+        const sample = () => {
+          window.outletMaximum = Math.max(window.outletMaximum,
+            document.querySelectorAll("[data-kocteau-route-page]").length);
+        };
+        new MutationObserver(sample).observe(document.body, { childList: true, subtree: true });
+        sample();
+        const pane = document.querySelector("[data-kocteau-scroll-main]");
+        if (pane && pane.scrollHeight > pane.clientHeight) pane.scrollTop = 300;
+        else window.scrollTo(0, 300);
+      });
+      const readScroll = () => page.evaluate(() => Math.max(window.scrollY,
+        document.querySelector("[data-kocteau-scroll-main]")?.scrollTop || 0));
+      const scrollBefore = await readScroll();
+      assert.ok(scrollBefore >= 200, "fixture review list must be scrollable");
+      const documentCount = documents.length;
+      const searchLink = page.locator('a[href="/search"]:visible').first();
+      if (viewport.width < 768) {
+        await searchLink.tap();
+      } else {
+        await searchLink.focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForURL((url) => url.pathname === "/search");
+      await page.locator("[data-discovery-gallery]").waitFor();
+      const styles = await page.locator('[data-kocteau-route-page="/search"]').evaluate(element => {
+        const style = getComputedStyle(element);
+        return { opacity: style.opacity, filter: style.filter, isolation: style.isolation };
+      });
+      assert.deepEqual(styles, { opacity: "1", filter: "none", isolation: "isolate" },
+        "static outlet preserves shell layering without global motion");
+      await page.goBack();
+      await page.waitForURL(url => url.pathname === "/reviews");
+      await page.locator('a[href^="/reviews/"]').first().waitFor();
+      await page.waitForFunction((before) => Math.abs(before - Math.max(window.scrollY,
+        document.querySelector("[data-kocteau-scroll-main]")?.scrollTop || 0)) <= 2,
+      scrollBefore, { timeout: 5000 });
+      await page.goForward();
+      await page.waitForURL(url => url.pathname === "/search");
+      await page.locator("[data-discovery-gallery]").waitFor();
+      assert.equal(documents.length, documentCount, "cross-route history uses native navigation");
+      assert.equal(await page.evaluate(() => window.outletMaximum), 1);
+      assert.equal(await page.locator("[data-discovery-gallery]").count(), 1);
+      assert.deepEqual(errors, []);
+    }
     console.log(
       JSON.stringify({
         browser: browserName,
