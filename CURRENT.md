@@ -21,6 +21,19 @@ defaults and uses canonical Library intent for song preference. Review interacti
 retain author affinity. No new ranking engine, tracking or historical deletion.
 Keep experimental knowledge and ranking offline.
 
+## Static route outlet candidate (local)
+
+A separate motion experiment removes the global 220-ms enter/exit transition,
+direction state and two listeners; keeps route geometry, markers, shell and
+functional Discovery motion. The initial candidate without a stacking context
+reproduced an untappable mobile Previous canvas button: a Discovery layer
+intercepted the header. The static inner `isolate` restores the original
+stacking relationship. Real isolated Vinext/WebKit passed seeded canvas history,
+selective retries, desktop keyboard and mobile tap crossing Reviews / Search,
+scroll restoration and a single live outlet. TypeScript and focused lint passed.
+The component-only timing experiment found a cross-group visual delay, not a
+same-group or SQL delay. No production performance claim, merge or deploy.
+
 ## Catalog recording provenance and admission
 
 Read-only inspection found 22 projected recording IDs, 20 without matching

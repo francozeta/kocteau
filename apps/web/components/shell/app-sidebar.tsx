@@ -3,7 +3,6 @@
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/components/brand/brand-logo";
-import { setAppRouteTransitionDirection } from "@/components/shell/app-route-transition";
 import {
   KocteauChevronLeftSmallIcon,
   KocteauMusicLinksIcon,
@@ -150,18 +149,12 @@ export default function AppSidebar({
       url: "/settings/profile",
       icon: KocteauProfileIcon,
       isActive: pathname === "/settings/profile",
-      onClick: () => {
-        setAppRouteTransitionDirection(
-          pathname === "/settings/music-links" ? -1 : 1,
-        );
-      },
     },
     {
       title: "Music links",
       url: "/settings/music-links",
       icon: KocteauMusicLinksIcon,
       isActive: pathname === "/settings/music-links",
-      onClick: () => setAppRouteTransitionDirection(1),
     },
   ];
 
@@ -185,10 +178,7 @@ export default function AppSidebar({
                 >
                   <PrefetchLink
                     href="/"
-                    onClick={() => {
-                      setAppRouteTransitionDirection(-1);
-                      closeMobileSidebar();
-                    }}
+                    onClick={closeMobileSidebar}
                   >
                     <KocteauChevronLeftSmallIcon />
                     <span className="kocteau-sidebar-label">Back to app</span>

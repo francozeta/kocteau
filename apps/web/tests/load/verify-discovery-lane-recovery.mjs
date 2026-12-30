@@ -26,7 +26,7 @@ const env = {
   SUPABASE_SECRET_KEY: "isolated-fixture-service-only",
   NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_SENTRY_DSN: "",
   NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0", NEXT_TELEMETRY_DISABLED: "1",
-  GALLERY_URL: `${base}/search`,
+  GALLERY_URL: `${base}/search`, GALLERY_VERIFY_STATIC_OUTLET: "1",
 };
 let child;
 let output = "";
