@@ -34,6 +34,18 @@ scroll restoration and a single live outlet. TypeScript and focused lint passed.
 The component-only timing experiment found a cross-group visual delay, not a
 same-group or SQL delay. #367 is deployed at `eec1409`; no production performance claim.
 
+## Guest review primary content candidate
+
+The review body can be blocked by the comments client implementation during
+internal navigation, even before a comments API read begins. This candidate
+isolates only guest comments in an existing React Suspense boundary.
+The native-navigation gate resolves the emitted implementation from the
+Vinext client graph, holds it and verifies readable review text before
+release, automatic comments, stale-count comment hash, zero-count skip,
+upstream failure, Back and authenticated desktop Reply focus. No change
+to authenticated detail loading, permissions, URLs or comment design.
+CI and protected preview must pass before release; no production claim.
+
 ## Catalog recording provenance and admission
 
 Read-only inspection found 22 projected recording IDs, 20 without matching

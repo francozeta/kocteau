@@ -27,6 +27,15 @@ A zero count skips the anonymous list request. Reuse the account-scoped query
 for five minutes and collect inactive lists after fifteen. Keep failures
 distinct from empty lists. Never persist ownership flags in browser storage.
 
+The guest detail boundary also protects reading during client-module loading.
+The native-navigation CI uses the rendered Vinext Worker and WebKit to hold
+the comments implementation discovered through the emitted client manifest.
+The body must be readable before release, then positive-count comments
+appear automatically. Direct comment hashes (including stale counts), zero
+counts, upstream failures, Back and authenticated desktop Reply focus remain
+covered. Run `node apps/web/tests/load/verify-review-primary-content.mjs`
+with the existing isolated Playwright setup; no hosted Data API is used.
+
 ## Preserve
 
 Track identity, reviewer, rating, and take come before engagement. Rating-only

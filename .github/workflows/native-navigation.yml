@@ -68,6 +68,10 @@ jobs:
         env:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
         run: node apps/web/tests/load/verify-feed-initial-recovery.mjs
+      - name: Verify isolated review primary content before comments
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+        run: node apps/web/tests/load/verify-review-primary-content.mjs
       - name: Verify retired behavioral analytics and scrolling
         env:
           KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright

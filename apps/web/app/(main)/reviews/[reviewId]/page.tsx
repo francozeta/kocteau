@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import JsonLd from "@/components/shared/json-ld";
 import ReviewCommentsPanel from "@/components/reviews/review-comments-panel";
@@ -140,6 +141,31 @@ export default async function ReviewPage({
   const canManage = Boolean(userId && author?.id === userId);
   const headerTitle = getTrackLabel(review);
   const editSeed = createReviewEditSeed(review, entity, canManage);
+  // Anonymous readers must not wait for the comments client module. Keep
+  // the authenticated composer in the same boundary as its focus actions.
+  const commentsPanel = (
+    <ReviewCommentsPanel
+      key={review.id}
+      reviewId={review.id}
+      initialCount={review.comments_count}
+      isAuthenticated={Boolean(userId)}
+      viewer={
+        viewerProfile
+          ? {
+              id: viewerProfile.id,
+              username: viewerProfile.username,
+              display_name: viewerProfile.display_name,
+              avatar_url: viewerProfile.avatar_url,
+            }
+          : null
+      }
+      variant="inline"
+      replyTarget={author?.username ?? null}
+      returnPath={canonicalPath}
+      anchorId="review-replies"
+      composerId="review-reply-composer"
+    />
+  );
 
   return (
     <section className="w-full max-w-3xl space-y-3 pb-4 sm:space-y-4">
@@ -168,27 +194,13 @@ export default async function ReviewPage({
         canManage={canManage}
       />
 
-      <ReviewCommentsPanel
-        key={review.id}
-        reviewId={review.id}
-        initialCount={review.comments_count}
-        isAuthenticated={Boolean(userId)}
-        viewer={
-          viewerProfile
-            ? {
-                id: viewerProfile.id,
-                username: viewerProfile.username,
-                display_name: viewerProfile.display_name,
-                avatar_url: viewerProfile.avatar_url,
-              }
-            : null
-        }
-        variant="inline"
-        replyTarget={author?.username ?? null}
-        returnPath={canonicalPath}
-        anchorId="review-replies"
-        composerId="review-reply-composer"
-      />
+      {userId ? commentsPanel : (
+        <Suspense
+          fallback={<section id="review-replies" aria-label="Review replies" aria-busy="true" className="min-h-16 px-1" />}
+        >
+          {commentsPanel}
+        </Suspense>
+      )}
     </section>
   );
 }

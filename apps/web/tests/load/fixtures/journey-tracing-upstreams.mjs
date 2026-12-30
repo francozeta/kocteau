@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0, followingFeed = false } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0, followingFeed = false, reviewComments = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -41,7 +41,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       body: "Synthetic listening note for isolated trace verification.",
       rating: 4,
       likes_count: 0,
-      comments_count: 0,
+      comments_count: reviewComments && index === 0 ? 1 : 0,
       is_pinned: false,
       created_at: new Date(Date.UTC(2026, 9, 25, 12, 0, index)).toISOString(),
       entity_id: entity.id,
@@ -288,6 +288,20 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
               : table === "starter_tracks"
                 ? state.starterTracks
                 : [];
+    if (reviewComments && table === "review_comments") {
+      // The second review intentionally advertises zero: direct hash links
+      // must still retrieve the referenced reply despite a stale count.
+      const reviewId = url.searchParams.get("review_id")?.replace(/^eq\./, "");
+      const index = reviews.slice(0, 2).findIndex(review => review.id === reviewId);
+      if (index !== -1) {
+        rows = [{
+          id: "60000000-1234-4000-8000-00000000000" + (index + 1),
+          review_id: reviewId, author_id: author.id, parent_id: null,
+          body: "Fixture comment loaded automatically", author,
+          created_at: "2026-10-25T00:00:00Z", updated_at: "2026-10-25T00:00:00Z",
+        }];
+      }
+    }
     const short = url.searchParams.get("short_id"),
       id = url.searchParams.get("id");
     if (short) {
