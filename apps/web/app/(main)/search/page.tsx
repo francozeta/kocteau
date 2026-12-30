@@ -40,11 +40,11 @@ export default async function SearchPage({
   const params = await searchParams;
   const initialQuery = params.q?.trim() ?? "";
   const [starterTracks, viewerId] = await Promise.all([
-    getSearchStarterTracks(),
+    params.seed ? getSearchStarterTracks() : undefined,
     getCurrentUserId(),
   ]);
   const legacySeedTrack = params.seed
-    ? starterTracks.find((track) => track.provider_id === params.seed)
+    ? starterTracks?.find((track) => track.provider_id === params.seed)
     : null;
 
   if (legacySeedTrack) {

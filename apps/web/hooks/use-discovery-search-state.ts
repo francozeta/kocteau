@@ -71,13 +71,21 @@ export function useDiscoverySearchState(
       savedAt: Date.now(),
       search,
     };
-    window.history.replaceState(
-      {
-        ...discoveryHistoryData(window.history.state),
-        discoverySearch: snapshot,
-      },
-      "",
+    const persisted = readDiscoverySearchState(
+      window.history.state?.discoverySearch,
+      snapshot.savedAt,
+      account,
+      snapshot.path,
     );
+    if (persisted?.query !== search.query || persisted?.scope !== search.scope) {
+      window.history.replaceState(
+        {
+          ...discoveryHistoryData(window.history.state),
+          discoverySearch: snapshot,
+        },
+        "",
+      );
+    }
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {

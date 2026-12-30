@@ -29,6 +29,7 @@ type DiscoveryMapProps = {
   initialQuery?: string;
   initialSeed?: DiscoverySeed | null;
   viewerId?: string | null;
+  onNeedStarters?: () => void;
 };
 
 function toOrbitItem(
@@ -61,6 +62,7 @@ export default function DiscoveryMap({
   initialQuery = "",
   initialSeed = null,
   viewerId = null,
+  onNeedStarters,
 }: DiscoveryMapProps) {
   const starterSeeds = useMemo(
     () =>
@@ -80,6 +82,11 @@ export default function DiscoveryMap({
   );
   const canvas = useDiscoveryCanvas(starterSeeds, initialSeed, viewerId);
   const selectedSeed = canvas.frame.focus;
+  useEffect(() => {
+    // A restored root can already own its starter pool. Wait for history
+    // hydration before treating the initial empty placeholder as a new root.
+    if (canvas.ready && !selectedSeed && !canvas.frame.nodes.length) onNeedStarters?.();
+  }, [canvas.ready, selectedSeed, canvas.frame.nodes.length, onNeedStarters]);
   const searchState = useDiscoverySearchState(initialQuery, viewerId);
   const {
     query: seedQuery,

@@ -33,10 +33,28 @@ try {
     });
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
+      if (url.origin === "https://cdn-images.dzcdn.net" && /^\/__kocteau_fixture__\/cover-\d+\.png$/.test(url.pathname)) {
+        // Keep realistic HTTPS cover identities while serving all bytes locally.
+        return route.fulfill({
+          contentType: "image/png",
+          body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=", "base64"),
+        });
+      }
       return ["127.0.0.1", "localhost"].includes(url.hostname) ? route.continue() : route.abort();
     });
     const page = await context.newPage();
     const errors = [];
+    const consoleErrors = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text().slice(0, 500));
+    });
+    const mapResponses = [];
+    page.on("response", (response) => {
+      if (response.url().includes("/api/discovery/map?")) mapResponses.push({ url: response.url(), status: response.status() });
+    });
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/discovery/map?")) mapResponses.push({ url: request.url(), failure: request.failure() });
+    });
     const documents = [];
     const routeReads = [];
     page.on("request", (request) => {
@@ -45,6 +63,43 @@ try {
     });
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
+      // Observe real hit targets without synthesizing or intercepting clicks.
+      // WebKit limits History API writes to 100 per 30 seconds. Count the
+      // native calls before the router wraps them, including its own writes.
+      // Enforce the same ceiling on builds whose local policy differs.
+      window.historyBudget = { writes: 0, maxWindow: 0, rejected: 0 };
+      const recentWrites = [];
+      for (const method of ["pushState", "replaceState"]) {
+        const write = history[method].bind(history);
+        history[method] = (...args) => {
+          const now = performance.now();
+          while (recentWrites.length && recentWrites[0] <= now - 30000) recentWrites.shift();
+          if (recentWrites.length >= 100) {
+            window.historyBudget.rejected++;
+            throw new DOMException("Isolated History API write budget exceeded", "SecurityError");
+          }
+          recentWrites.push(now);
+          window.historyBudget.writes++;
+          window.historyBudget.maxWindow = Math.max(window.historyBudget.maxWindow, recentWrites.length);
+          return write(...args);
+        };
+      }
+      window.galleryInputTrace = [];
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture", "click"]) {
+        document.addEventListener(type, (event) => {
+          const gallery = event.target instanceof Element && event.target.closest("[data-discovery-gallery]");
+          if (!gallery) return;
+          const session = history.state?.discovery?.session;
+          const frame = session?.frames[session.cursor];
+          const button = event.target.closest("button");
+          window.galleryInputTrace.push({
+            type, label: button?.getAttribute("aria-label") ?? null,
+            x: event.clientX, y: event.clientY, detail: event.detail,
+            frame: frame?.id, seed: frame?.focus?.provider_id, resolved: frame?.resolved,
+          });
+          if (window.galleryInputTrace.length > 60) window.galleryInputTrace.shift();
+        }, true);
+      }
       window.headerMaximum = {
         identity: 0,
         input: 0,
@@ -134,7 +189,78 @@ try {
         },
       });
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    let railResponseAt = null;
+    let railRequests = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/starter/rail?surface=search&context=search-orbit&limit=32")) railRequests++;
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/starter/rail?surface=search&context=search-orbit&limit=32")) railResponseAt = Date.now();
+    });
+    if (process.env.GALLERY_EXPECT_LAZY === "1" && viewport.width >= 768) {
+      await page.route("**/api/search?**", route => route.fulfill({json:[{
+        provider: "deezer", provider_id: "99009", type: "track",
+        title: "Fixture early typing", artist_name: "Fixture early artist",
+        cover_url: null, deezer_url: null, source: "local",
+      }]}));
+      // Keep the real Worker rail response in flight until the browser has
+      // typed and entered the focused canvas. Wall-clock racing a 2300ms
+      // fixture against the production 2500ms server budget is nondeterministic.
+      let releaseRail;
+      const holdRail = new Promise((resolve) => { releaseRail = resolve; });
+      let railStatus;
+      await page.route("**/api/starter/rail?surface=search&context=search-orbit&limit=32", async (route) => {
+        const response = await route.fetch();
+        railStatus = response.status();
+        const body = await response.json();
+        if (response.ok() && body.tracks?.length >= 8) {
+          await holdRail;
+        }
+        await route.fulfill({ response, json: body });
+      });
+      const start = Date.now();
+      await page.goto(target.href, { waitUntil: "commit" });
+      const input = page.locator("[data-global-search-input]:visible");
+      await input.waitFor();
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.account);
+      await page.waitForFunction(() => window.history.state?.discovery?.session?.frames[0]?.nodes.length === 0);
+      await input.fill("Fixture early typing");
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.search.query==="Fixture early typing");
+      console.log(JSON.stringify({actualCanvasControlledTypingMs:Date.now()-start,railAlreadyReturned:railResponseAt!==null}));
+      assert.equal(railResponseAt,null,"Cold origin gallery must not block controlled typing");
+      await page.getByRole("button", { name: /Fixture early typing.*Fixture early artist/ }).first().waitFor();
+      mode = "empty";
+      const routeReadsBeforeLate = routeReads.length;
+      const documentsBeforeLate = documents.length;
+      await input.press("Enter");
+      await page.waitForFunction(() => {
+        const session = window.history.state?.discovery?.session;
+        return session?.frames[session.cursor]?.focus?.provider_id === "99009";
+      });
+      assert.equal(railResponseAt, null, "Search may enter a real focused canvas before the gallery resolves");
+      releaseRail();
+      try {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[0]?.nodes.length >= 8 &&
+            session?.frames[session.cursor]?.focus?.provider_id === "99009";
+        });
+      } catch (error) {
+        console.error("Late gallery failure", { railStatus, railRequests, errors });
+        throw error;
+      }
+      assert.equal(routeReads.length, routeReadsBeforeLate, "Late gallery does not request another RSC");
+      assert.equal(documents.length, documentsBeforeLate, "Late gallery does not reload document");
+      await page.goBack();
+      await page.waitForFunction(() => {
+        const session = window.history.state?.discovery?.session;
+        return !session?.frames[session.cursor]?.focus && session?.frames[0]?.nodes.length >= 8;
+      });
+      await input.fill("");
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.search.query==="");
+      requests.length = 0;
+      mode = "artwork";
+    } else await page.goto(target.href, { waitUntil: "networkidle" });
     await page.waitForFunction(
       () =>
         window.history.state?.discovery?.session?.frames[0]?.nodes.length >= 8,
@@ -145,15 +271,41 @@ try {
       ),
     );
     const initialIds = initialSeeds.map((seed) => seed.provider_id);
+    if (process.env.GALLERY_EXPECT_LAZY === "1") {
+      assert.ok(initialSeeds.every((seed) => seed.cover_url?.startsWith("https://")));
+    }
     const initialGallery = await page
       .locator("[data-discovery-gallery]")
       .elementHandle();
     async function settle() {
-      await page.waitForFunction(
-        () =>
-          document.querySelector("[data-discovery-gallery]")?.dataset
-            .galleryMotion === "rest",
-      );
+      try {
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-discovery-gallery]")?.dataset
+              .galleryMotion === "rest",
+        );
+      } catch (error) {
+        const surface = await page.evaluate(() => {
+          const gallery = document.querySelector("[data-discovery-gallery]");
+          const session = history.state?.discovery?.session;
+          return {
+            motion: gallery?.dataset.galleryMotion ?? null,
+            rect: gallery?.getBoundingClientRect().toJSON() ?? null,
+            visibility: document.visibilityState,
+            scrollY,
+            viewport: { width: innerWidth, height: innerHeight },
+            frame: session?.frames[session.cursor]?.id,
+            cards: gallery?.querySelectorAll("[data-discovery-gallery-card]:not([aria-hidden])").length,
+          };
+        });
+        console.error("Gallery settle failure", { surface, errors, consoleErrors, mode, requests, mapResponses,
+          details: await page.evaluate(() => ({
+            path: location.pathname, body: document.body.innerText.slice(0, 600),
+            route: document.querySelector("[data-kocteau-route-page]")?.dataset.kocteauRoutePage,
+            budget: window.historyBudget, inputTrace: window.galleryInputTrace,
+          })) });
+        throw error;
+      }
     }
     async function snapshot() {
       return page.evaluate(() => {
@@ -162,10 +314,31 @@ try {
       });
     }
     async function expanded() {
-      await page.waitForFunction(() => {
-        const session = window.history.state?.discovery?.session;
-        return session?.frames[session.cursor].resolved;
-      });
+      try {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor].resolved;
+        });
+      } catch (error) {
+        const state = await page.evaluate(() => {
+          const session = history.state?.discovery?.session;
+          const frame = session?.frames[session.cursor];
+          const gallery = document.querySelector("[data-discovery-gallery]");
+          return {
+            frame: frame?.id, seed: frame?.focus?.provider_id,
+            resolved: frame?.resolved, nodes: frame?.nodes.length,
+            path: location.pathname,
+            motion: gallery?.dataset.galleryMotion ?? null,
+            visibility: document.visibilityState,
+            retry: Array.from(document.querySelectorAll("button")).some(
+              (button) => button.textContent?.includes("Some paths couldn’t load")),
+            inputTrace: window.galleryInputTrace,
+          };
+        });
+        console.error("Canvas resolution failure", JSON.stringify({ state, mode, requests, mapResponses, errors, consoleErrors,
+          historyBudget: await page.evaluate(() => window.historyBudget) }));
+        throw error;
+      }
       await settle();
       return snapshot();
     }
@@ -387,6 +560,7 @@ try {
       .getByRole("button", { name: "Some paths couldn’t load. Retry" })
       .click();
     const recovered = await expanded();
+    console.log(JSON.stringify({ browser: browserName, viewport, historyBudgetAtRecovery: await page.evaluate(() => window.historyBudget) }));
     assert.equal(requests.length - beforeFailure, 4, "Total failure retries exactly both missing lanes");
     assert.ok(recovered.nodes.length >= 6);
     assert.ok(
@@ -416,7 +590,12 @@ try {
       ),
     );
     assert.deepEqual(errors, []);
+    if (process.env.GALLERY_EXPECT_LAZY === "1") assert.equal(railRequests, 1, "One rail request survives the entire canvas traversal");
+    const historyBudget = await page.evaluate(() => window.historyBudget);
+    assert.equal(historyBudget.rejected, 0, "Canvas must stay within the native History API budget");
+    console.log(JSON.stringify({ browser: browserName, viewport, historyBudget }));
     if (process.env.GALLERY_VERIFY_STATIC_OUTLET === "1") {
+      const railBeforeCrossRoute = railRequests;
       // Cross a route group with actual motion enabled. A static outlet must
       // neither hold the incoming content nor mount a second live route tree.
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -448,6 +627,15 @@ try {
       }
       await page.waitForURL((url) => url.pathname === "/search");
       await page.locator("[data-discovery-gallery]").waitFor();
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor]?.nodes.length >= 8;
+        });
+        assert.ok(railRequests - railBeforeCrossRoute <= 1,
+          "A new root canvas needs at most one bounded gallery read");
+      }
+      const railAfterNewCanvas = railRequests;
       const styles = await page.locator('[data-kocteau-route-page="/search"]').evaluate(element => {
         const style = getComputedStyle(element);
         return { opacity: style.opacity, filter: style.filter, isolation: style.isolation };
@@ -463,9 +651,55 @@ try {
       await page.goForward();
       await page.waitForURL(url => url.pathname === "/search");
       await page.locator("[data-discovery-gallery]").waitFor();
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor]?.nodes.length >= 8;
+        });
+        // The restored nodes appear before all passive effects have flushed.
+        // Observe the bounded no-request interval, not only the first paint.
+        await page.waitForTimeout(300);
+        assert.equal(railRequests, railAfterNewCanvas,
+          "A restored gallery must not require another rail read");
+        console.log(JSON.stringify({ browser: browserName, viewport, railBeforeCrossRoute, railAfterNewCanvas, railAfterForward: railRequests }));
+      }
       assert.equal(documents.length, documentCount, "cross-route history uses native navigation");
       assert.equal(await page.evaluate(() => window.outletMaximum), 1);
       assert.equal(await page.locator("[data-discovery-gallery]").count(), 1);
+      // Restart and Forget must still persist their new empty-root identity and
+      // account-scoped search state, even when the prior query was already empty.
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        const prior = await snapshot();
+        const railsBeforeRestart = railRequests;
+        await page.getByRole("button", { name: "Canvas options" }).click();
+        await page.getByRole("button", { name: "New canvas" }).click();
+        await page.waitForFunction((previousId) => {
+          const entry = history.state?.discovery;
+          const session = entry?.session;
+          const frame = session?.frames[session.cursor];
+          return session?.frames.length === 1 && !frame?.focus &&
+            frame?.id !== previousId && frame.nodes.length >= 8 &&
+            history.state?.discoverySearch?.search.query === "";
+        }, prior.id);
+        const restarted = await snapshot();
+        assert.ok(railRequests - railsBeforeRestart <= 1, "Restart needs at most one new rail");
+        const railsBeforeForget = railRequests;
+        await page.getByRole("button", { name: "Canvas options" }).click();
+        await page.getByRole("button", { name: "Clear discovery memory" }).click();
+        await page.waitForFunction((previousId) => {
+          const entry = history.state?.discovery;
+          const session = entry?.session;
+          const frame = session?.frames[session.cursor];
+          const key = entry?.scope?.replace(/:canvas$/, "");
+          const memory = key && localStorage.getItem(key);
+          return session?.frames.length === 1 && !frame?.focus &&
+            frame?.id !== previousId && frame.nodes.length >= 8 &&
+            history.state?.discoverySearch?.search.query === "" &&
+            (!memory || JSON.parse(memory).visits?.length === 0);
+        }, restarted.id);
+        assert.equal(railRequests, railsBeforeForget, "Forget retains the already loaded starter pool");
+        assert.equal(await page.evaluate(() => window.historyBudget.rejected), 0);
+      }
       assert.deepEqual(errors, []);
     }
     console.log(

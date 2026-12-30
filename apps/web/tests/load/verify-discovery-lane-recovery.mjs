@@ -9,12 +9,12 @@ import { startJourneyFixture } from "./fixtures/journey-tracing-upstreams.mjs";
 const web = resolve(import.meta.dirname, "../..");
 const root = resolve(web, "../..");
 const base = "http://localhost:3000";
-const fixture = await startJourneyFixture();
+const fixture = await startJourneyFixture({ starterDelayMs: 1000 });
 fixture.state.starterTracks = Array.from({ length: 20 }, (_, index) => ({
   id: `${String(index + 1).padStart(8, "0")}-1234-4000-8000-000000000001`,
   provider: "deezer", provider_id: String(1000 + index), type: "track",
   title: `Fixture track ${index}`, artist_name: `Fixture artist ${index}`,
-  cover_url: `${base}/fixture-cover-${index}.png`, deezer_url: null,
+  cover_url: `https://cdn-images.dzcdn.net/__kocteau_fixture__/cover-${index}.png`, deezer_url: null,
   prompt: null, editorial_note: null, is_featured: false,
   sort_order: index, created_at: "2026-10-25T00:00:00Z",
 }));
@@ -26,7 +26,9 @@ const env = {
   SUPABASE_SECRET_KEY: "isolated-fixture-service-only",
   NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_SENTRY_DSN: "",
   NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0", NEXT_TELEMETRY_DISABLED: "1",
-  GALLERY_URL: `${base}/search`, GALLERY_VERIFY_STATIC_OUTLET: "1",
+  GALLERY_URL: `${base}/search`,
+  GALLERY_EXPECT_LAZY: "1",
+  GALLERY_VERIFY_STATIC_OUTLET: "1",
 };
 let child;
 let output = "";
@@ -51,6 +53,13 @@ try {
   });
   assert.equal(code, 0, "isolated canvas recovery");
   assert.deepEqual(fixture.state.providerRequests, [], "canvas fixture never contacts Deezer");
+  const starterReads = fixture.state.readQueries.filter(q => q.table === "starter_tracks");
+  assert.equal(starterReads.filter(q => q.limit === "256").length, 1, "Both viewports reuse one real Search pool fill");
+  // The mobile dock can intent-prefetch /home when its Search action changes
+  // to Home. That surface owns a separate 72-candidate pool, not Search.
+  assert.ok(starterReads.filter(q => q.limit === "72").length <= 1, "At most one Home intent-prefetch pool fill");
+  assert.ok(starterReads.every(q => ["256", "72"].includes(q.limit)), "No unexpected starter pool reads");
+  console.log(JSON.stringify({actualStarterReads:fixture.state.readQueries.filter(q=>q.table==="starter_tracks"),publicIdentityAuthViolations:fixture.state.publicIdentityAuthViolations,viewerReads:fixture.state.viewerReads,authReads:fixture.state.authReads}));
 } finally {
   if (child) try { process.kill(-child.pid, "SIGTERM"); } catch { /* already exited */ }
   await fixture.close();

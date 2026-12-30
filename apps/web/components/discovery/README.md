@@ -107,6 +107,15 @@ Public starter picks use a separate 15-minute tagged cache in
 reads escape the cached callback; the optional empty fallback is returned outside
 it, so a failed fill remains retryable and a failed refresh cannot replace valid
 picks with an empty result. This does not change personalized starter ranking.
+The unseeded Search canvas requests the same public gallery once, after its
+controls mount, using the existing rail endpoint's exact bounded Search context.
+A direct seeded route does not fetch selections unless the listener returns to
+an empty starting frame. Late results fill only empty root frames; focused and
+restored populated frames remain frozen. The mounted query is not a second
+cross-route cache: the existing anonymous server loader and its tags own
+freshness, and new mounts fetch their current rotation. Legacy `?seed=` requests
+retain their server resolution path. No recommendation, auth or provider
+request policy changes.
 
 ## Correlated tracing
 

@@ -6,6 +6,7 @@ import {
   candidatesFromGroups,
   createCanvasFrame,
   expandCanvasFrame,
+  fillEmptyStarterFrames,
   focusCanvasNode,
   recordDiscoveryVisit,
   PATH_LIMIT,
@@ -59,7 +60,14 @@ export function useDiscoveryCanvas(
     frames: [createCanvasFrame(seeds, initialSeed, "origin")],
     cursor: 0,
   }));
+  // Reconcile only empty root frames, including one restored while a
+  // late gallery response and a native Back/Forward event race.
+  const filledSession = fillEmptyStarterFrames(session, seeds);
+  if (filledSession !== session) setSession(filledSession);
   const sessionRef = useRef(session);
+  // A push or exact history restoration already persisted this immutable
+  // session. Do not rewrite it from the passive persistence effect.
+  const historySessionRef = useRef<CanvasSession | null>(null);
   const backPending = useRef(false);
   const [memory, setMemory] = useState<DiscoveryVisit[]>([]);
   const [ready, setReady] = useState(false);
@@ -93,8 +101,9 @@ export function useDiscoveryCanvas(
     const restore = () => {
       try {
         const historyEntry = window.history.state?.discovery;
+        const historySession = parseCanvasSnapshot(historyEntry, Date.now(), scope);
         const stored =
-          parseCanvasSnapshot(historyEntry, Date.now(), scope) ??
+          historySession ??
           readCanvasSession(
             sessionStorage.getItem(`${memoryKey}:session`),
             Date.now(),
@@ -104,7 +113,10 @@ export function useDiscoveryCanvas(
           stored,
           window.location.pathname,
         );
-        if (matchingSession) setSession(matchingSession);
+        if (matchingSession) {
+          historySessionRef.current = matchingSession === historySession ? matchingSession : null;
+          setSession(matchingSession);
+        }
         setMemory(
           readDiscoveryMemory(localStorage.getItem(memoryKey), Date.now()),
         );
@@ -124,10 +136,12 @@ export function useDiscoveryCanvas(
         matchDiscoverySessionToPath(restored, path) ??
         matchDiscoverySessionToPath(sessionRef.current, path);
       if (matchingSession) {
+        historySessionRef.current = matchingSession === restored ? matchingSession : null;
         setSession(matchingSession);
       } else if (path === "/search") {
+        historySessionRef.current = null;
         setSession({
-          frames: [createCanvasFrame(seeds, null, crypto.randomUUID())],
+          frames: [createCanvasFrame([], null, crypto.randomUUID())],
           cursor: 0,
         });
       } else {
@@ -137,21 +151,26 @@ export function useDiscoveryCanvas(
     restore();
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [memoryKey, scope, seeds]);
+  }, [memoryKey, scope]);
 
   useEffect(() => {
     if (!ready || !discoverySearchPath(window.location.pathname)) return;
-    const depth =
-      window.history.state?.discovery?.scope === scope
-        ? window.history.state.discovery.historyDepth
-        : 0;
-    window.history.replaceState(
-      {
-        ...discoveryHistoryData(window.history.state),
-        discovery: { scope, session, historyDepth: depth, savedAt: Date.now() },
-      },
-      "",
-    );
+    const entry = window.history.state?.discovery;
+    const depth = entry?.scope === scope ? entry.historyDepth : 0;
+    if (
+      historySessionRef.current !== session ||
+      entry?.scope !== scope ||
+      entry.session?.frames?.[entry.session.cursor]?.id !== frameId
+    ) {
+      window.history.replaceState(
+        {
+          ...discoveryHistoryData(window.history.state),
+          discovery: { scope, session, historyDepth: depth, savedAt: Date.now() },
+        },
+        "",
+      );
+      historySessionRef.current = session;
+    }
     try {
       sessionStorage.setItem(
         `${memoryKey}:session`,
@@ -160,7 +179,7 @@ export function useDiscoveryCanvas(
     } catch {
       /* Continue in memory when browser storage is full or disabled. */
     }
-  }, [memoryKey, ready, scope, session]);
+  }, [frameId, memoryKey, ready, scope, session]);
 
   // Memory changes less often than canvas frames; serialize only on actual change.
   useEffect(() => {
@@ -265,6 +284,7 @@ export function useDiscoveryCanvas(
       "",
       path,
     );
+    historySessionRef.current = next;
     sessionRef.current = next;
     setSession(next);
     setMemory(recordDiscoveryVisit(memory, seed, Date.now()));
@@ -284,12 +304,14 @@ export function useDiscoveryCanvas(
         { discovery: { scope, session: next, historyDepth: 0, savedAt: Date.now() } },
         "", path,
       );
+      historySessionRef.current = next;
       sessionRef.current = next;
       setSession(next);
     }
   };
 
   const restart = () => {
+    historySessionRef.current = null;
     setSession({
       frames: [createCanvasFrame(seeds, null, crypto.randomUUID())],
       cursor: 0,
@@ -313,6 +335,7 @@ export function useDiscoveryCanvas(
   };
 
   return {
+    ready,
     frame,
     explore,
     back,
