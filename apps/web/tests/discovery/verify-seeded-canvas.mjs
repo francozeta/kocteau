@@ -148,11 +148,27 @@ try {
         title: "Fixture early typing", artist_name: "Fixture early artist",
         cover_url: null, deezer_url: null, source: "local",
       }]}));
+      // Keep the real Worker rail response in flight until the browser has
+      // typed and entered the focused canvas. Wall-clock racing a 2300ms
+      // fixture against the production 2500ms server budget is nondeterministic.
+      let releaseRail;
+      const holdRail = new Promise((resolve) => { releaseRail = resolve; });
+      let railStatus;
+      await page.route("**/api/starter/rail?surface=search&context=search-orbit&limit=32", async (route) => {
+        const response = await route.fetch();
+        railStatus = response.status();
+        const body = await response.json();
+        if (response.ok() && body.tracks?.length >= 8) {
+          await holdRail;
+        }
+        await route.fulfill({ response, json: body });
+      });
       const start = Date.now();
       await page.goto(target.href, { waitUntil: "commit" });
       const input = page.locator("[data-global-search-input]:visible");
       await input.waitFor();
       await page.waitForFunction(()=>window.history.state?.discoverySearch?.account);
+      await page.waitForFunction(() => window.history.state?.discovery?.session?.frames[0]?.nodes.length === 0);
       await input.fill("Fixture early typing");
       await page.waitForFunction(()=>window.history.state?.discoverySearch?.search.query==="Fixture early typing");
       console.log(JSON.stringify({actualCanvasControlledTypingMs:Date.now()-start,railAlreadyReturned:railResponseAt!==null}));
@@ -167,11 +183,17 @@ try {
         return session?.frames[session.cursor]?.focus?.provider_id === "99009";
       });
       assert.equal(railResponseAt, null, "Search may enter a real focused canvas before the gallery resolves");
-      await page.waitForFunction(() => {
-        const session = window.history.state?.discovery?.session;
-        return session?.frames[0]?.nodes.length >= 8 &&
-          session?.frames[session.cursor]?.focus?.provider_id === "99009";
-      });
+      releaseRail();
+      try {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[0]?.nodes.length >= 8 &&
+            session?.frames[session.cursor]?.focus?.provider_id === "99009";
+        });
+      } catch (error) {
+        console.error("Late gallery failure", { railStatus, railRequests, errors });
+        throw error;
+      }
       assert.equal(routeReads.length, routeReadsBeforeLate, "Late gallery does not request another RSC");
       assert.equal(documents.length, documentsBeforeLate, "Late gallery does not reload document");
       await page.goBack();
@@ -198,11 +220,29 @@ try {
       .locator("[data-discovery-gallery]")
       .elementHandle();
     async function settle() {
-      await page.waitForFunction(
-        () =>
-          document.querySelector("[data-discovery-gallery]")?.dataset
-            .galleryMotion === "rest",
-      );
+      try {
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-discovery-gallery]")?.dataset
+              .galleryMotion === "rest",
+        );
+      } catch (error) {
+        const surface = await page.evaluate(() => {
+          const gallery = document.querySelector("[data-discovery-gallery]");
+          const session = history.state?.discovery?.session;
+          return {
+            motion: gallery?.dataset.galleryMotion ?? null,
+            rect: gallery?.getBoundingClientRect().toJSON() ?? null,
+            visibility: document.visibilityState,
+            scrollY,
+            viewport: { width: innerWidth, height: innerHeight },
+            frame: session?.frames[session.cursor]?.id,
+            cards: gallery?.querySelectorAll("[data-discovery-gallery-card]:not([aria-hidden])").length,
+          };
+        });
+        console.error("Gallery settle failure", { surface, errors });
+        throw error;
+      }
     }
     async function snapshot() {
       return page.evaluate(() => {

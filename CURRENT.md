@@ -196,7 +196,14 @@ median hydration was 2021→289 ms at Search and 2231→269 ms for a deep link.
 Full canvas trials at 390 and 1440 px confirmed typing/selection during the
 wait, frozen history and selective recovery. These are fixture measurements,
 not production latency. The candidate reconciles with the Selections cap of
-256 and response of 32. Exact release CI and protected preview pending.
+256 and response of 32. The initial native CI timed out waiting for gallery
+rest after total-failure retry; this did not recur in an exact local run.
+A separate fixture race placed a 2300 ms synthetic delay near the 2500 ms
+server deadline. The test now holds the real rail response until the visitor
+types and focuses a song, preserving the motion-rest assertion and requiring
+one actual origin pool fill across both viewports. Two complete isolated
+WebKit reruns passed with the revised fixture. No product source change for
+this test correction; exact CI remains required before promotion.
 
 ## Search presentation candidate
 
