@@ -45,7 +45,14 @@ For You uses the authenticated-only `get_recommended_feed_bundle` RPC: existing
 ranking, card hydration and caller-specific interaction flags in one statement.
 It accepts no viewer ID and uses existing RLS. The page and API share this read;
 API responses remain `private, no-store`. Guest For You requires authentication.
-Latest/Following/Trending keep their existing paths. The shared viewer-state RPC
+Latest/Following/Trending keep their existing paths. Following's relationship read
+has SDK retries disabled and a five-second read abort signal: a failed read cannot present an
+empty feed. The private API classifies transient errors with the same bounded
+client policy; denials and unknown errors require manual retry. SSR of Following
+does not start automatic recovery. A failed Following refresh preserves cached
+cards, pauses the scroll sentinel, and exposes manual Retry. The native Feed
+recovery fixture checks initial errors, paging, stale refresh, manual recovery
+and account changes in isolated Vinext/workerd WebKit. The shared viewer-state RPC
 qualifies each requested review ID so one interaction cannot select every card.
 
 ### Local parity check

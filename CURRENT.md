@@ -131,6 +131,18 @@ change.
 
 ## Root and Feed session recovery
 
+A Following-only candidate distinguishes unavailable relationships from an empty
+Following feed. Real API fixtures reproduced five failures returning 200 empty
+and a 503 triggering four SDK GET attempts. One bounded relationship read now
+returns private 503 on failure; only classified transient API errors are
+retryable. A failed Following refresh retains cards, stops the pagination
+sentinel and offers manual Retry; initial non-For You SSR remains manual.
+475 web tests, typecheck, lint, and Markdown checks pass on the rebased
+candidate. Seven isolated real Vinext/workerd WebKit Following checks passed
+on the prior Feed candidate with identical Following source. Exact native CI
+and protected preview are pending. No ranking, permissions, DB or production change; shared
+review-state fallback remains a separate investigation.
+
 A local API fixture reproduces a misleading compatibility response when the
 recommendation RPC is absent: HTTP 200 with Latest cards labelled For You,
 after three Data API attempts. The isolated candidate fails closed with private

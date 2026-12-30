@@ -13,7 +13,7 @@ const root = resolve(webRoot, "../..");
 const require = createRequire(webRoot + "/package.json");
 const { createServerClient } = require("@supabase/ssr");
 const { webkit } = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE || "playwright");
-const fixture = await startJourneyFixture({ recommendedFeed: true, secondViewer: true });
+const fixture = await startJourneyFixture({ recommendedFeed: true, secondViewer: true, followingFeed: true });
 const base = "http://localhost:3000";
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -47,13 +47,16 @@ try {
     await delay(200);
   }
   browser = await webkit.launch();
-  async function session(token) {
+  async function fixtureCookies(token) {
     let cookies = [];
     const auth = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
       cookies: { getAll: () => cookies, setAll: (next) => { cookies = next; } },
     });
     const { error } = await auth.auth.setSession({ access_token: token, refresh_token: "isolated-refresh-token" });
     assert.equal(error, null);
+    return cookies.map(({ name, value }) => ({ name, value, url: base, sameSite: "Lax" }));
+  }
+  async function session(token) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
@@ -62,7 +65,7 @@ try {
       // No telemetry or asset requests may leave the isolated browser.
       return route.fulfill({ status: 204 });
     });
-    await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: base, sameSite: "Lax" })));
+    await context.addCookies(await fixtureCookies(token));
     return context;
   }
   const review = (page) => page.getByText("Fixture review 1", { exact: true }).first();
@@ -238,6 +241,170 @@ try {
   }
   await runPagination("denied pagination", denied, 1);
   await runPagination("persistent transient pagination", transient, 2);
+
+  // Following uses the same isolated Worker and browser, with relationship reads tracked separately.
+  {
+    const calls = () => fixture.state.followingReads.length;
+    const url = base + "/?view=following";
+    const card = (page, index = 14) => page.getByText("Fixture review " + index, { exact: true }).first();
+    const unavailable = (page) => page.getByRole("alert").filter({ hasText: "Reviews unavailable" });
+    const failedRefresh = (page) => page.getByRole("alert").filter({ hasText: "Reviews could not be refreshed" });
+    const retry = (page) => page.getByRole("button", { name: "Try again", exact: true });
+    function followResponses(page) {
+      const events = [];
+      page.on("response", (response) => {
+        const requestUrl = new URL(response.url());
+        if (requestUrl.pathname === "/api/feed" && requestUrl.searchParams.get("view") === "following") {
+          events.push({ response, cursor: requestUrl.searchParams.has("cursor") });
+        }
+      });
+      return events;
+    }
+
+    async function assertFailure(response, recoverable) {
+      assert.equal(response.status(), 503);
+      assert.equal((await response.allHeaders())["cache-control"], "private, no-store");
+      const payload = await response.json();
+      assert.equal(payload.recoverable, recoverable);
+      assert.equal(payload.feed, undefined);
+      assert.equal(payload.nextCursor, undefined);
+    }
+    async function initial(label, failure) {
+      fixture.state.followingPagination = false;
+      fixture.state.followingFailures = Array(8).fill(failure);
+      const context = await session(fixture.accessToken);
+      const page = await context.newPage();
+      const responses = followResponses(page);
+      try {
+        const before = calls();
+        const document = await page.goto(url, { waitUntil: "domcontentloaded" });
+        assert.equal(document.status(), 200);
+        await unavailable(page).waitFor();
+        await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+        await delay(5500);
+        assert.equal(calls() - before, 1, label + " initial SDK attempt");
+        assert.equal(responses.length, 0, label + " no automatic SSR recovery");
+        assert.equal(await card(page).count(), 0);
+        fixture.state.followingFailures = [];
+        await retry(page).click();
+        await card(page).waitFor();
+        assert.equal(calls() - before, 2, label + " manual first-page recovery");
+        assert.equal(responses.length, 1);
+        assert.equal(responses[0].response.status(), 200);
+        console.log("PASS Following " + label + ": 1 SSR attempt; 1 manual retry");
+      } finally { await context.close(); }
+    }
+    await initial("denied initial", denied);
+    await initial("masked denial initial", disguisedDenial);
+    await initial("transient initial", transient);
+
+    async function pagination(label, failure, expectedAttempts, recoverable) {
+      fixture.state.followingFailures = [];
+      fixture.state.followingPagination = true;
+      const context = await session(fixture.accessToken);
+      const page = await context.newPage();
+      const responses = followResponses(page);
+      try {
+        const before = calls();
+        await page.goto(url, { waitUntil: "domcontentloaded" });
+        await card(page).waitFor();
+        assert.equal(calls() - before, 1);
+        fixture.state.followingFailures = Array(8).fill(failure);
+        await card(page,7).scrollIntoViewIfNeeded();
+        await retry(page).waitFor({ timeout: 20000 });
+        await card(page).scrollIntoViewIfNeeded();
+        await card(page,7).scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+        await delay(5500);
+        assert.equal(calls() - before, 1 + expectedAttempts);
+        assert.equal(responses.length, expectedAttempts);
+        for (const entry of responses) {
+          assert.ok(entry.cursor, "Only next-page requests should fail");
+          await assertFailure(entry.response, recoverable);
+        }
+        assert.equal(await card(page).count(), 1);
+        fixture.state.followingFailures = [];
+        await retry(page).click();
+        await card(page,1).waitFor();
+        assert.equal(await card(page).count(), 1);
+        assert.equal(calls() - before, 2 + expectedAttempts);
+        assert.equal(responses.length, 1 + expectedAttempts);
+        assert.equal(responses.at(-1).cursor, true);
+        assert.equal(responses.at(-1).response.status(), 200);
+        console.log("PASS Following " + label + ": " + expectedAttempts + " failed page attempts; existing cards retained; single manual append");
+      } finally { await context.close(); }
+    }
+    await pagination("masked denial pagination", disguisedDenial, 1, false);
+    await pagination("transient pagination", transient, 2, true);
+
+    fixture.state.followingFailures = [];
+    fixture.state.followingPagination = true;
+    const context = await session(fixture.accessToken);
+    try {
+      const page = await context.newPage();
+      const responses = followResponses(page);
+      await page.goto(url, { waitUntil: "domcontentloaded" });
+      await card(page).waitFor();
+      await page.getByRole("button", { name: "Following", exact: true }).click();
+      await page.getByRole("menuitem", { name: "For You", exact: true }).click();
+      await page.waitForURL(base + "/");
+      await card(page,1).waitFor();
+      const before = calls();
+      fixture.state.followingFailures = Array(8).fill(disguisedDenial);
+      // Advance only the stale-time clock; use actual Feed tab controls to
+      // remount the stale query, not a private test hook.
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 121000;
+      });
+      await page.getByRole("button", { name: "For You", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Following", exact: true }).click();
+      await page.waitForURL(url);
+      await failedRefresh(page).waitFor({ timeout: 20000 });
+      assert.equal(await card(page).count(), 1);
+      await card(page,7).scrollIntoViewIfNeeded();
+      await delay(5500);
+      assert.equal(calls() - before, 1);
+      assert.equal(responses.length, 1);
+      assert.equal(responses[0].cursor, false);
+      await assertFailure(responses[0].response, false);
+      fixture.state.followingFailures = [];
+      const [recovered] = await Promise.all([
+        page.waitForResponse(response => {
+          const requestUrl = new URL(response.url());
+          return requestUrl.pathname === "/api/feed" &&
+            requestUrl.searchParams.get("view") === "following" &&
+            !requestUrl.searchParams.has("cursor");
+        }),
+        retry(page).click(),
+      ]);
+      assert.equal(recovered.status(), 200);
+      await failedRefresh(page).waitFor({ state: "hidden" });
+      assert.equal(await card(page).count(), 1);
+      assert.equal(responses.filter(entry => !entry.cursor).length, 2);
+      console.log("PASS Following masked-denial stale refresh: no pagination after failure; valid cards; manual initial-page retry");
+
+      // A frozen document may miss an account change. Use real browser SDK
+      // cookie storage and the existing persisted pageshow recovery.
+      await context.clearCookies();
+      await context.addCookies(await fixtureCookies(fixture.secondAccessToken));
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      await page.locator('[data-feed-view="following"]').getByText("No reviews yet", { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 });
+      assert.equal(await card(page).count(), 0, "account B must not inherit account A's cards");
+      assert.ok(fixture.state.followingReads.some(read => read.viewerId !== fixture.profile.id && read.follower === "eq." + read.viewerId));
+      const beforeGuest = calls();
+      const guest = await browser.newContext();
+      try {
+        const response = await guest.request.get(base + "/api/feed?view=following");
+        assert.equal(response.status(),200);
+        const guestBody = await response.json();
+        assert.equal(guestBody.requiresAuth,true);
+        assert.deepEqual(guestBody.feed,[]);
+        assert.equal(calls(),beforeGuest);
+      } finally { await guest.close(); }
+      console.log("PASS Following account switch + guest: no A cards in B; zero guest relationship reads");
+    } finally { await context.close(); }
+  }
 } catch (error) {
   console.error(output.slice(-8_000));
   throw error;

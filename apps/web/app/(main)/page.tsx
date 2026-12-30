@@ -41,7 +41,10 @@ export default async function FeedPage({
         includeActiveUsers: false,
       }).then(
         (feedPage) => ({ feedPage, canRecover: false }),
-        (error: unknown) => ({ feedPage: null, canRecover: canRecoverFeedRead(error) }),
+        (error: unknown) => ({
+          feedPage: null,
+          canRecover: activeView === "for-you" && canRecoverFeedRead(error),
+        }),
       );
       const viewerProfilePromise = getCurrentViewerProfile();
       const [feed, viewerProfile] = await Promise.all([

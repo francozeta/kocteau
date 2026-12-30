@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0 } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0, followingFeed = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -122,6 +122,9 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     failTable: null,
     failRequest: null,
     recommendedFeedFailures: [],
+    followingFailures: [],
+    followingPagination: false,
+    followingReads: [],
     recommendedFeedPagination: false,
     failureStatus: 503,
     identityMode: "normal",
@@ -218,6 +221,36 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       return;
     }
 
+    if (followingFeed && table === "profile_follows") {
+      const follower = url.searchParams.get("follower_id");
+      state.followingReads.push({ viewerId: viewer?.id ?? null, follower });
+      if (!viewer || follower !== "eq." + viewer.id) {
+        res.writeHead(403).end(JSON.stringify({ code: "42501", message: "Fixture relationship scope mismatch" }));
+        return;
+      }
+      const failure = state.followingFailures.shift();
+      if (failure) {
+        res.writeHead(failure.status, { "Retry-After": "0" }).end(JSON.stringify({
+          code: failure.code, message: "Fixture relationship failure",
+        }));
+        return;
+      }
+      res.end(JSON.stringify(viewer.id === authUser.id ? [{ following_id: author.id }] : []));
+      return;
+    }
+    if (followingFeed && table === "get_viewer_review_collection_state") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const params = JSON.parse(Buffer.concat(chunks).toString());
+      if (!viewer) {
+        res.writeHead(403).end(JSON.stringify({ code: "42501", message: "Fixture viewer state denied" }));
+        return;
+      }
+      res.end(JSON.stringify(params.p_review_ids.map((review_id) => ({
+        review_id, liked: viewer.id === authUser.id, bookmarked: false,
+      }))));
+      return;
+    }
     if (recommendedFeed && table === "get_recommended_feed_bundle") {
       const failure = state.recommendedFeedFailures.shift();
       if (failure) {
@@ -264,6 +297,13 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     if (id) rows = rows.filter((x) => x.id === id.replace(/^eq\./, ""));
     const authorId = url.searchParams.get("author_id");
     if (authorId?.startsWith("eq.")) rows = rows.filter(row => row.author_id === authorId.slice(3));
+    if (followingFeed && table === "reviews" && authorId?.startsWith("in.(")) {
+      const authors = authorId.slice(4, -1).split(",");
+      rows = rows.filter(row => authors.includes(row.author_id)).sort((a,b) => b.created_at.localeCompare(a.created_at));
+      const cursorTime = url.searchParams.get("or")?.match(/created_at\.lt\.([^,)]+)/)?.[1];
+      if (cursorTime) rows = rows.filter(row => row.created_at < cursorTime);
+      if (!state.followingPagination) rows = rows.slice(0, 6);
+    }
     const username = url.searchParams.get("username");
     if (username)
       rows = rows.filter((row) => row.username === username.replace(/^eq\./, ""));

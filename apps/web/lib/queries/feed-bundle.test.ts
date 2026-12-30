@@ -11,7 +11,11 @@ const requests: {
   viewer: string | null;
   body: Record<string, unknown>;
 }[] = [];
-let viewer = "viewer-a";
+let viewer: string | null = "viewer-a";
+let identityUnavailable = false;
+let followingFailure: { code: string; message: string; status: number } | null = null;
+let followingAuthors = ["fixture-author"];
+let nextFollowingTimeout = false;
 let failure: { code: string; message: string; status: number } | null = null;
 const review = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -37,7 +41,7 @@ const review = {
 let rows: Record<string, unknown>[] = [];
 function client(actor: string | null) {
   return new PostgrestClient("https://bundle.test/rest/v1", {
-    retry: false,
+    retry: actor !== null,
     headers: actor ? { "x-fixture-viewer": actor } : {},
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
@@ -60,6 +64,17 @@ function client(actor: string | null) {
             viewer_has_bookmarked:
               caller === "viewer-a" && row.id === review.id,
           }));
+      } else if (path === "/rest/v1/profile_follows") {
+        if (nextFollowingTimeout) {
+          assert.ok(init?.signal, "Following must attach the read deadline");
+          throw new DOMException("The operation timed out", "TimeoutError");
+        }
+        if (followingFailure) {
+          data = followingFailure;
+          status = followingFailure.status;
+        } else {
+          data = followingAuthors.map((following_id) => ({ following_id }));
+        }
       } else if (path === "/rest/v1/reviews") {
         data = [review];
       } else if (path.endsWith("/get_viewer_review_collection_state")) {
@@ -73,7 +88,7 @@ function client(actor: string | null) {
       } else throw new Error("Unexpected origin call: " + path);
       return new Response(JSON.stringify(data), {
         status,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Retry-After": "0" },
       });
     },
   });
@@ -91,13 +106,7 @@ const stubs = {
   perf: { measureServerTask: (_name: string, run: () => unknown) => run() },
   server: { supabaseServer: async () => client(viewer) },
   public: { supabasePublic: () => client(null) },
-  identity: { getCurrentFeedIdentity: async () => ({ userId: viewer, unavailable: false }) },
-  follows: {
-    getViewerFollowingProfileIds: async () => new Set<string>(),
-    getViewerFollowingIds: () => {
-      throw new Error("For You must not load follows separately");
-    },
-  },
+  identity: { getCurrentFeedIdentity: async () => ({ userId: viewer, unavailable: identityUnavailable }) },
   profiles: { getRecentlyActiveProfiles: async () => profiles },
 };
 const key = Symbol.for("kocteau.feed-bundle.test");
@@ -107,7 +116,6 @@ const modules = new Map([
   ["@/lib/auth/server", "identity"],
   ["@/lib/supabase/server", "server"],
   ["@/lib/supabase/public", "public"],
-  ["@/lib/queries/profile-follows", "follows"],
   ["@/lib/queries/profiles", "profiles"],
 ]);
 let feed: typeof import("./feed");
@@ -160,6 +168,10 @@ beforeEach(() => {
   entries.clear();
   requests.length = 0;
   viewer = "viewer-a";
+  identityUnavailable = false;
+  followingFailure = null;
+  followingAuthors = ["fixture-author"];
+  nextFollowingTimeout = false;
   failure = null;
   rows = [
     {
@@ -302,4 +314,82 @@ test("the RPC input clamps requested page sizes to its documented budget", async
     requests.map((r) => r.body.p_limit),
     [30, 1],
   );
+});
+
+for (const error of [
+  { status: 401, code: "PGRST301", message: "Invalid token", recoverable: false },
+  { status: 403, code: "42501", message: "Permission denied", recoverable: false },
+  { status: 429, code: "57014", message: "Rate limit", recoverable: false },
+  { status: 503, code: "42501", message: "Permission denied", recoverable: false },
+  { status: 503, code: "57014", message: "Statement timeout", recoverable: true },
+  { status: 504, code: "PGRST003", message: "Pool timeout", recoverable: true },
+  { status: 503, code: "UNKNOWN", message: "Unknown failure", recoverable: false },
+]) {
+  test("Following failure " + error.code + " " + error.status + " is not an empty successful page", async (t) => {
+    t.mock.method(console, "error", () => {});
+    followingFailure = error;
+    const response = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.get("retry-after"), "5");
+    const body = await response.json();
+    assert.equal(body.recoverable, error.recoverable);
+    assert.equal(body.feed, undefined);
+    assert.equal(body.nextCursor, undefined);
+    assert.deepEqual(requests.map((r) => r.path), ["/rest/v1/profile_follows"]);
+    assert.equal(entries.size, 0);
+  });
+}
+
+test("Following healthy and genuinely empty reads preserve account boundaries", async () => {
+  const response = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const body = await response.json();
+  assert.equal(body.feed.length, 1);
+  assert.equal(body.feed[0].viewer_has_liked, true);
+  assert.equal(body.feed[0].viewer_has_bookmarked, true);
+  assert.equal(body.requiresAuth, false);
+  assert.deepEqual(requests.map((r) => [r.path,r.viewer]), [
+    ["/rest/v1/profile_follows","viewer-a"],
+    ["/rest/v1/reviews",null],
+    ["/rest/v1/rpc/get_viewer_review_collection_state","viewer-a"],
+  ]);
+  assert.equal(entries.size, 0);
+  requests.length = 0;
+  viewer = "viewer-b";
+  followingAuthors = [];
+  const empty = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+  assert.equal(empty.status, 200);
+  assert.deepEqual((await empty.json()).feed, []);
+  assert.deepEqual(requests.map((r) => [r.path,r.viewer]), [
+    ["/rest/v1/profile_follows","viewer-b"],
+  ]);
+  assert.equal(entries.size, 0);
+});
+
+test("Following distinguishes guest access from unavailable identity without origin reads", async () => {
+  viewer = null;
+  const guest = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+  assert.equal(guest.status, 200);
+  const body=await guest.json();
+  assert.equal(body.requiresAuth, true);
+  assert.deepEqual(body.feed, []);
+  identityUnavailable=true;
+  const unavailable = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("cache-control"), "private, no-store");
+  assert.equal((await unavailable.json()).recoverable, false);
+  assert.equal(requests.length, 0);
+});
+
+test("Following SDK timeout is classified once without reading reviews", async (t) => {
+  t.mock.method(console, "error", () => {});
+  nextFollowingTimeout = true;
+  const response = await getFeedResponse(new Request("http://localhost/api/feed?view=following"));
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.recoverable, true);
+  assert.equal(body.feed, undefined);
+  assert.deepEqual(requests.map((r) => r.path), ["/rest/v1/profile_follows"]);
 });
