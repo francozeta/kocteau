@@ -21,6 +21,19 @@ defaults and uses canonical Library intent for song preference. Review interacti
 retain author affinity. No new ranking engine, tracking or historical deletion.
 Keep experimental knowledge and ranking offline.
 
+## Static route outlet
+
+A separate motion experiment removes the global 220-ms enter/exit transition,
+direction state and two listeners; keeps route geometry, markers, shell and
+functional Discovery motion. The initial candidate without a stacking context
+reproduced an untappable mobile Previous canvas button: a Discovery layer
+intercepted the header. The static inner `isolate` restores the original
+stacking relationship. Real isolated Vinext/WebKit passed seeded canvas history,
+selective retries, desktop keyboard and mobile tap crossing Reviews / Search,
+scroll restoration and a single live outlet. TypeScript and focused lint passed.
+The component-only timing experiment found a cross-group visual delay, not a
+same-group or SQL delay. #367 is deployed at `eec1409`; no production performance claim.
+
 ## Catalog recording provenance and admission
 
 Read-only inspection found 22 projected recording IDs, 20 without matching
@@ -201,9 +214,27 @@ rest after total-failure retry; this did not recur in an exact local run.
 A separate fixture race placed a 2300 ms synthetic delay near the 2500 ms
 server deadline. The test now holds the real rail response until the visitor
 types and focuses a song, preserving the motion-rest assertion and requiring
-one actual origin pool fill across both viewports. Two complete isolated
-WebKit reruns passed with the revised fixture. No product source change for
-this test correction; exact CI remains required before promotion.
+one actual Search origin pool fill across both viewports. A second official
+native CI timed out on frame resolution after the empty-result selection;
+eight instrumented exact-head viewport scenarios passed locally, so neither
+CI timeout has a confirmed cause. The HTTPS fixture now serves synthetic cover
+bytes locally and exercises the real persisted-history parser (HTTP fixture
+covers were rejected). Both motion and frame-resolution gates retain their
+conditions and emit diagnostics only when failing.
+
+Reconciling #366 with #367 exposed a separate duplicate rail request on
+cross-route history restoration in isolated production workerd/WebKit. The
+gallery now waits for existing canvas hydration before requesting starters.
+Desktop and mobile both recorded one rail read before navigation, one after
+returning to Search and one after Forward (no additional read); desktop before
+the fix recorded 1→2→3. Native Back/Forward, scroll restoration, one outlet,
+selective lane retries, empty results and all 12 label checks passed. The
+same run observed one Search origin fill (cap 256) and one distinct existing
+Home intent-prefetch fill (cap 72) after the mobile Search tap. Both pools
+have explicit bounds; no cache layer or provider request was added. Local
+typecheck and focused lint passed. Official combined CI and protected preview
+remain required before promotion; no production changes or performance claim
+for #366.
 
 ## Search presentation candidate
 

@@ -318,6 +318,7 @@ export function useDiscoveryCanvas(
   };
 
   return {
+    ready,
     frame,
     explore,
     back,

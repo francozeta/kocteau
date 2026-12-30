@@ -83,8 +83,10 @@ export default function DiscoveryMap({
   const canvas = useDiscoveryCanvas(starterSeeds, initialSeed, viewerId);
   const selectedSeed = canvas.frame.focus;
   useEffect(() => {
-    if (!selectedSeed && !canvas.frame.nodes.length) onNeedStarters?.();
-  }, [selectedSeed, canvas.frame.nodes.length, onNeedStarters]);
+    // A restored root can already own its starter pool. Wait for history
+    // hydration before treating the initial empty placeholder as a new root.
+    if (canvas.ready && !selectedSeed && !canvas.frame.nodes.length) onNeedStarters?.();
+  }, [canvas.ready, selectedSeed, canvas.frame.nodes.length, onNeedStarters]);
   const searchState = useDiscoverySearchState(initialQuery, viewerId);
   const {
     query: seedQuery,

@@ -13,15 +13,16 @@
   the document so server viewer props cannot remain attached to a new session.
   Signing out navigates to `/login` through that single auth listener; token
   refresh for the same account preserves the cache and mounted interface.
-- Shortcuts: `global-shortcuts.tsx`; route motion: `app-route-transition.tsx`.
-- Search seed URLs share the `/search` transition key: they update the existing
-  canvas/header rather than crossfading two complete Search routes. Exiting
-  Search components release shell portals immediately; portals are outside the
-  fading route container and would otherwise overlap the next header.
-- Feed, Reviews, profiles, individual reviews and canonical tracks share one transition key.
-  Keep a single live router outlet on this path so an exiting view cannot
-  duplicate the incoming heading, editor or JSON-LD. The route marker keeps
-  the actual pathname. Check review → track → Back in WebKit.
+- Shortcuts: `global-shortcuts.tsx`; static router outlet: `app-route-transition.tsx`.
+  Keep one live outlet, its route marker and geometry. The inner stacking
+  context keeps Discovery layers below the shell's mobile header and portals;
+  without it the Previous canvas control can become untappable.
+- Search seed URLs update the existing canvas/header. Leaving Search
+  unmounts its portal owners. Functional canvas and local control motion
+  remain independent of the outlet.
+- Feed, Reviews, profiles and canonical tracks retain native routing;
+  no global enter/exit opacity, position or filter transition. Check
+  review → track → Back and Reviews → Search → Back/Forward in WebKit.
 - The main layout owns a stable Suspense boundary. Keep loading fallbacks for
   review details below the index. A route-keyed loading boundary at either
   list would replace the current reading position with skeletons.
@@ -68,7 +69,7 @@ dialogs and server-rendered page content. Focus and motion rules live in
 
 ## Check
 
-Run lint and the web build. Check route transitions, Cmd/Ctrl+K and N, dialog focus
+Run lint and the web build. Check native route navigation, Cmd/Ctrl+K and N, dialog focus
 restoration, desktop scrolling, mobile bottom navigation, and loading dimensions.
 
 ## Mobile sidebar overlay

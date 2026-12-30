@@ -652,6 +652,26 @@ For images:
 
 Avoid adding client-side work to the initial feed unless it directly improves interaction.
 
+### Content-first acceptance
+
+- Primary reading and search input must not wait for secondary galleries,
+  dialogs, comments, or optional metadata. Keep necessary identity and
+  authorization gates; do not invent private action states while they load.
+- Use progressive boundaries only when the actual compiled runtime and browser
+  show the principal content is usable. Server promise overlap or a Suspense
+  wrapper alone does not establish a visual improvement.
+- Partial failure must preserve valid content and truthful unavailable states;
+  use bounded, explicit recovery, never repeat a denied operation automatically.
+- Global route motion must not delay reading or interaction; preserve functional
+  canvas gestures, layering, focus, keyboard access and browser history.
+- For a changed journey, record the request, origin-read, transferred JS and CPU
+  budget. Measure from the actual user gesture to useful content and enabled
+  actions, including warm/cold, slow-secondary and WebKit mobile cases. Separate
+  controlled experiments, production observations and unverified hypotheses.
+  Do not promote a performance-only candidate without repeatable benefit and
+  regressions checked in the affected entry point.
+
+
 ---
 
 ## 19. Mobile Rules

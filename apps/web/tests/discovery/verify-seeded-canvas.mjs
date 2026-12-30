@@ -33,10 +33,24 @@ try {
     });
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
+      if (url.origin === "https://cdn-images.dzcdn.net" && /^\/__kocteau_fixture__\/cover-\d+\.png$/.test(url.pathname)) {
+        // Keep realistic HTTPS cover identities while serving all bytes locally.
+        return route.fulfill({
+          contentType: "image/png",
+          body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=", "base64"),
+        });
+      }
       return ["127.0.0.1", "localhost"].includes(url.hostname) ? route.continue() : route.abort();
     });
     const page = await context.newPage();
     const errors = [];
+    const mapResponses = [];
+    page.on("response", (response) => {
+      if (response.url().includes("/api/discovery/map?")) mapResponses.push({ url: response.url(), status: response.status() });
+    });
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/discovery/map?")) mapResponses.push({ url: request.url(), failure: request.failure() });
+    });
     const documents = [];
     const routeReads = [];
     page.on("request", (request) => {
@@ -45,6 +59,23 @@ try {
     });
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
+      // Observe real hit targets without synthesizing or intercepting clicks.
+      window.galleryInputTrace = [];
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture", "click"]) {
+        document.addEventListener(type, (event) => {
+          const gallery = event.target instanceof Element && event.target.closest("[data-discovery-gallery]");
+          if (!gallery) return;
+          const session = history.state?.discovery?.session;
+          const frame = session?.frames[session.cursor];
+          const button = event.target.closest("button");
+          window.galleryInputTrace.push({
+            type, label: button?.getAttribute("aria-label") ?? null,
+            x: event.clientX, y: event.clientY, detail: event.detail,
+            frame: frame?.id, seed: frame?.focus?.provider_id, resolved: frame?.resolved,
+          });
+          if (window.galleryInputTrace.length > 60) window.galleryInputTrace.shift();
+        }, true);
+      }
       window.headerMaximum = {
         identity: 0,
         input: 0,
@@ -216,6 +247,9 @@ try {
       ),
     );
     const initialIds = initialSeeds.map((seed) => seed.provider_id);
+    if (process.env.GALLERY_EXPECT_LAZY === "1") {
+      assert.ok(initialSeeds.every((seed) => seed.cover_url?.startsWith("https://")));
+    }
     const initialGallery = await page
       .locator("[data-discovery-gallery]")
       .elementHandle();
@@ -240,7 +274,8 @@ try {
             cards: gallery?.querySelectorAll("[data-discovery-gallery-card]:not([aria-hidden])").length,
           };
         });
-        console.error("Gallery settle failure", { surface, errors });
+        console.error("Gallery settle failure", { surface, errors, mode, requests, mapResponses,
+          inputTrace: await page.evaluate(() => window.galleryInputTrace) });
         throw error;
       }
     }
@@ -251,10 +286,30 @@ try {
       });
     }
     async function expanded() {
-      await page.waitForFunction(() => {
-        const session = window.history.state?.discovery?.session;
-        return session?.frames[session.cursor].resolved;
-      });
+      try {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor].resolved;
+        });
+      } catch (error) {
+        const state = await page.evaluate(() => {
+          const session = history.state?.discovery?.session;
+          const frame = session?.frames[session.cursor];
+          const gallery = document.querySelector("[data-discovery-gallery]");
+          return {
+            frame: frame?.id, seed: frame?.focus?.provider_id,
+            resolved: frame?.resolved, nodes: frame?.nodes.length,
+            path: location.pathname,
+            motion: gallery?.dataset.galleryMotion ?? null,
+            visibility: document.visibilityState,
+            retry: Array.from(document.querySelectorAll("button")).some(
+              (button) => button.textContent?.includes("Some paths couldn’t load")),
+            inputTrace: window.galleryInputTrace,
+          };
+        });
+        console.error("Canvas resolution failure", JSON.stringify({ state, mode, requests, mapResponses, errors }));
+        throw error;
+      }
       await settle();
       return snapshot();
     }
@@ -505,6 +560,81 @@ try {
       ),
     );
     assert.deepEqual(errors, []);
+    if (process.env.GALLERY_EXPECT_LAZY === "1") assert.equal(railRequests, 1, "One rail request survives the entire canvas traversal");
+    if (process.env.GALLERY_VERIFY_STATIC_OUTLET === "1") {
+      const railBeforeCrossRoute = railRequests;
+      // Cross a route group with actual motion enabled. A static outlet must
+      // neither hold the incoming content nor mount a second live route tree.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(new URL("/reviews", target).href, { waitUntil: "networkidle" });
+      await page.locator('a[href^="/reviews/"]').first().waitFor();
+      await page.evaluate(() => {
+        window.outletMaximum = 0;
+        const sample = () => {
+          window.outletMaximum = Math.max(window.outletMaximum,
+            document.querySelectorAll("[data-kocteau-route-page]").length);
+        };
+        new MutationObserver(sample).observe(document.body, { childList: true, subtree: true });
+        sample();
+        const pane = document.querySelector("[data-kocteau-scroll-main]");
+        if (pane && pane.scrollHeight > pane.clientHeight) pane.scrollTop = 300;
+        else window.scrollTo(0, 300);
+      });
+      const readScroll = () => page.evaluate(() => Math.max(window.scrollY,
+        document.querySelector("[data-kocteau-scroll-main]")?.scrollTop || 0));
+      const scrollBefore = await readScroll();
+      assert.ok(scrollBefore >= 200, "fixture review list must be scrollable");
+      const documentCount = documents.length;
+      const searchLink = page.locator('a[href="/search"]:visible').first();
+      if (viewport.width < 768) {
+        await searchLink.tap();
+      } else {
+        await searchLink.focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForURL((url) => url.pathname === "/search");
+      await page.locator("[data-discovery-gallery]").waitFor();
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor]?.nodes.length >= 8;
+        });
+        assert.ok(railRequests - railBeforeCrossRoute <= 1,
+          "A new root canvas needs at most one bounded gallery read");
+      }
+      const railAfterNewCanvas = railRequests;
+      const styles = await page.locator('[data-kocteau-route-page="/search"]').evaluate(element => {
+        const style = getComputedStyle(element);
+        return { opacity: style.opacity, filter: style.filter, isolation: style.isolation };
+      });
+      assert.deepEqual(styles, { opacity: "1", filter: "none", isolation: "isolate" },
+        "static outlet preserves shell layering without global motion");
+      await page.goBack();
+      await page.waitForURL(url => url.pathname === "/reviews");
+      await page.locator('a[href^="/reviews/"]').first().waitFor();
+      await page.waitForFunction((before) => Math.abs(before - Math.max(window.scrollY,
+        document.querySelector("[data-kocteau-scroll-main]")?.scrollTop || 0)) <= 2,
+      scrollBefore, { timeout: 5000 });
+      await page.goForward();
+      await page.waitForURL(url => url.pathname === "/search");
+      await page.locator("[data-discovery-gallery]").waitFor();
+      if (process.env.GALLERY_EXPECT_LAZY === "1") {
+        await page.waitForFunction(() => {
+          const session = window.history.state?.discovery?.session;
+          return session?.frames[session.cursor]?.nodes.length >= 8;
+        });
+        // The restored nodes appear before all passive effects have flushed.
+        // Observe the bounded no-request interval, not only the first paint.
+        await page.waitForTimeout(300);
+        assert.equal(railRequests, railAfterNewCanvas,
+          "A restored gallery must not require another rail read");
+        console.log(JSON.stringify({ browser: browserName, viewport, railBeforeCrossRoute, railAfterNewCanvas, railAfterForward: railRequests }));
+      }
+      assert.equal(documents.length, documentCount, "cross-route history uses native navigation");
+      assert.equal(await page.evaluate(() => window.outletMaximum), 1);
+      assert.equal(await page.locator("[data-discovery-gallery]").count(), 1);
+      assert.deepEqual(errors, []);
+    }
     console.log(
       JSON.stringify({
         browser: browserName,
@@ -521,7 +651,6 @@ try {
         totalFailureRetryRequests: 2,
       }),
     );
-    if (process.env.GALLERY_EXPECT_LAZY === "1") assert.equal(railRequests, 1, "One rail request survives the entire canvas traversal");
     await context.close();
   }
 } finally {
