@@ -91,6 +91,10 @@ export async function proxy(request: NextRequest) {
     headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" },
   });
 
+  // The static PWA manifest has no viewer data or session effects. Do not
+  // refresh a session merely because the browser requests its metadata.
+  if (pathname === "/manifest.webmanifest" && (request.method === "GET" || request.method === "HEAD")) return response;
+
   // Public document reads never resolve a viewer session.
   if (pathname.startsWith("/publication/reviews/") || pathname.startsWith("/publication-demo/")) return response;
 

@@ -198,6 +198,43 @@ try {
     await context.addCookies([{ name: cookie.name, value: "base64-" + Buffer.from(JSON.stringify(data)).toString("base64url"), url: base, sameSite: "Lax" }]);
     return { context, cookieName: cookie.name, data };
   }
+  // Browser metadata is public, even with an expired or temporarily
+  // unverifiable session. Reuse this built Worker; no new browser job.
+  const manifestGuest = await browser.newContext();
+  const manifestHealthy = await session(fixture.accessToken);
+  const manifestExpired = await expiredSession(fixture.accessToken, "manifest-expired");
+  try {
+    let manifestRefreshes = 0;
+    fixture.state.authFailure = { status: 503, code: "unexpected_failure" };
+    fixture.state.authRefreshHandler = async (_body, res) => {
+      manifestRefreshes++;
+      res.writeHead(503, { "Retry-After": "0" }).end(JSON.stringify({ code: "unexpected_failure", message: "Fixture Auth unavailable" }));
+    };
+    const readsBefore = fixture.state.reads;
+    const authBefore = fixture.state.authReads;
+    for (const context of [manifestGuest, manifestHealthy, manifestExpired.context]) {
+      const before = await context.cookies();
+      for (const method of ["GET", "HEAD"]) {
+        const response = await context.request.fetch(base + "/manifest.webmanifest", { method, timeout: 7_000 });
+        assert.equal(response.status(), 200);
+        assert.equal(response.headers()["set-cookie"], undefined);
+        if (method === "GET") {
+          const manifest = await response.json();
+          assert.equal(manifest.name, "Kocteau");
+          assert.equal(manifest.start_url, "/");
+        } else assert.equal((await response.body()).length, 0);
+        assert.deepEqual(await context.cookies(), before);
+      }
+    }
+    assert.equal(manifestRefreshes, 0, "no Auth refresh for static metadata");
+    assert.equal(fixture.state.authReads, authBefore, "no Auth identity read for metadata");
+    assert.equal(fixture.state.reads, readsBefore, "no Data API read for metadata");
+    console.log("PASS static manifest: guest, healthy and expired session GET/HEAD; no Auth/Data API, no cookie mutation");
+  } finally {
+    fixture.state.authFailure = null;
+    fixture.state.authRefreshHandler = null;
+    await Promise.all([manifestGuest.close(), manifestHealthy.close(), manifestExpired.context.close()]);
+  }
   const late = await expiredSession(fixture.accessToken, "expired-a");
   const healthy = await expiredSession(fixture.secondAccessToken, "expired-b");
   const refreshes = [];
