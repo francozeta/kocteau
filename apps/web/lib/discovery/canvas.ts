@@ -198,6 +198,18 @@ export function createCanvasFrame(
   };
 }
 
+// An arriving gallery may fill empty starting frames, but must not replace
+// an already explored, restored or populated frame.
+export function fillEmptyStarterFrames(session: CanvasSession, seeds: DiscoverySeed[]): CanvasSession {
+  if (!seeds.length || !session.frames.some((frame) => !frame.focus && !frame.nodes.length)) return session;
+  const frames = session.frames.map((frame) =>
+    !frame.focus && !frame.nodes.length
+      ? { ...frame, nodes: createCanvasFrame(seeds, null, frame.id).nodes }
+      : frame,
+  );
+  return { ...session, frames };
+}
+
 export function focusCanvasNode(
   session: CanvasSession,
   seed: DiscoverySeed,

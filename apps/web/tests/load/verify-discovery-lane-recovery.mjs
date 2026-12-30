@@ -9,7 +9,7 @@ import { startJourneyFixture } from "./fixtures/journey-tracing-upstreams.mjs";
 const web = resolve(import.meta.dirname, "../..");
 const root = resolve(web, "../..");
 const base = "http://localhost:3000";
-const fixture = await startJourneyFixture();
+const fixture = await startJourneyFixture({ starterDelayMs: 2300 });
 fixture.state.starterTracks = Array.from({ length: 20 }, (_, index) => ({
   id: `${String(index + 1).padStart(8, "0")}-1234-4000-8000-000000000001`,
   provider: "deezer", provider_id: String(1000 + index), type: "track",
@@ -26,6 +26,7 @@ const env = {
   SUPABASE_SECRET_KEY: "isolated-fixture-service-only",
   NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_SENTRY_DSN: "",
   NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: "0", NEXT_TELEMETRY_DISABLED: "1",
+  GALLERY_EXPECT_LAZY: "1",
   GALLERY_URL: `${base}/search`,
 };
 let child;
@@ -51,6 +52,7 @@ try {
   });
   assert.equal(code, 0, "isolated canvas recovery");
   assert.deepEqual(fixture.state.providerRequests, [], "canvas fixture never contacts Deezer");
+  console.log(JSON.stringify({actualStarterReads:fixture.state.readQueries.filter(q=>q.table==="starter_tracks"),publicIdentityAuthViolations:fixture.state.publicIdentityAuthViolations,viewerReads:fixture.state.viewerReads,authReads:fixture.state.authReads}));
 } finally {
   if (child) try { process.kill(-child.pid, "SIGTERM"); } catch { /* already exited */ }
   await fixture.close();

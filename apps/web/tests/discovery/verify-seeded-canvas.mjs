@@ -134,7 +134,56 @@ try {
         },
       });
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    let railResponseAt = null;
+    let railRequests = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/starter/rail?surface=search&context=search-orbit&limit=32")) railRequests++;
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/starter/rail?surface=search&context=search-orbit&limit=32")) railResponseAt = Date.now();
+    });
+    if (process.env.GALLERY_EXPECT_LAZY === "1" && viewport.width >= 768) {
+      await page.route("**/api/search?**", route => route.fulfill({json:[{
+        provider: "deezer", provider_id: "99009", type: "track",
+        title: "Fixture early typing", artist_name: "Fixture early artist",
+        cover_url: null, deezer_url: null, source: "local",
+      }]}));
+      const start = Date.now();
+      await page.goto(target.href, { waitUntil: "commit" });
+      const input = page.locator("[data-global-search-input]:visible");
+      await input.waitFor();
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.account);
+      await input.fill("Fixture early typing");
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.search.query==="Fixture early typing");
+      console.log(JSON.stringify({actualCanvasControlledTypingMs:Date.now()-start,railAlreadyReturned:railResponseAt!==null}));
+      assert.equal(railResponseAt,null,"Cold origin gallery must not block controlled typing");
+      await page.getByRole("button", { name: /Fixture early typing.*Fixture early artist/ }).first().waitFor();
+      mode = "empty";
+      const routeReadsBeforeLate = routeReads.length;
+      const documentsBeforeLate = documents.length;
+      await input.press("Enter");
+      await page.waitForFunction(() => {
+        const session = window.history.state?.discovery?.session;
+        return session?.frames[session.cursor]?.focus?.provider_id === "99009";
+      });
+      assert.equal(railResponseAt, null, "Search may enter a real focused canvas before the gallery resolves");
+      await page.waitForFunction(() => {
+        const session = window.history.state?.discovery?.session;
+        return session?.frames[0]?.nodes.length >= 8 &&
+          session?.frames[session.cursor]?.focus?.provider_id === "99009";
+      });
+      assert.equal(routeReads.length, routeReadsBeforeLate, "Late gallery does not request another RSC");
+      assert.equal(documents.length, documentsBeforeLate, "Late gallery does not reload document");
+      await page.goBack();
+      await page.waitForFunction(() => {
+        const session = window.history.state?.discovery?.session;
+        return !session?.frames[session.cursor]?.focus && session?.frames[0]?.nodes.length >= 8;
+      });
+      await input.fill("");
+      await page.waitForFunction(()=>window.history.state?.discoverySearch?.search.query==="");
+      requests.length = 0;
+      mode = "artwork";
+    } else await page.goto(target.href, { waitUntil: "networkidle" });
     await page.waitForFunction(
       () =>
         window.history.state?.discovery?.session?.frames[0]?.nodes.length >= 8,
@@ -432,6 +481,7 @@ try {
         totalFailureRetryRequests: 2,
       }),
     );
+    if (process.env.GALLERY_EXPECT_LAZY === "1") assert.equal(railRequests, 1, "One rail request survives the entire canvas traversal");
     await context.close();
   }
 } finally {

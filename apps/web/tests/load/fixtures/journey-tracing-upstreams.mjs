@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0 } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -206,7 +206,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       state;
     const selected = (!state.failTable || state.failTable === table) &&
       (!state.failRequest || state.failRequest(url));
-    const waitMs = fail && !selected ? 80 : headerDelayMs;
+    const waitMs = table === "starter_tracks" && starterDelayMs ? starterDelayMs : fail && !selected ? 80 : headerDelayMs;
     if (waitMs) await delay(waitMs);
     if (fail && selected) {
       res.writeHead(failureStatus).end(

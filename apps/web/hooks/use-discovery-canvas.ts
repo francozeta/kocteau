@@ -6,6 +6,7 @@ import {
   candidatesFromGroups,
   createCanvasFrame,
   expandCanvasFrame,
+  fillEmptyStarterFrames,
   focusCanvasNode,
   recordDiscoveryVisit,
   PATH_LIMIT,
@@ -59,6 +60,10 @@ export function useDiscoveryCanvas(
     frames: [createCanvasFrame(seeds, initialSeed, "origin")],
     cursor: 0,
   }));
+  // Reconcile only empty root frames, including one restored while a
+  // late gallery response and a native Back/Forward event race.
+  const filledSession = fillEmptyStarterFrames(session, seeds);
+  if (filledSession !== session) setSession(filledSession);
   const sessionRef = useRef(session);
   const backPending = useRef(false);
   const [memory, setMemory] = useState<DiscoveryVisit[]>([]);
@@ -127,7 +132,7 @@ export function useDiscoveryCanvas(
         setSession(matchingSession);
       } else if (path === "/search") {
         setSession({
-          frames: [createCanvasFrame(seeds, null, crypto.randomUUID())],
+          frames: [createCanvasFrame([], null, crypto.randomUUID())],
           cursor: 0,
         });
       } else {
@@ -137,7 +142,7 @@ export function useDiscoveryCanvas(
     restore();
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [memoryKey, scope, seeds]);
+  }, [memoryKey, scope]);
 
   useEffect(() => {
     if (!ready || !discoverySearchPath(window.location.pathname)) return;

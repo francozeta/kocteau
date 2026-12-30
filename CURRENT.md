@@ -183,6 +183,21 @@ version check and one reload; actual title/body and the compose URL survive.
 431 unit tests and eight browser fault checks passed; #355 was released at
 `559e5a2` after complete CI and protected preview. Physical Brave/iOS suspension and post-load errors remain separate.
 
+## Search gallery independence candidate
+
+The rotating gallery no longer gates the input or shared seed route. The
+existing bounded public rail loads it once when an empty starting frame needs
+it; explicit legacy `?seed` links retain their original resolution. The root
+adds one Worker GET, with the same bounded origin lookup and server-side
+invalidation. A deep route does not read the gallery until the visitor returns
+to the starting frame. No ranking, dependency, schema, authorization or visual
+changes. In three isolated workerd/WebKit trials with a 1500 ms gallery delay,
+median hydration was 2021→289 ms at Search and 2231→269 ms for a deep link.
+Full canvas trials at 390 and 1440 px confirmed typing/selection during the
+wait, frozen history and selective recovery. These are fixture measurements,
+not production latency. The candidate reconciles with the Selections cap of
+256 and response of 32. Exact release CI and protected preview pending.
+
 ## Search presentation candidate
 
 Search uses the existing combined catalog response: up to twelve ranked rows,

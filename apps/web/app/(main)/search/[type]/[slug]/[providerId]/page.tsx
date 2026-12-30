@@ -5,7 +5,6 @@ import { getCurrentUserId } from "@/lib/auth/server";
 import { isDeezerProviderId } from "@/lib/deezer";
 import { createPageMetadata } from "@/lib/metadata";
 import { getDiscoverySeed } from "@/lib/queries/discovery-seed";
-import { getSearchStarterTracks } from "@/lib/discovery/search-starters";
 import { isSearchEntityType } from "@/lib/search-types";
 
 type DiscoveryRouteProps = {
@@ -48,9 +47,8 @@ export default async function DiscoveryRoute({ params }: DiscoveryRouteProps) {
     notFound();
   }
 
-  const [initialSeed, starterTracks, viewerId] = await Promise.all([
+  const [initialSeed, viewerId] = await Promise.all([
     getDiscoverySeed(route.type, route.providerId),
-    getSearchStarterTracks(),
     getCurrentUserId(),
   ]);
 
@@ -60,7 +58,6 @@ export default async function DiscoveryRoute({ params }: DiscoveryRouteProps) {
 
   return (
     <DiscoverEditorialEdition
-      starterTracks={starterTracks}
       viewerId={viewerId}
       initialSeed={initialSeed}
     />

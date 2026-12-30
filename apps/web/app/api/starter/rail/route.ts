@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSearchStarterTracks } from "@/lib/discovery/search-starters";
 import { getCurrentUserId } from "@/lib/auth/server";
 import {
   getPublicStarterTracks,
@@ -40,6 +41,13 @@ function getRailContextKey(req: Request, surface: StarterSurface) {
 }
 
 export async function GET(req: Request) {
+  // Search uses the same public, bounded rotating selections for every viewer.
+  // Keep the existing authenticated rail behavior for all other requests.
+  const params = new URL(req.url).searchParams;
+  if (params.size === 3 && params.get("surface") === "search" && params.get("context") === "search-orbit" && params.get("limit") === "32") {
+    const tracks = await getSearchStarterTracks();
+    return NextResponse.json({ tracks }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   const userId = await getCurrentUserId();
   const surface = getRailSurface(req);
   const limit = getRailLimit(req);

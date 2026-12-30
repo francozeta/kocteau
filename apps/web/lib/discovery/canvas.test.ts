@@ -5,6 +5,7 @@ import {
   candidatesFromGroups,
   evaluateCandidate,
   expandCanvasFrame,
+  fillEmptyStarterFrames,
   focusCanvasNode,
   rankDiscoveryCandidates,
   recordDiscoveryVisit,
@@ -323,4 +324,20 @@ test("storage rejects corruption and expired sessions and separates accounts", (
     ),
     [],
   );
+});
+
+
+test("delayed selections fill only empty unseeded frames without replacing exploration", () => {
+  const root: CanvasSession = { frames: [createCanvasFrame([], null, "origin")], cursor: 0 };
+  const focused = focusCanvasNode(root, seed(5), "focus");
+  const expanded = expandCanvasFrame(focused, "focus", [candidate(6)], [], now);
+  const populated = fillEmptyStarterFrames(expanded, [seed(1), seed(2)]);
+  assert.equal(populated.cursor, expanded.cursor);
+  assert.equal(populated.frames[1], expanded.frames[1]);
+  assert.equal(populated.frames[0].id, root.frames[0].id);
+  assert.deepEqual(populated.frames[0].nodes.map(n => n.seed.provider_id), ["1", "2"]);
+  assert.equal(fillEmptyStarterFrames(populated, [seed(3)]), populated);
+  assert.equal(fillEmptyStarterFrames(expanded, []), expanded);
+  const direct = { frames: [createCanvasFrame([], seed(5), "direct")], cursor: 0 };
+  assert.equal(fillEmptyStarterFrames(direct, [seed(1)]), direct);
 });

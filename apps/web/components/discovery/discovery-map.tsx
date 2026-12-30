@@ -29,6 +29,7 @@ type DiscoveryMapProps = {
   initialQuery?: string;
   initialSeed?: DiscoverySeed | null;
   viewerId?: string | null;
+  onNeedStarters?: () => void;
 };
 
 function toOrbitItem(
@@ -61,6 +62,7 @@ export default function DiscoveryMap({
   initialQuery = "",
   initialSeed = null,
   viewerId = null,
+  onNeedStarters,
 }: DiscoveryMapProps) {
   const starterSeeds = useMemo(
     () =>
@@ -80,6 +82,9 @@ export default function DiscoveryMap({
   );
   const canvas = useDiscoveryCanvas(starterSeeds, initialSeed, viewerId);
   const selectedSeed = canvas.frame.focus;
+  useEffect(() => {
+    if (!selectedSeed && !canvas.frame.nodes.length) onNeedStarters?.();
+  }, [selectedSeed, canvas.frame.nodes.length, onNeedStarters]);
   const searchState = useDiscoverySearchState(initialQuery, viewerId);
   const {
     query: seedQuery,
