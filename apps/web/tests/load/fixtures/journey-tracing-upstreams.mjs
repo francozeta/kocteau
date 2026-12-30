@@ -222,7 +222,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       const failure = state.recommendedFeedFailures.shift();
       if (failure) {
         res.writeHead(failure.status).end(JSON.stringify({
-          code: failure.code, message: "Isolated synthetic recommendation failure",
+          code: failure.code, message: failure.message ?? "Isolated synthetic recommendation failure",
         }));
         return;
       }

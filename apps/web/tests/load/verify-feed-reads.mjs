@@ -127,7 +127,7 @@ if (faultFile) {
     for (const [mode, expectedCalls] of [
       ["unavailable", 1],
       ["denied", 1],
-      ["fallback-unavailable", 2],
+      ["missing", 1],
     ]) {
       writeFileSync(faultFile, JSON.stringify({ mode }), { mode: 0o600 });
       const before = trace("candidate").length;
@@ -152,22 +152,6 @@ if (faultFile) {
         originAttempts: attempts,
       });
     }
-    writeFileSync(faultFile, JSON.stringify({ mode: "missing" }), {
-      mode: 0o600,
-    });
-    const fallback = await read(
-      "candidate",
-      3000,
-      fixture.accounts[0].cookie,
-      null,
-    );
-    assert.equal(fallback.body.feed.length, 8);
-    assert.equal(fallback.requests.length, 3);
-    failures.push({
-      mode: "missing",
-      status: 200,
-      originAttempts: fallback.requests.length,
-    });
   } finally {
     unlinkSync(faultFile);
   }

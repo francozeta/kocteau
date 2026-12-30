@@ -118,6 +118,15 @@ change.
 
 ## Root and Feed session recovery
 
+A local API fixture reproduces a misleading compatibility response when the
+recommendation RPC is absent: HTTP 200 with Latest cards labelled For You,
+after three Data API attempts. The isolated candidate fails closed with private
+503 and a manual Retry, using one origin attempt. The ranking RPC and normal
+transient recovery paths remain unchanged. This is a contract correction, not
+attribution of the organic Feed 503s. 459 unit tests, typecheck, focused lint,
+Markdown checks and 12 isolated Vinext/workerd mobile WebKit recovery checks
+passed. Exact CI and protected preview pending. No production change.
+
 #359 and #358 are deployed at `8870595` and `77507b1`; complete exact CI
 and protected previews passed. The last organic half-hour after #358 had
 209 external requests, 20 Worker invocations and zero 5xx; no Feed sample.

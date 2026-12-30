@@ -13,7 +13,6 @@ const requests: {
 }[] = [];
 let viewer = "viewer-a";
 let failure: { code: string; message: string; status: number } | null = null;
-let failFallback = false;
 const review = {
   id: "00000000-0000-4000-8000-000000000001",
   title: null,
@@ -62,10 +61,7 @@ function client(actor: string | null) {
               caller === "viewer-a" && row.id === review.id,
           }));
       } else if (path === "/rest/v1/reviews") {
-        status = failFallback ? 503 : 200;
-        data = failFallback
-          ? { code: "TEST_UNAVAILABLE", message: "Isolated read failure" }
-          : [review];
+        data = [review];
       } else if (path.endsWith("/get_viewer_review_collection_state")) {
         data = [
           {
@@ -95,7 +91,9 @@ const stubs = {
   perf: { measureServerTask: (_name: string, run: () => unknown) => run() },
   server: { supabaseServer: async () => client(viewer) },
   public: { supabasePublic: () => client(null) },
+  identity: { getCurrentFeedIdentity: async () => ({ userId: viewer, unavailable: false }) },
   follows: {
+    getViewerFollowingProfileIds: async () => new Set<string>(),
     getViewerFollowingIds: () => {
       throw new Error("For You must not load follows separately");
     },
@@ -106,12 +104,14 @@ const key = Symbol.for("kocteau.feed-bundle.test");
 const modules = new Map([
   ["server-only", "empty"],
   ["@/lib/perf", "perf"],
+  ["@/lib/auth/server", "identity"],
   ["@/lib/supabase/server", "server"],
   ["@/lib/supabase/public", "public"],
   ["@/lib/queries/profile-follows", "follows"],
   ["@/lib/queries/profiles", "profiles"],
 ]);
 let feed: typeof import("./feed");
+let getFeedResponse: typeof import("../../app/api/feed/route").GET;
 before(async () => {
   Object.defineProperty(globalThis, "AsyncLocalStorage", {
     value: AsyncLocalStorage,
@@ -146,6 +146,7 @@ before(async () => {
   });
   try {
     feed = await import("./feed");
+    getFeedResponse = (await import("../../app/api/feed/route")).GET;
   } finally {
     hooks.deregister();
   }
@@ -160,7 +161,6 @@ beforeEach(() => {
   requests.length = 0;
   viewer = "viewer-a";
   failure = null;
-  failFallback = false;
   rows = [
     {
       ...review,
@@ -274,9 +274,7 @@ for (const error of [
   );
 for (const code of ["PGRST202", "42883"])
   test(
-    "known missing bundle " +
-      code +
-      " uses the bounded Latest compatibility path",
+    "missing recommendation bundle " + code + " fails closed without relabeling Latest",
     async (t) => {
       t.mock.method(console, "error", () => {});
       failure = {
@@ -284,33 +282,19 @@ for (const code of ["PGRST202", "42883"])
         message: "Could not find function public.get_recommended_feed_bundle",
         status: 404,
       };
-      const result = await feed.getFeedPageBundle(viewer, "for-you");
-      assert.equal(result.view, "for-you");
-      assert.equal(result.feed[0].id, review.id);
-      assert.deepEqual([...result.likedReviewIds], [review.id]);
-      assert.deepEqual(
-        requests.map((r) => r.path),
-        [
-          "/rest/v1/rpc/get_recommended_feed_bundle",
-          "/rest/v1/reviews",
-          "/rest/v1/rpc/get_viewer_review_collection_state",
-        ],
-      );
+      const response = await getFeedResponse(new Request("http://localhost/api/feed?view=for-you"));
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.equal(response.headers.get("retry-after"), "5");
+      const body = await response.json();
+      assert.equal(body.feed, undefined);
+      assert.equal(body.recoverable, false);
+      assert.deepEqual(requests.map((r) => r.path), [
+        "/rest/v1/rpc/get_recommended_feed_bundle",
+      ]);
+      assert.equal(entries.size, 0);
     },
   );
-test("a failed compatibility read rejects rather than returning a false empty feed", async (t) => {
-  t.mock.method(console, "error", () => {});
-  failure = {
-    code: "PGRST202",
-    message: "Missing get_recommended_feed_bundle",
-    status: 404,
-  };
-  failFallback = true;
-  await assert.rejects(feed.getFeedPageBundle(viewer, "for-you"),
-    (caught: unknown) => !feed.canRecoverFeedRead(caught));
-  assert.equal(requests.length, 2);
-  assert.equal(entries.size, 0);
-});
 test("the RPC input clamps requested page sizes to its documented budget", async () => {
   await feed.getFeedPageBundle(viewer, "for-you", { limit: 100 });
   await feed.getFeedPageBundle(viewer, "for-you", { limit: 0 });

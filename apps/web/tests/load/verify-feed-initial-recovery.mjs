@@ -188,6 +188,9 @@ try {
   await run("transient then denied", [transient, denied], 2, false);
   await run("denied initial feed", [denied], 1, false, { revisit: true });
   await run("masked denial with 503", [disguisedDenial], 1, false);
+  await run("missing ranking function", [{
+    status: 404, code: "PGRST202", message: "Missing public.get_recommended_feed_bundle",
+  }], 1, false);
   await run("unclassified 503", [unknown], 1, false, { token: fixture.secondAccessToken });
 
   // A failed next-page request leaves hasNextPage true. Re-observing the

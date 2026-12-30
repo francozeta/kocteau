@@ -264,24 +264,11 @@ async function queryRecommendedFeedBundle({
       code: result.error.code ?? null,
       message: result.error.message ?? null,
     });
-    const missingFunction =
-      (result.error.code === "PGRST202" || result.error.code === "42883") &&
-      result.error.message.includes("get_recommended_feed_bundle");
-    if (!missingFunction) throw new RecommendedFeedUnavailable(
+    // A missing ranking function is a release/schema problem, not permission
+    // to present a public chronology as a personalized feed.
+    throw new RecommendedFeedUnavailable(
       isTransientRecommendationFailure(result.error, result.status),
     );
-    const fallback = await queryFeedPage({
-      view: "latest",
-      cursor,
-      limit,
-      includeActiveUsers: false,
-      publicOnly: false,
-    });
-    const state = await getFeedViewerState(
-      viewerId,
-      fallback.feed.map((review) => review.id),
-    );
-    return { ...fallback, activeUsers, view: "for-you", ...state };
   }
 
   const rows = result.data ?? [];
