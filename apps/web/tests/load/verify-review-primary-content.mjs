@@ -14,7 +14,7 @@ const root = resolve(webRoot, "../..");
 const require = createRequire(webRoot + "/package.json");
 const { createServerClient } = require("@supabase/ssr");
 const { webkit } = require(process.env.KOCTEAU_PLAYWRIGHT_MODULE || "playwright");
-const fixture = await startJourneyFixture({ reviewComments: true });
+const fixture = await startJourneyFixture({ reviewComments: true, secondViewer: true, trackViewerOrder: true });
 const base = "http://localhost:3000";
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -76,7 +76,7 @@ try {
   console.log("Comments implementation (manifest + existing error message): " + implementation);
 
   browser = await webkit.launch();
-  async function newContext({ auth = false, desktop = false } = {}) {
+  async function newContext({ auth = false, desktop = false, second = false } = {}) {
     const context = await browser.newContext({
       viewport: desktop ? { width: 1366, height: 900 } : { width: 390, height: 844 },
       isMobile: !desktop, hasTouch: !desktop, reducedMotion: "reduce",
@@ -91,7 +91,7 @@ try {
       const client = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
         cookies: { getAll: () => cookies, setAll: next => { cookies = next; } },
       });
-      const { error } = await client.auth.setSession({ access_token: fixture.accessToken, refresh_token: "isolated-refresh-token" });
+      const { error } = await client.auth.setSession({ access_token: second ? fixture.secondAccessToken : fixture.accessToken, refresh_token: "isolated-refresh-token" });
       assert.equal(error, null);
       await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: base, sameSite: "Lax" })));
     }
@@ -121,6 +121,72 @@ try {
     });
     assert.ok(visible, "Review text must actually be readable in the viewport");
   }
+
+  // Cold authenticated Track: the artist lookup must not gate the already
+  // available discussion's private collection state. Hold only the origin
+  // artist response, with a bounded release below its public read deadline.
+  const trackContext = await newContext({ auth: true });
+  try {
+    const page = await trackContext.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const review = await list(page, 0);
+    await review.tap();
+    const link = page.locator("section:has(> #review-structured-data) h1").first();
+    await link.waitFor({ state: "visible" });
+    await page.waitForLoadState("networkidle");
+    const href = await link.evaluate(node => node.closest("a")?.getAttribute("href"));
+    assert.ok(href?.startsWith("/tracks/"));
+    let artistStarted = false, artistReleased = false, privateBeforeArtistRelease = false;
+    let privateViewerId;
+    let unblockArtist;
+    const privateStarted = new Promise(resolve => { unblockArtist = resolve; });
+    const before = fixture.state.readQueries.length;
+    fixture.state.beforeTrackRead = async (table, viewerId) => {
+      if (table === "artists") {
+        artistStarted = true;
+        await Promise.race([privateStarted, delay(1500)]);
+        artistReleased = true;
+      }
+      if (table === "get_viewer_review_collection_state") {
+        privateViewerId = viewerId;
+        privateBeforeArtistRelease = !artistReleased;
+        unblockArtist();
+        await delay(250);
+      }
+    };
+    await link.tap();
+    await page.waitForURL(url => url.pathname === href);
+    await page.getByRole("heading", { name: "Fixture track", exact: true }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Edit review", exact: true }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Remove from library", exact: true }).waitFor({ state: "visible" });
+    assert.ok(artistStarted && artistReleased && privateBeforeArtistRelease, "Private collection reading must overlap the pending cold artist response");
+    assert.equal(privateViewerId, fixture.profile.id);
+    const reads = fixture.state.readQueries.slice(before);
+    for (const table of ["artists", "get_viewer_review_collection_state", "get_viewer_entity_library_state"]) {
+      assert.equal(reads.filter(read => read.table === table).length, 1, "One Track read of " + table);
+    }
+    assert.equal(await page.locator("#track-structured-data").count(), 1);
+    await page.goBack({ waitUntil: "domcontentloaded" });
+    await page.locator("section:has(> #review-structured-data) h1").waitFor({ state: "visible" });
+    assert.deepEqual(errors, []);
+    console.log("PASS Track starts authenticated collection read while cold artist response is held; correct owner actions, one read each, Back");
+  } finally {
+    fixture.state.beforeTrackRead = null;
+    await trackContext.close();
+  }
+
+  const otherViewer = await newContext({ auth: true, second: true, desktop: true });
+  try {
+    const page = await otherViewer.newPage();
+    const track = "/tracks/fixture-track-fixture-artist-" + fixture.entity.short_id;
+    assert.equal((await page.goto(base + track, { waitUntil: "domcontentloaded" })).status(), 200);
+    await page.getByRole("button", { name: "Review track", exact: true }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Add to library", exact: true }).waitFor({ state: "visible" });
+    assert.equal(await page.getByRole("button", { name: "Edit review", exact: true }).count(), 0);
+    assert.equal(await page.locator("#reviews").getByRole("button", { name: "Remove from saved reviews", exact: true }).count(), 1);
+    console.log("PASS warm Track is scoped to second authenticated identity");
+  } finally { await otherViewer.close(); }
 
   // Hold the real module until the body has painted. This tests ordering, not
   // machine-dependent millisecond thresholds; an unguarded baseline deadlocks

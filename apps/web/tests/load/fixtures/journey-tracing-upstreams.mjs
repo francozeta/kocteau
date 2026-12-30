@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0, followingFeed = false, reviewComments = false } = {}) {
+export async function startJourneyFixture({ reviewCount = 14, providerResponse, secondViewer = false, recommendedFeed = false, starterDelayMs = 0, followingFeed = false, reviewComments = false, trackViewerOrder = false } = {}) {
   const entity = {
     id: "10000000-1234-4000-8000-000000000001",
     short_id: "100000001234",
@@ -12,8 +12,8 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     type: "track",
     title: "Fixture track",
     artist_name: "Fixture artist",
-    artist_id: null,
-    parent_album_id: null,
+    artist_id: trackViewerOrder ? "30000000-1234-4000-8000-000000000001" : null,
+    parent_album_id: trackViewerOrder ? "40000000-1234-4000-8000-000000000001" : null,
     cover_url: null,
     deezer_url: null,
     release_date: null,
@@ -58,6 +58,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     provider_id: "43",
     type: "album",
     title: "Fixture album",
+    parent_album_id: null,
   };
   const artist = {
     id: "30000000-1234-4000-8000-000000000001",
@@ -118,6 +119,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
   };
   const secondProfile = { ...profile, id: secondUser.id, username: "second-listener", display_name: "Second listener" };
   const state = {
+    beforeTrackRead: null,
     fail: false,
     failTable: null,
     failRequest: null,
@@ -194,6 +196,7 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
     const table = url.pathname.split("/").at(-1);
     state.reads++;
     state.readQueries.push({ table, limit: url.searchParams.get("limit") });
+    if (trackViewerOrder && state.beforeTrackRead) await state.beforeTrackRead(table, viewer?.id);
     const isViewer = Boolean(viewer);
     if (isViewer) state.viewerReads++;
     const identityTable = ["reviews", "entities", "artists"].includes(
@@ -338,6 +341,10 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
         },
       ];
     }
+    if (trackViewerOrder && table === "get_viewer_entity_library_state" && viewer)
+      rows = [{ entity_id: entity.id, library: viewer.id === authUser.id }];
+    if (trackViewerOrder && table === "get_viewer_review_collection_state" && viewer)
+      rows = [{ review_id: reviews[0].id, liked: viewer.id === authUser.id, bookmarked: viewer.id === secondUser.id }];
     if (table === "get_entity_review_summary")
       rows = [{ review_count: reviews.length, average_rating: 4 }];
     const limit = Number(url.searchParams.get("limit"));
