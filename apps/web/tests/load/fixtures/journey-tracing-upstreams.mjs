@@ -168,6 +168,12 @@ export async function startJourneyFixture({ reviewCount = 14, providerResponse, 
       res.writeHead(req.method === "OPTIONS" || viewer ? 204 : 401).end();
       return;
     }
+    if (url.pathname === "/auth/v1/token" && state.authRefreshHandler) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      await state.authRefreshHandler(JSON.parse(Buffer.concat(chunks).toString()), res);
+      return;
+    }
     if (url.pathname === "/auth/v1/token" && state.authRefreshResponse) {
       res.end(JSON.stringify(state.authRefreshResponse));
       return;

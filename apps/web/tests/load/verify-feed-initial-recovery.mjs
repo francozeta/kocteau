@@ -185,6 +185,80 @@ try {
     await rotationContext.close();
   }
 
+  // A refresh request that cannot return headers must not leave the root
+  // document waiting for the SDK's retry window. Two separate cookie jars
+  // exercise late response/rotation and healthy concurrent verification.
+  async function expiredSession(token, refreshToken) {
+    const context = await session(token);
+    const cookie = (await context.cookies()).find(({name}) => name.endsWith("-auth-token"));
+    assert.ok(cookie?.value.startsWith("base64-"));
+    const data = JSON.parse(Buffer.from(cookie.value.slice(7), "base64url").toString());
+    data.expires_at = Math.floor(Date.now() / 1000) - 60;
+    data.refresh_token = refreshToken;
+    await context.addCookies([{ name: cookie.name, value: "base64-" + Buffer.from(JSON.stringify(data)).toString("base64url"), url: base, sameSite: "Lax" }]);
+    return { context, cookieName: cookie.name, data };
+  }
+  const late = await expiredSession(fixture.accessToken, "expired-a");
+  const healthy = await expiredSession(fixture.secondAccessToken, "expired-b");
+  const refreshes = [];
+  let mode = "late";
+  let releaseLate;
+  const pendingLate = new Promise(resolve => { releaseLate = resolve; });
+  try {
+    fixture.state.authRefreshHandler = async ({refresh_token}, res) => {
+      refreshes.push(refresh_token);
+      const second = refresh_token === "expired-b";
+      const source = second ? healthy : late;
+      if (!second && mode === "late") await pendingLate;
+      if (res.destroyed) return;
+      res.end(JSON.stringify({
+        access_token: second ? fixture.secondAccessToken : fixture.accessToken,
+        token_type: "bearer", expires_in: 3600,
+        refresh_token: second ? "rotated-b" : "rotated-a", user: source.data.user,
+      }));
+    };
+    const latePage = await late.context.newPage();
+    const healthyPage = await healthy.context.newPage();
+    const before = await late.context.cookies();
+    const start = performance.now();
+    const failing = latePage.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 10_000 });
+    const successful = healthyPage.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const rejected = await failing;
+    assert.equal(rejected.status(), 503);
+    assert.equal((await rejected.allHeaders())["cache-control"], "private, no-store");
+    await latePage.getByRole("heading", { name: "Kocteau is temporarily unavailable" }).waitFor();
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 6_500, "Root must show its response within deadline plus test scheduling: " + elapsed);
+    assert.deepEqual(await late.context.cookies(), before);
+    assert.equal((await successful).status(), 200);
+    await review(healthyPage).waitFor({timeout:20_000});
+    const secondCookie = (await healthy.context.cookies()).find(({name}) => name === healthy.cookieName);
+    assert.ok(secondCookie?.value.startsWith("base64-"));
+    assert.equal(JSON.parse(Buffer.from(secondCookie.value.slice(7), "base64url").toString()).refresh_token, "rotated-b");
+    assert.deepEqual(refreshes.slice().sort(), ["expired-a", "expired-b"]);
+    // The simulated upstream may already have committed the rotation. A late
+    // response must not mutate the unavailable document's cookie snapshot.
+    releaseLate();
+    await delay(1500);
+    assert.deepEqual(await late.context.cookies(), before);
+    assert.deepEqual(refreshes.slice().sort(), ["expired-a", "expired-b"]);
+    mode = "healthy";
+    const recovered = latePage.waitForNavigation({waitUntil:"domcontentloaded"});
+    await latePage.getByRole("link",{name:"Try again",exact:true}).click();
+    assert.equal((await recovered).status(),200);
+    await review(latePage).waitFor({timeout:20_000});
+    const rotated = (await late.context.cookies()).find(({name}) => name === late.cookieName);
+    assert.ok(rotated?.value.startsWith("base64-"));
+    assert.equal(JSON.parse(Buffer.from(rotated.value.slice(7), "base64url").toString()).refresh_token, "rotated-a");
+    assert.equal(refreshes.filter(token => token === "expired-a").length, 2, "one failed read and one explicit recovery");
+    console.log("PASS Auth deadline: visible 503 " + Math.round(elapsed) + "ms; no late mutation, independent healthy rotation, manual recovery");
+  } finally {
+    releaseLate();
+    fixture.state.authRefreshHandler = null;
+    await late.context.close();
+    await healthy.context.close();
+  }
+
   await run("healthy initial feed", [], 1, true, { revisit: true });
   await run("transient then healthy", [transient], 2, true, { revisit: true });
   await run("persistent transient", [transient, transient], 2, false, { revisit: true });
