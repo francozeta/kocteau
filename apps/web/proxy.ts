@@ -118,14 +118,42 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  // The root cannot stream HTML until the audience is verified. The Auth SDK
+  // retries transient refresh failures; its retry window is not a total deadline.
+  // Limit the entire root verification, including an outstanding response body,
+  // without changing Auth operations on other routes.
+  const rootDeadline = pathname === "/" ? new AbortController() : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = rootDeadline && new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      rootDeadline.abort(new DOMException("Session verification timed out", "TimeoutError"));
+      resolve(null);
+    }, 5_000);
+  });
+  const fetchSession: typeof fetch = rootDeadline
+    ? (input, init) => {
+        // Abort retry attempts before they can reach the origin. Keep the SDK's
+        // own classification and refresh rotation on the healthy path.
+        rootDeadline.signal.throwIfAborted();
+        const previous = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        const signal = previous
+          ? AbortSignal.any([previous, rootDeadline.signal])
+          : rootDeadline.signal;
+        return measureSessionFetch(input, { ...init, signal });
+      }
+    : measureSessionFetch;
+
   const supabase = createServerClient(
     getSupabaseUrl(),
     getSupabasePublishableKey(),
     {
-      global: { fetch: measureSessionFetch },
+      global: { fetch: fetchSession },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {
+          // Once the timeout selects its response, a late SDK completion must
+          // not mutate the request or the already committed cookie batch.
+          if (rootDeadline?.signal.aborted) return;
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
@@ -144,10 +172,16 @@ export async function proxy(request: NextRequest) {
 
   // Only the root proxy decides which audience receives the landing.
   // A verification outage is not a confirmed anonymous session.
-  const claims = await supabase.auth.getClaims().catch((error: unknown) => {
+  const verification = supabase.auth.getClaims().catch((error: unknown) => {
     if (pathname !== "/") throw error;
     return null;
   });
+  let claims;
+  try {
+    claims = expired ? await Promise.race([verification, expired]) : await verification;
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (pathname === "/") {
     const outcome = claims

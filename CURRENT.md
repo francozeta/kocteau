@@ -1,5 +1,17 @@
 # Current Project State
 
+## Root Auth deadline candidate
+
+An unavailable Auth origin can delay the initial document before the shell
+or any loading UI exists. The isolated refresh test with 19.7s 522 responses
+took 39.7s before 503. The root-only candidate applies a five-second whole
+verification budget; aborts late network attempts; retains completed cookie
+rotations and existing private 503/manual recovery. In isolated real WebKit
+the no-header case showed the unavailable page in 5.15s, and manual recovery
+restored the verified session. No database, permissions, global Auth behavior
+or production change. A lost upstream rotation response can still require
+provider-supported session recovery. Other route deadlines remain separate.
+
 ## Active stabilization
 
 In review, Search shows keyboard or touch guidance without an initial gallery

@@ -50,7 +50,11 @@ forwards cache prevention headers on refresh, including profile routes.
 The root distinguishes confirmed anonymous access from unavailable Auth
 verification. On temporary failure it returns private 503 with a manual
 retry, never a guest landing or a private Feed. Preserve a completed SDK
-refresh cookie batch even if subsequent token verification fails. The root
+refresh cookie batch even if subsequent token verification fails. Root
+verification has a single five-second budget; cancel its origin fetches and
+ignore late cookie callbacks without treating a timeout as logout. The next
+explicit visit can recover if Auth accepts the retained refresh token; an
+upstream rotation may have succeeded before a response was lost. The root
 page and Feed API share request-local claims with the shell and do not treat
 an unavailable verification as a guest result. Other routes keep their
 current behavior. Check the real isolated Auth outage and refresh cases in
