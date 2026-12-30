@@ -714,7 +714,7 @@ export default function StarterStudioClient() {
       });
     },
     onSuccess: (_payload, track) => {
-      toast.success(`${track.title} saved to Starter picks.`);
+      toast.success(`${track.title} saved to Selections.`);
       if (
         editingTrack?.provider_id === track.provider_id ||
         selectedDraftTrack?.provider_id === track.provider_id
@@ -980,7 +980,7 @@ export default function StarterStudioClient() {
                     }
                     onToggleTag={(tag) => {
                       if (!selectedTagIds.has(tag.id) && selectedTagIds.size >= starterTagLimit) {
-                        toast.error(`Choose ${starterTagLimit} starter signals or fewer.`);
+                        toast.error(`Choose ${starterTagLimit} signals or fewer.`);
                         return;
                       }
                       setSignalSelection((current) => toggleSignal(current, tag.id, selectedTagIds));
@@ -1027,7 +1027,7 @@ export default function StarterStudioClient() {
                 <Switch
                   checked={featured}
                   onCheckedChange={setFeatured}
-                  aria-label="Prioritize this starter pick"
+                  aria-label="Prioritize this selection"
                 />
                 <span>Featured</span>
               </label>
@@ -1056,23 +1056,23 @@ export default function StarterStudioClient() {
           <div className="space-y-1">
             <p className="text-sm font-medium text-foreground">No song selected</p>
             <p className="text-xs leading-5 text-muted-foreground">
-              Select a Deezer result or an existing starter pick to inspect cover, signals, and missing context.
+              Select a Deezer result or an existing selection to inspect cover, signals, and missing context.
             </p>
           </div>
         </div>
       )}
     </div>
   );
-  const curationPanelTitle = "Curate starter pick";
+  const curationPanelTitle = "Curate selection";
   const curationPanelDescription =
-    "Choose signals, add context, and decide whether this track belongs in starter picks.";
+    "Choose signals, add context, and decide whether this track belongs in Selections.";
   const curationPanelOpen = curationOpen && Boolean(inspectedTrack);
   const curationCloseButton = (
     <button
       type="button"
       onClick={() => handleCurationOpenChange(false)}
       className="inline-flex h-6 min-w-8 shrink-0 items-center justify-center rounded-md bg-foreground/[0.065] px-2 text-[10px] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-foreground/[0.11] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-      aria-label="Close starter curation"
+      aria-label="Close selection editor"
     >
       Esc
     </button>
@@ -1084,7 +1084,7 @@ export default function StarterStudioClient() {
           {editingTag ? "Edit signal" : "Create signal"}
         </p>
         <p className="text-xs leading-5 text-muted-foreground">
-          Add moods, scenes, eras, styles, or formats for starter curation.
+          Add moods, scenes, eras, styles, or formats for Selections.
         </p>
       </div>
 
@@ -1210,7 +1210,7 @@ export default function StarterStudioClient() {
                 {track.artist_name ?? "Unknown artist"}
               </p>
               <p className="mt-0.5 text-[0.68rem] text-muted-foreground">
-                {track.is_featured ? "Featured starter" : "Catalog pick"}
+                {track.is_featured ? "Featured selection" : "Catalog pick"}
               </p>
             </div>
           );
@@ -1338,7 +1338,7 @@ export default function StarterStudioClient() {
               size="sm"
               onClick={() => startEditing(track)}
               className="size-9 rounded-full px-0 text-muted-foreground hover:text-foreground lg:h-8 lg:w-auto lg:rounded-md lg:px-2.5"
-              title="Curate starter pick"
+              title="Curate selection"
               aria-label={`Curate ${track.title}`}
             >
               <StarterCurateIcon className="size-4" />
@@ -1424,7 +1424,7 @@ export default function StarterStudioClient() {
           <DrawerContent className="max-h-[88dvh] overflow-hidden rounded-t-[1.05rem] border border-b-0 border-border/24 bg-[var(--kocteau-surface)] p-0 text-foreground before:hidden">
             <DrawerHeader className="sr-only">
               <DrawerTitle>Create signal</DrawerTitle>
-              <DrawerDescription>Create curation vocabulary for starter picks.</DrawerDescription>
+              <DrawerDescription>Create curation vocabulary for Selections.</DrawerDescription>
             </DrawerHeader>
             <div className="min-h-0 overflow-y-auto px-4 pt-4 pb-5">
               {signalPanelContent}
@@ -1447,7 +1447,7 @@ export default function StarterStudioClient() {
           >
             <DialogHeader className="sr-only">
               <DialogTitle>Create signal</DialogTitle>
-              <DialogDescription>Create curation vocabulary for starter picks.</DialogDescription>
+              <DialogDescription>Create curation vocabulary for Selections.</DialogDescription>
             </DialogHeader>
             {signalPanelContent}
           </DialogContent>
@@ -1455,7 +1455,7 @@ export default function StarterStudioClient() {
       )}
 
       <header className="sr-only">
-        <h1>Starter Studio</h1>
+        <h1>Selections</h1>
       </header>
 
       <div className="min-h-0">
@@ -1471,7 +1471,7 @@ export default function StarterStudioClient() {
                     placeholder={
                       studioSearchMode === "search"
                         ? "Search Kocteau tracks..."
-                        : "Scout for starter picks..."
+                        : "Find tracks for Selections..."
                     }
                     className="h-10 rounded-full border-border/32 bg-foreground/[0.045] pr-10 pl-10 text-sm shadow-none transition-colors placeholder:text-muted-foreground/68 focus-visible:border-foreground/42 focus-visible:bg-foreground/[0.06]"
                   />
@@ -1522,7 +1522,7 @@ export default function StarterStudioClient() {
                         variant="ghost"
                         size="icon"
                         className="relative size-9 rounded-full border border-border/22 bg-background/26 text-muted-foreground hover:text-foreground"
-                        aria-label={`Filter starter catalog. Current: ${activeCatalogFilter.label}`}
+                        aria-label={`Filter selections. Current: ${activeCatalogFilter.label}`}
                         title={`Filter: ${activeCatalogFilter.label}`}
                       >
                         <StarterFilterIcon className="size-4" />
@@ -1704,7 +1704,7 @@ export default function StarterStudioClient() {
 
               {!starterTracksQuery.isLoading && starterTracks.length === 0 ? (
                 <p className="px-3 py-10 text-center text-sm text-muted-foreground">
-                  No starter picks yet.
+                  No selections yet.
                 </p>
               ) : null}
 
@@ -1712,7 +1712,7 @@ export default function StarterStudioClient() {
               starterTracks.length > 0 &&
               filteredStarterTracks.length === 0 ? (
                 <p className="px-3 py-10 text-center text-sm text-muted-foreground">
-                  No starter picks match this view.
+                  No selections match this view.
                 </p>
               ) : null}
 

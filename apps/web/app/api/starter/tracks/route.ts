@@ -95,7 +95,7 @@ export async function GET(req: Request) {
 
   if (tracksResult.error || tagsResult.error) {
     return NextResponse.json(
-      { error: "We could not load starter studio data." },
+      { error: "We could not load Selections." },
       { status: 500 },
     );
   }
