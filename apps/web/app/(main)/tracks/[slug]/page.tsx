@@ -107,7 +107,21 @@ export default async function TrackPage({
   }
 
   const publicBundlePromise = getTrackPublicBundle(entityPage, query.reviewsAfter ?? null);
-  const [bundle, artist, album, libraryStates] = await Promise.all([
+  const emptyViewerState = {
+    likedReviewIds: new Set<string>(),
+    bookmarkedReviewIds: new Set<string>(),
+    viewerReviewId: null as string | null,
+    viewerReview: null,
+  };
+  const viewerStatePromise = userId
+    ? publicBundlePromise.then((bundle) =>
+        bundle
+          ? getTrackViewerState(userId, entityPage.id, bundle.reviews)
+          : emptyViewerState,
+      )
+    : Promise.resolve(emptyViewerState);
+
+  const [bundle, artist, album, libraryStates, viewerState] = await Promise.all([
     publicBundlePromise,
     entityPage.artist_id ? getArtistPageById(entityPage.artist_id) : Promise.resolve(null),
     entityPage.parent_album_id
@@ -116,19 +130,11 @@ export default async function TrackPage({
     userId
       ? getViewerEntityLibraryState(userId, [entityPage.id])
       : Promise.resolve(new Map()),
+    viewerStatePromise,
   ]);
 
   if (!bundle) notFound();
 
-  const emptyViewerState = {
-    likedReviewIds: new Set<string>(),
-    bookmarkedReviewIds: new Set<string>(),
-    viewerReviewId: null as string | null,
-    viewerReview: null,
-  };
-  const viewerState = userId
-    ? await getTrackViewerState(userId, entityPage.id, bundle.reviews)
-    : emptyViewerState;
   const initialLibraryState = getEntityLibraryStateOrEmpty(
     libraryStates,
     entityPage.id,

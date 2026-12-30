@@ -58,6 +58,19 @@ upstream failure, Back and authenticated desktop Reply focus. No change
 to authenticated detail loading, permissions, URLs or comment design.
 CI and protected preview must pass before release; no production claim.
 
+## Track private read ordering candidate
+
+The authenticated Track route starts its existing private review state once
+canonical identity and the public discussion are resolved, rather than after
+artist, album and Library. The isolated Workerd/WebKit 500+250 ms experiment
+on the previous main measured a median discussion-to-private start gap of
+504→11 ms (three cold samples each), with ten Data API/auth reads per sample.
+The title still awaits the server dependencies; the isolated artist streaming
+experiment did not establish earlier content and is not included. No UI,
+permissions, data or cache policy changes. The native navigation gate holds
+an artist response while verifying the private read starts and retains owner
+and second-account actions; CI and preview remain required before release.
+
 ## Catalog recording provenance and admission
 
 Read-only inspection found 22 projected recording IDs, 20 without matching
