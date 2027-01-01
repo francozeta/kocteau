@@ -1,5 +1,19 @@
 # Current Project State
 
+## Creative identity candidate
+
+The approved optical K widens the central connection from 38.86 to 56
+vector units; silhouette, four components, placement and asset URLs are
+preserved. [Creative identity](DESIGN.md#creative-identity) defines the
+mark, original gestures and ASCII texture. The master, landing spotlight,
+six favicon sizes, app icons, email/OG raster and static social card were
+updated together. Raster comparison at 16, 32 and 48 px and canonical-path
+parity checks passed; 479 unit tests passed with the pinned TSX loader,
+plus lint, TypeScript and 34-source documentation checks. The local
+Chromium executable is unavailable; hosted preview and full CI remain
+release gates. No production change. Original sketch artwork is reserved
+for a separately approved, provenance-checked editorial archive.
+
 ## Root Auth deadline candidate
 
 An unavailable Auth origin can delay the initial document before the shell
