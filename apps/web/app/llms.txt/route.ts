@@ -7,7 +7,7 @@ export function GET() {
   const body = [
     "# Kocteau",
     "",
-    "Kocteau is a public music review and taste discovery app. It centers on listener-written reviews, ratings, music profiles, and contextual track, album, and artist pages.",
+    "Kocteau is a music review, curation and discovery app. It centers on listener-written track reviews, ratings, music libraries, editorial picks, public profiles, and contextual track, album, and artist pages.",
     "",
     "Public, crawlable content:",
     `- ${siteUrl}/ — product introduction and public browsing links (canonical landing)`,

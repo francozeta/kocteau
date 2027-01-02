@@ -7,12 +7,12 @@ import GuestHome, {
   GuestRecentReviews,
   ProductFeatureGrid,
 } from "@/components/landing/guest-home";
-import GuestProductPreview, { GuestPreviewStarterPicks } from "@/components/landing/guest-product-preview";
+import GuestProductPreview, { GuestPreviewReview, GuestPreviewStarterPicks } from "@/components/landing/guest-product-preview";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
 import type { StarterTrack } from "@/lib/starter";
 import type { FeedBundleReview } from "@/queries/feed";
 import JsonLd from "@/components/shared/json-ld";
-import { createPageMetadata, HOME_PAGE_TITLE } from "@/lib/metadata";
+import { createPageMetadata, HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from "@/lib/metadata";
 import { documentThemeColors } from "@/lib/document-viewport";
 import { measureServerTask } from "@/lib/perf";
 import { getFeedPage } from "@/lib/queries/feed";
@@ -36,8 +36,7 @@ export const viewport: Viewport = {
 export const metadata = createPageMetadata({
   title: HOME_PAGE_TITLE,
   absoluteTitle: true,
-  description:
-    "Keep a record of what music leaves behind. Read track reviews, save listening notes, and discover music through people whose taste you trust.",
+  description: HOME_PAGE_DESCRIPTION,
   // /home remains an accessible public alias; / is its preferred canonical.
   path: "/",
 });
@@ -56,6 +55,10 @@ async function HomeProductFeatures({
   tracks: Promise<StarterTrack[]>;
 }) {
   return <ProductFeatureGrid starterTracks={await tracks} />;
+}
+
+async function HomePreviewReview({ data }: { data: Promise<FeedBundleReview[]> }) {
+  return <GuestPreviewReview reviews={await data} />;
 }
 
 async function HomeRecentReviews({
@@ -176,6 +179,11 @@ export default async function HomePage({
           productPreview={
             <GuestProductPreview
               starterTracks={[]}
+              recentReview={
+                <Suspense fallback={<GuestPreviewReview reviews={[]} />}>
+                  <HomePreviewReview data={recentReviews} />
+                </Suspense>
+              }
               starterPicks={
                 <Suspense
                   fallback={<div aria-hidden="true" className="mt-auto min-h-[8rem]" />}

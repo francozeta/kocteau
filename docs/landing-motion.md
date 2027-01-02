@@ -15,8 +15,8 @@ This method emerged from two reference recordings and iterative feedback. The wo
 | Element | Visual treatment | Must remain stable |
 | --- | --- | --- |
 | Guest navigation | Short blur + opacity reveal | Fixed header, link positions, touch targets and progressive blur backdrop |
-| H1 | Six word spans with staggered opacity, blur and upward movement | Original copy, editorial typography, line wrap and block height |
-| Description | One semantic text block, revealing after the first words | Original text and spacing |
+| H1 | Six word spans with staggered opacity, blur and upward movement | Editorial typography, intentional line wrap and stable block geometry |
+| Description | One semantic text block, revealing after the first words | One concise factual text block and existing spacing |
 | CTAs | One group after the description begins | Two existing links, focus treatment and destinations |
 | Product frame | Visible from the initial HTML; stationary | Original grid, background, sidebar, Feed header, review, editorial rail and clipping |
 | Mini UI inner grid | A **single** opacity/blur layer from soft to sharp, with **no translation** | No movement, per-widget stagger, fabricated activity, new rows or content swaps |
@@ -43,13 +43,13 @@ The recorded values are not a mandate to add more animation. When refining, adju
 
 Source entry points:
 
-- `apps/web/app/(home)/home/[[...path]]/page.tsx`: on-demand server-rendered public page; `revalidate = 300`; starter/reviews fetch concurrently. Only `/home` is accepted; suffixes return 404 before data reads. Canonical metadata stays `/home`.
+- `apps/web/app/(home)/home/[[...path]]/page.tsx`: on-demand server-rendered public page; `revalidate = 300`; starter/reviews fetch concurrently. Only `/home` is accepted; suffixes return 404 before data reads. Canonical metadata stays `/`.
 - `apps/web/components/landing/guest-header.tsx`: fixed guest header and its navigation reveal.
 - `apps/web/components/landing/guest-home.tsx`: H1 word spans, description/CTA groups and **height-reserved** product wrapper.
 - `apps/web/components/landing/guest-home-hero.module.css`: semantic entrance classes and one CSS-only motion timeline.
-- `apps/web/components/landing/guest-product-preview.tsx`: existing Feed mock with the real ReviewCard and editorial rail. Do not redesign its content to support the animation.
+- `apps/web/components/landing/guest-product-preview.tsx`: stable Feed preview with a real public ReviewCard and editorial picks, reusing existing promises. The preview is labelled as an illustration of the product rather than a live personal feed.
 
-The preview reserves **28rem mobile, 32rem at `sm`, 36rem at `lg`**, regardless of whether starter data has loaded. Its server-rendered shell does **not** get replaced when the starter promise resolves. Only the existing `Starter picks` portion of the editorial rail is a nested Suspense boundary; while it loads, a height placeholder preserves space. This prevents a second animation, a flash or layout displacement on delayed responses.
+The preview reserves **28rem mobile, 32rem at `sm`, 36rem at `lg`**, regardless of whether starter data has loaded. Its server-rendered shell does **not** get replaced when the starter promise resolves. The `Curated picks` portion of the editorial rail and public ReviewCard occupy independent nested Suspense slots; placeholders preserve the frame while the shared promises resolve. This prevents a second animation, a flash or layout displacement on delayed responses.
 
 The outer frame is visible and remains at its final coordinates. Animate only the existing `.kocteau-product-preview > div > div:first-child` grid as a unified layer. Avoid broad selectors on every article, sidebar or button.
 

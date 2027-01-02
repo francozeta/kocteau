@@ -7,6 +7,18 @@ const homeQueryLimits = new Map([
 const isHomeQuery = ({ table, limit }) => homeQueryLimits.get(table) === limit;
 const homeReads = (fixture) => fixture.state.readQueries.filter(isHomeQuery);
 const documentHtml = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+const text = (html) => html.replace(/<!--.*?-->/gs, "").replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim();
+function assertLandingIdentity(html) {
+  const document = documentHtml(html);
+  const headings = [...document.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+  assert.equal(headings.length, 1, "The public document has one semantic H1");
+  assert.equal(text(headings[0][1]), "Kocteau. Music reviews, curation & discovery.");
+  const title = document.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
+  assert.ok(title);
+  assert.equal(text(title), "Kocteau — Music Reviews, Curation & Discovery");
+  assert.ok(document.includes('id="home-preview-review"'), "Public review preview renders server-side");
+  assert.doesNotMatch(document, /Writers to notice|Lee Robinson|Evil Rabbit|Reviewing lately|Mock review/i);
+}
 
 export function prepareHomeBuildFailure(fixture) {
   fixture.state.fail = true;
@@ -63,7 +75,7 @@ export async function verifyHomeRuntimeRecovery(fixture, appUrl) {
     assert.ok(html.includes('id="home-page-structured-data"'));
     assert.ok(html.includes('id="home-structured-data"'));
     const document = documentHtml(html);
-    assert.match(document, /<h1\b/);
+    assertLandingIdentity(html);
     assert.ok(document.includes(fixture.reviews[0].title),
       "Public reviews must be in server HTML, not only a script payload");
     assert.ok(document.includes("Home recovery starter"),
@@ -89,8 +101,14 @@ export async function verifyHomeRuntimeRecovery(fixture, appUrl) {
 
     fixture.state.fail = false;
     fixture.state.headerDelayMs = 80;
+    const recoveryReadStart = homeReads(fixture).length;
     const recovered = await request("/home");
     assertContent(recovered);
+    const recoveryQueries = homeReads(fixture).slice(recoveryReadStart);
+    assert.equal(recoveryQueries.filter(({ table }) => table === "reviews").length, 1,
+      "The mini review and recent review list reuse the same public read");
+    assert.equal(recoveryQueries.filter(({ table }) => table === "starter_tracks").length, 1,
+      "Preview and features reuse the existing starter read");
     assert.equal(recovered.response.headers.get("x-nextjs-cache"), "MISS");
     results.push({ journey: "home-runtime-recovery", cache: "MISS", isrSeconds: 300, serverContent: true });
 
@@ -103,6 +121,7 @@ export async function verifyHomeRuntimeRecovery(fixture, appUrl) {
     assert.equal(new URL(rootCanonical).origin, "https://kocteau.com");
     assert.equal(new URL(rootCanonical).pathname, "/");
     assert.ok(documentHtml(root.html).includes(fixture.reviews[0].title));
+    assertLandingIdentity(root.html);
     results.push({ journey: "guest-root-canonical", status: 200, redirect: false, canonical: "/" });
 
     fixture.state.fail = true;

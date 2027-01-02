@@ -1,10 +1,11 @@
 import type { FeedReview } from "@/lib/queries/feed";
+import type { ArtistPage } from "@/lib/queries/artists";
 import type { EntityPage } from "@/lib/queries/entities";
 import type { PublicProfile } from "@/lib/queries/profiles";
 import type { ReviewPageReview } from "@/lib/queries/reviews";
-import { getMetadataBase, HOME_PAGE_TITLE } from "@/lib/metadata";
+import { getMetadataBase, HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE, SITE_DESCRIPTION } from "@/lib/metadata";
 import { isPublicReviewIndexable } from "@/lib/reviews/public-content";
-import { buildEntityCanonicalPath, buildProfilePath, buildReviewCanonicalPath } from "@/lib/seo-routes";
+import { buildArtistCanonicalPath, buildEntityCanonicalPath, buildProfilePath, buildReviewCanonicalPath } from "@/lib/seo-routes";
 
 type FeedStructuredDataEntry = {
   reviewId: FeedReview["id"];
@@ -95,6 +96,7 @@ function buildReviewNode(entry: StructuredReviewEntry) {
     author: {
       "@type": "Person",
       name: authorName(entry.author),
+      "@id": `${absoluteUrl(buildProfilePath(entry.author.username))}#person`,
       url: absoluteUrl(buildProfilePath(entry.author.username)),
     },
     itemReviewed: {
@@ -104,12 +106,6 @@ function buildReviewNode(entry: StructuredReviewEntry) {
       url: absoluteUrl(entityPath),
       image: entry.entity.coverUrl || undefined,
       sameAs: entry.entity.deezerUrl || undefined,
-      byArtist: entry.entity.artistName
-        ? {
-            "@type": "MusicGroup",
-            name: entry.entity.artistName,
-          }
-        : undefined,
     },
   };
 }
@@ -136,7 +132,6 @@ export function buildSiteGraphJsonLd() {
         "@type": "Organization",
         "@id": `${siteUrl}#organization`,
         name: "Kocteau",
-        alternateName: ["Kocteau music reviews", "Kocteau reviews"],
         url: siteUrl,
         logo: absoluteUrl("/logo.svg"),
         founder: {
@@ -145,17 +140,14 @@ export function buildSiteGraphJsonLd() {
           name: "Franco Zeta",
           url: "https://francozeta.com/",
         },
-        description:
-          "Kocteau is a music review and discovery app for ratings, listening notes, saved reviews, and public taste profiles.",
+        description: SITE_DESCRIPTION,
       },
       {
         "@type": "WebSite",
         "@id": `${siteUrl}#website`,
         name: "Kocteau",
-        alternateName: ["Kocteau reviews", "Kocteau music reviews"],
         url: siteUrl,
-        description:
-          "Read music reviews, track listening notes, discover active songs, and explore public taste profiles on Kocteau.",
+        description: HOME_PAGE_DESCRIPTION,
         publisher: {
           "@id": `${siteUrl}#organization`,
         },
@@ -176,8 +168,7 @@ export function buildHomePageJsonLd() {
         "@id": `${homeUrl}#webpage`,
         url: homeUrl,
         name: HOME_PAGE_TITLE,
-        description:
-          "Keep a record of what music leaves behind. Read track reviews, save listening notes, and discover music through people whose taste you trust.",
+        description: HOME_PAGE_DESCRIPTION,
         isPartOf: {
           "@id": `${siteUrl}#website`,
         },
@@ -201,8 +192,7 @@ export function buildHomePageJsonLd() {
           name: "Kocteau",
           url: "https://francozeta.com/work/kocteau",
         },
-        description:
-          "A music review and taste discovery app for ratings, listening notes, saved reviews, and public taste profiles.",
+        description: HOME_PAGE_DESCRIPTION,
       },
     ],
   };
@@ -313,6 +303,84 @@ export function buildReviewsPageJsonLd(entries: FeedStructuredDataEntry[]) {
   };
 }
 
+export function buildAlbumPageJsonLd({
+  entity,
+  title,
+  coverUrl,
+}: {
+  entity: EntityPage;
+  title: string;
+  coverUrl?: string | null;
+}) {
+  const path = buildEntityCanonicalPath(entity);
+  const url = absoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: title,
+        isPartOf: { "@id": `${absoluteUrl("/")}#website` },
+        mainEntity: { "@id": `${url}#album` },
+        breadcrumb: buildBreadcrumbList([
+          { name: "Kocteau", path: "/" },
+          { name: title, path },
+        ]),
+      },
+      {
+        "@type": "MusicAlbum",
+        "@id": `${url}#album`,
+        name: title,
+        url,
+        image: coverUrl || undefined,
+      },
+    ],
+  };
+}
+
+export function buildArtistPageJsonLd({
+  artist,
+  name,
+  imageUrl,
+}: {
+  artist: Pick<ArtistPage, "id" | "name" | "provider" | "provider_id" | "artist_type">;
+  name: string;
+  imageUrl?: string | null;
+}) {
+  const path = buildArtistCanonicalPath(artist);
+  const url = absoluteUrl(path);
+  const artistType = artist.artist_type?.trim().toLowerCase();
+  // Source artist type is displayed on the page. Do not assume every artist is a band.
+  const nodeType = artistType === "group" ? "MusicGroup" : artistType === "person" ? "Person" : undefined;
+  const node = nodeType ? {
+    "@type": nodeType,
+    "@id": `${url}#artist`,
+    name,
+    url,
+    image: imageUrl || undefined,
+  } : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name,
+        isPartOf: { "@id": `${absoluteUrl("/")}#website` },
+        mainEntity: node ? { "@id": node["@id"] } : undefined,
+        breadcrumb: buildBreadcrumbList([
+          { name: "Kocteau", path: "/" },
+          { name, path },
+        ]),
+      },
+      ...(node ? [node] : []),
+    ],
+  };
+}
+
 export function buildTrackPageJsonLd({
   entity,
   reviewCount,
@@ -363,12 +431,6 @@ export function buildTrackPageJsonLd({
         url,
         image: entity.cover_url || undefined,
         sameAs: entity.deezer_url || undefined,
-        byArtist: entity.artist_name
-          ? {
-              "@type": "MusicGroup",
-              name: entity.artist_name,
-            }
-          : undefined,
         aggregateRating:
           reviewCount > 0 && typeof averageRating === "number"
             ? {
@@ -483,11 +545,6 @@ export function buildProfilePageJsonLd({
   reviewCount: number;
 }) {
   const url = absoluteUrl(buildProfilePath(profile.username));
-  const sameAs = [
-    profile.spotify_url,
-    profile.apple_music_url,
-    profile.deezer_url,
-  ].filter(Boolean);
 
   return {
     "@context": "https://schema.org",
@@ -514,7 +571,6 @@ export function buildProfilePageJsonLd({
         url,
         image: profile.avatar_url || undefined,
         description: profile.bio?.trim() || undefined,
-        sameAs: sameAs.length > 0 ? sameAs : undefined,
         interactionStatistic:
           reviewCount > 0
             ? {

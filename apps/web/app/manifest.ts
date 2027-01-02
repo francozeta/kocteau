@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
 import { documentThemeColors } from "@/lib/document-viewport";
+import { SITE_DESCRIPTION } from "@/lib/metadata";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Kocteau",
     short_name: "Kocteau",
-    description: "Music reviews and taste discovery by real listeners.",
+    description: SITE_DESCRIPTION,
     start_url: "/",
     scope: "/",
     display: "standalone",

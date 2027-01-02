@@ -11,7 +11,8 @@ import GuestDitheredMark from "@/components/landing/guest-dithered-mark";
 import GuestFooter from "@/components/landing/guest-footer";
 import GuestReviewList from "@/components/landing/guest-review-list";
 import heroReveal from "@/components/landing/guest-home-hero.module.css";
-import GuestTestimonials from "@/components/landing/guest-testimonials";
+import GuestEditorialInterlude from "@/components/landing/guest-editorial-interlude";
+import { HOME_HERO_DESCRIPTION } from "@/lib/metadata";
 import DeferredSpotlightLogo from "@/components/landing/deferred-spotlight-logo";
 import { ArrowRight, Search, Star } from "@/components/ui/icons";
 import type { StarterTrack } from "@/lib/starter";
@@ -73,13 +74,13 @@ function AskKocteauLinks() {
   );
 }
 
-const heroWords = ["Keep", "what", "the", "music", "left", "behind."] as const;
+const heroWords = ["Kocteau.", "Music", "reviews,", "curation", "&", "discovery."] as const;
 
 function GuestHomeHero() {
   return (
     <header className="flex min-h-[58svh] items-center py-14 sm:min-h-[62svh] sm:py-16 lg:min-h-[64svh] lg:py-20">
       <div className="relative z-10 max-w-[52rem]">
-        <h1 className="max-w-[43rem] text-balance font-editorial text-[clamp(2.7rem,5.8vw,4.65rem)] font-normal leading-[0.95] tracking-[-0.035em] text-foreground">
+        <h1 className="max-w-[52rem] text-balance font-editorial text-[clamp(2.7rem,5.8vw,4.65rem)] font-normal leading-[0.95] tracking-[-0.035em] text-foreground">
           {heroWords.map((word, index) => (
             <Fragment key={`${word}-${index}`}>
               <span
@@ -88,12 +89,12 @@ function GuestHomeHero() {
               >
                 {word}
               </span>
-              {index < heroWords.length - 1 ? " " : null}
+              {index === 0 ? <>{" "}<br /></> : index < heroWords.length - 1 ? " " : null}
             </Fragment>
           ))}
         </h1>
         <p className={`mt-6 font-circular text-[14px] font-medium leading-6 text-muted-foreground/72 sm:text-[15px] ${heroReveal.description}`}>
-          Music reviews from real listeners.
+          {HOME_HERO_DESCRIPTION}
         </p>
         <div className={`mt-8 flex flex-wrap items-center gap-2.5 ${heroReveal.actions}`}>
           <Link
@@ -167,7 +168,7 @@ export function ProductFeatureGrid({ starterTracks }: { starterTracks: StarterTr
             Find what stayed with you.
           </h3>
           <p className="mt-2 max-w-[31ch] text-pretty font-circular text-[13px] font-medium leading-[1.6] text-muted-foreground/76">
-            Search any track, album, or artist—and keep the feeling before it fades.
+            Search tracks, albums, and artists, and keep the feeling before it fades.
           </p>
         </article>
 
@@ -351,7 +352,7 @@ export default function GuestHome({
       </div>
 
       <div className="mt-16 bg-[var(--kocteau-landing-canvas)] sm:mt-20 lg:mt-24">
-        <GuestTestimonials />
+        <GuestEditorialInterlude />
 
         <div className="space-y-16 pt-16 sm:space-y-20 sm:pt-20 lg:space-y-24 lg:pt-24">
           {recentReviews}

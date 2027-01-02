@@ -58,6 +58,19 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/kocteau-browser" --no-save --no-package-lock playwright@1.64.1
           "$RUNNER_TEMP/kocteau-browser/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Verify isolated landing identity and public SSR
+        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[verify-landing-identity]') }}
+        env:
+          KOCTEAU_PLAYWRIGHT_MODULE: ${{ runner.temp }}/kocteau-browser/node_modules/playwright
+        run: node apps/web/tests/load/verify-landing-identity.mjs
+      - name: Upload isolated landing evidence
+        if: ${{ always() && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[verify-landing-identity]') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: landing-identity-evidence
+          path: .codex-private/landing-identity/
+          include-hidden-files: true
+          retention-days: 7
       - name: Verify native navigation and editor
         env:
           KOCTEAU_EDITOR_BASELINE_REF: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[compare-editor-bytes]') && github.event.pull_request.base.sha || '' }}

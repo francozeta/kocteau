@@ -4,98 +4,37 @@ import BrandLogo from "@/components/brand/brand-logo";
 import EntityCoverImage from "@/components/music/entity-cover-image";
 import {
   KocteauActivityIcon,
-  KocteauHealthIcon,
   KocteauHomeIcon,
   KocteauLibraryIcon,
   KocteauSearchIcon,
-  KocteauStarterIcon,
+  KocteauReviewsIcon,
   ReviewGlyphIcon,
 } from "@/components/icons/kocteau-icons";
 import ReviewCard from "@/components/reviews/review-card";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
-import {
-  Bell,
   Bookmark,
-  ChatCircleTextIcon,
   Heart,
   MessageCircle,
   MoreHorizontal,
 } from "@/components/ui/icons";
 import type { StarterTrack } from "@/lib/starter";
+import type { FeedBundleReview } from "@/queries/feed";
 
 type GuestProductPreviewProps = {
   starterTracks: StarterTrack[];
   starterPicks?: ReactNode;
+  recentReview?: ReactNode;
 };
-
-const mockReview = {
-  id: "guest-preview-review",
-  title: "A song that feels like sinking into memory",
-  body: "It feels less like a song and more like being pulled under by something beautiful and unreachable. The vocal delivery is fragile but hypnotic, floating over the track like a distant thought you are trying to hold onto.",
-  rating: 4.5,
-  likes_count: 0,
-  comments_count: 0,
-  created_at: "2026-06-22T00:00:00.000Z",
-};
-
-const mockEntity = {
-  id: "guest-preview-sea-swallow-me",
-  provider: "deezer",
-  provider_id: "guest-preview",
-  type: "track",
-  title: "Sea, Swallow Me",
-  artist_name: "Cocteau Twins",
-  cover_url:
-    "https://cdn-images.dzcdn.net/images/cover/1dd28f59a8334d056452a671a3bc20a4/1000x1000-000000-80-0-0.jpg",
-};
-
-const mockAuthor = {
-  id: "guest-preview-kocteau",
-  username: "kocteau",
-  display_name: "Kocteau",
-  avatar_url:
-    "https://ytxilnlmvioccfaomizi.supabase.co/storage/v1/object/public/avatars/4a051dcb-4955-4767-82e0-5a1fa38c28f9/avatar-master.webp?v=1780243301170",
-};
-
-const mockWriters = [
-  {
-    username: "shadcn",
-    displayName: "shadcn",
-    avatarUrl: "https://github.com/shadcn.png",
-    fallback: "CN",
-  },
-  {
-    username: "leerob",
-    displayName: "Lee Robinson",
-    avatarUrl: "https://github.com/leerob.png",
-    fallback: "LR",
-  },
-  {
-    username: "evilrabbit",
-    displayName: "Evil Rabbit",
-    avatarUrl: "https://github.com/evilrabbit.png",
-    fallback: "ER",
-  },
-] as const;
 
 const browseItems = [
   { label: "Feed", icon: KocteauHomeIcon, active: true },
-  { label: "Explore", icon: KocteauSearchIcon },
-  { label: "Feedback", icon: ChatCircleTextIcon },
+  { label: "Search", icon: KocteauSearchIcon },
+  { label: "Reviews", icon: KocteauReviewsIcon },
 ] as const;
 
 const libraryItems = [
   { label: "Library", icon: KocteauLibraryIcon },
   { label: "Activity", icon: KocteauActivityIcon },
-] as const;
-
-const studioItems = [
-  { label: "Selections", icon: KocteauStarterIcon },
-  { label: "Health", icon: KocteauHealthIcon },
 ] as const;
 
 type PreviewNavigationItem = {
@@ -135,7 +74,7 @@ function PreviewNavigationGroup({
                     ? "text-sidebar-foreground"
                     : "text-sidebar-foreground/52"
                 }`}
-                weight={item.active ? "fill" : "regular"}
+                weight="regular"
               />
               <span className="truncate">{item.label}</span>
             </div>
@@ -164,27 +103,9 @@ function PreviewSidebar() {
       <div className="mt-3 space-y-3.5">
         <PreviewNavigationGroup label="Browse" items={browseItems} />
         <PreviewNavigationGroup label="Library" items={libraryItems} />
-        <PreviewNavigationGroup label="Studio" items={studioItems} />
       </div>
 
-      <div className="mt-auto hidden min-w-0 items-center gap-2 rounded-xl px-1.5 py-2 lg:flex">
-        <Avatar className="size-6 bg-[var(--kocteau-preview-canvas)] ring-1 ring-white/[0.07]">
-          <AvatarImage
-            src="https://ytxilnlmvioccfaomizi.supabase.co/storage/v1/object/public/avatars/4a051dcb-4955-4767-82e0-5a1fa38c28f9/avatar-thumb.webp?v=1780243301170"
-            alt="Kocteau"
-          />
-          <AvatarFallback className="text-[8px]">K</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-medium text-sidebar-foreground">
-            Kocteau
-          </p>
-          <p className="truncate text-[9px] text-sidebar-foreground/52">
-            @kocteau
-          </p>
-        </div>
-        <Bell className="size-3.5 text-sidebar-foreground/52" />
-      </div>
+      <p className="mt-auto hidden px-2 py-2 text-[9px] text-sidebar-foreground/52 lg:block">Product preview</p>
     </aside>
   );
 }
@@ -192,7 +113,7 @@ function PreviewSidebar() {
 function PreviewFeedTabs() {
   return (
     <div className="grid w-[16rem] grid-cols-3 gap-1 rounded-full p-0.5">
-      {["For You", "Following", "Trending"].map((label, index) => (
+      {["For You", "Following", "Top"].map((label, index) => (
         <span
           key={label}
           className={`inline-flex h-8 items-center justify-center rounded-full px-2 text-[11px] font-medium ${
@@ -208,12 +129,22 @@ function PreviewFeedTabs() {
   );
 }
 
-function PreviewReview() {
+export function GuestPreviewReview({ reviews }: { reviews: FeedBundleReview[] }) {
+  const review = reviews.find((item) => item.entities?.id && item.author?.username);
+  if (!review) {
+    return (
+      <div className="rounded-[0.8rem] border border-white/[0.07] px-6 py-8">
+        <p className="font-circular text-xs text-muted-foreground/72">Public music reviews</p>
+        <p className="mt-3 font-editorial text-2xl text-foreground">Read listening notes from real listeners.</p>
+      </div>
+    );
+  }
   return (
     <ReviewCard
-      review={mockReview}
-      entity={mockEntity}
-      author={mockAuthor}
+      review={review}
+      entity={review.entities}
+      author={review.author}
+      rootProps={{ id: "home-preview-review" }}
       display={{
         entityMode: "cover",
         bodyClampLines: 4,
@@ -248,7 +179,7 @@ export function GuestPreviewStarterPicks({ starterTracks }: { starterTracks: Sta
   return (
       <section className="mt-auto space-y-2.5 pt-5">
         <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Selections
+          Curated picks
         </p>
         <div className="flex gap-2 overflow-hidden px-1">
           {visibleStarterTracks.map((track) => (
@@ -282,46 +213,18 @@ function PreviewEditorialRail({
     <aside className="flex min-h-0 flex-col px-3 pb-4 pt-3">
       <section className="min-h-[12.5rem] space-y-2.5">
         <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Writers to notice
+          Discover music
         </p>
-        <div>
-          {mockWriters.map((writer) => (
-            <div
-              key={writer.username}
-              className="flex items-start gap-2 rounded-[0.62rem] px-1 py-2.5"
-            >
-              <Avatar className="size-7 ring-1 ring-white/[0.05]">
-                <AvatarImage
-                  src={writer.avatarUrl}
-                  alt={`@${writer.username}`}
-                />
-                <AvatarFallback className="text-[8px]">
-                  {writer.fallback}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="truncate text-[10px] font-medium text-foreground">
-                  {writer.displayName}
-                </p>
-                <p className="truncate text-[9px] text-muted-foreground/70">
-                  Reviewing lately
-                </p>
-              </div>
-              <span className="pt-1 text-[8.5px] font-medium text-foreground/82">
-                Follow
-              </span>
-            </div>
-          ))}
+        <div className="space-y-2 px-1">
+          <p className="text-[12px] font-medium text-foreground/86">Reviews from listeners</p>
+          <p className="text-[10px] leading-5 text-muted-foreground/70">
+            Find new music through listening notes, ratings, and editorial picks.
+          </p>
         </div>
       </section>
 
       {starterPicks ?? <GuestPreviewStarterPicks starterTracks={starterTracks} />}
 
-      <footer className="mt-5 px-1 text-[8.5px] leading-4 text-muted-foreground/48">
-        <p>Terms&nbsp;&nbsp; Privacy&nbsp;&nbsp; Cookies</p>
-        <p>Changelog&nbsp;&nbsp; GitHub&nbsp;&nbsp; Discord</p>
-        <p>© 2026 Kocteau</p>
-      </footer>
     </aside>
   );
 }
@@ -329,10 +232,11 @@ function PreviewEditorialRail({
 export default function GuestProductPreview({
   starterTracks,
   starterPicks,
+  recentReview,
 }: GuestProductPreviewProps) {
   return (
     <section
-      aria-label="Kocteau authenticated feed preview"
+      aria-label="Kocteau product preview with public music content"
       className="kocteau-product-preview w-[calc(100%+5.5rem)] max-w-none sm:w-[calc(100%+4rem)] lg:w-[calc(100%+2rem)] xl:w-[calc(100%+3rem)]"
     >
       <div className="relative h-[28rem] overflow-hidden rounded-[0.95rem] bg-[var(--kocteau-preview-canvas)] shadow-[0_22px_70px_rgba(0,0,0,0.2)] ring-1 ring-foreground/[0.075] sm:h-[32rem] lg:h-[36rem]">
@@ -342,17 +246,17 @@ export default function GuestProductPreview({
           <div className="kocteau-app-frame m-1.5 ml-0 flex min-h-0 flex-col overflow-hidden rounded-[0.8rem] border border-[var(--kocteau-line)] bg-[var(--kocteau-preview-shell)] shadow-[inset_0_1px_0_var(--kocteau-topline)] sm:m-2.5 sm:ml-0">
             <header className="relative flex h-14 shrink-0 items-center justify-center shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)] sm:h-16">
               <p className="text-[12px] font-medium text-foreground sm:text-sm">
-                Feed
+                Feed preview
               </p>
             </header>
 
             <div className="grid min-h-0 flex-1 grid-cols-[minmax(28rem,1fr)_13.5rem] gap-4 bg-[var(--kocteau-preview-shell)] px-5 lg:gap-5 lg:px-6">
-              <main className="no-scrollbar min-w-0 overflow-hidden pb-8 pt-3">
+              <div className="no-scrollbar min-w-0 overflow-hidden pb-8 pt-3">
                 <PreviewFeedTabs />
                 <div className="mt-3.5">
-                  <PreviewReview />
+                  {recentReview ?? <GuestPreviewReview reviews={[]} />}
                 </div>
-              </main>
+              </div>
 
               <PreviewEditorialRail starterTracks={starterTracks} starterPicks={starterPicks} />
             </div>

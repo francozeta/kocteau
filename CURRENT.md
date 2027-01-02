@@ -1,5 +1,16 @@
 # Current Project State
 
+## Brand identity and organic visibility candidate
+
+[SEO baseline and candidate](.plan/brand-identity-seo-2027.md) prioritizes brand
+recognition over creative direction. Search Console confirms the root is indexed
+and selected as canonical; no visible brand-query rows in the sampled 90 days.
+The landing has one explicit brand/category H1, accurate track-review copy,
+public mini-feed data from the existing promise, an editorial interlude, and
+aligned metadata and entity schemas. No new reads, dependencies, permissions,
+route or database changes. CI/isolated browser evidence and protected preview
+remain release gates; no production promotion or ranking promise.
+
 ## Creative identity candidate
 
 The approved optical K widens the central connection from 38.86 to 56
