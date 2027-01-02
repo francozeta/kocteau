@@ -17,6 +17,42 @@ spacing, copy, radius, motion, color, and how surfaces respond to touch.
 - Make fewer elements, but make them feel more intentional.
 - Before stopping on a UI, ask: would this be worth sharing as a product detail?
 
+## Creative Identity
+
+Human taste, digital expression. Kocteau is a music-culture object as much as
+a product. Three complementary graphic languages form its identity:
+
+- **The Mark:** the four-part, monochrome optical K is the stable signature.
+  Preserve its asymmetry, negative space and silhouette. The master
+  `apps/web/public/logo.svg` owns its geometry; the landing extrusion and
+  raster derivatives must match it. Keep existing placements and asset URLs.
+- **The Gesture:** original hand-drawn marks, sketches, scratches, loops,
+  faces and imperfect lines express subjective listening. Retain the
+  irregularity and texture of the mark rather than smoothing it into stock
+  illustration. Use original or explicitly licensed material approved by
+  the maintainer. Keep source material and approval provenance before
+  adding it to a reusable graphic archive.
+- **The Texture:** ASCII expresses digital memory, sound and relationships.
+  Treat characters and negative space as compositional material, not
+  random terminal decoration. Prefer static, readable, monochrome work;
+  preserve the scoped Search loading-disc exception and reduced motion.
+
+The mark anchors identity; gestures provide human expression; ASCII provides
+digital texture. They may coexist in editorial artwork or intentional
+Discovery moments, but do not need to appear together on every surface.
+
+Keep navigation and reading surfaces restrained. Reviews and cover artwork
+remain the primary visual content; the landing may explore the three
+languages more freely. Functional marks retain accessible labels and
+decorative artwork stays outside the accessibility reading order. Do not
+introduce requests, new runtime dependencies, or decorative loading states
+to express the visual identity.
+
+When revising the master, update the spotlight paths, existing favicon
+sizes, app installs, email/OG raster and static social card together.
+Validate small sizes and visual contrast before release; do not silently
+invent a different small-size mark.
+
 ## Reject Defaults
 
 Avoid:
