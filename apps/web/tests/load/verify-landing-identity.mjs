@@ -98,6 +98,7 @@ try {
       page.on("pageerror", (error) => errors.push(error.message));
       const response = await page.goto(appUrl + "/", { waitUntil: "domcontentloaded" });
       assert.equal(response.status(), 200);
+      await page.screenshot({ path: join(evidence, name + "-hero.png") });
       const heading = page.locator("h1");
       assert.equal(await heading.count(), 1);
       assert.equal((await heading.innerText()).replace(/\s+/g, " ").trim(),
@@ -110,7 +111,6 @@ try {
       assert.ok(await page.getByRole("link", { name: "Join Kocteau", exact: true }).first().isVisible());
       assert.ok(await page.getByRole("link", { name: "Read recent reviews", exact: true }).isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      await page.screenshot({ path: join(evidence, name + "-hero.png") });
       await page.locator(".kocteau-product-preview").scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(evidence, name + "-preview.png") });
       assert.deepEqual(errors, []);

@@ -88,8 +88,10 @@ function GuestHomeHero() {
                 style={{ animationDelay: `${100 + index * 90}ms` }}
               >
                 {word}
+                {/* Keep the separator inside its animated word across WebKit soft wraps. */}
+                {index > 0 && index < heroWords.length - 1 ? "\u00a0" : null}
               </span>
-              {index === 0 ? <>{" "}<br /></> : index < heroWords.length - 1 ? " " : null}
+              {index === 0 ? <>{" "}<br /></> : null}
             </Fragment>
           ))}
         </h1>
