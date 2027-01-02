@@ -45,6 +45,29 @@ before(async()=>{
 after(()=>Reflect.deleteProperty(globalThis,Symbol.for(symbol)));
 beforeEach(()=>{deferClaims=null;calls=0;throwRead=false;writeCookie="none";result={data:null,error:null};});
 const request=(path:string, session=true)=>new NextRequest("https://kocteau.com"+path,{headers:session?{cookie:"sb-fixture-auth-token=fixture"}:{}});
+test("static manifest GET and HEAD never verify a viewer or mutate cookies", async () => {
+  result = { data: null, error: { status: 503, code: "unexpected_failure" } };
+  writeCookie = "delete";
+  for (const method of ["GET", "HEAD"]) {
+    for (const session of [true, false]) {
+      const incoming = new NextRequest("https://kocteau.com/manifest.webmanifest", {
+        method, headers: session ? { cookie: "sb-fixture-auth-token=fixture" } : {},
+      });
+      const response = await proxy(incoming);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Set-Cookie"), null);
+      assert.equal(response.headers.get("x-middleware-rewrite"), null);
+      assert.equal(incoming.cookies.get("sb-fixture-auth-token")?.value, session ? "fixture" : undefined);
+    }
+  }
+  assert.equal(calls, 0);
+  // The exception is only for this exact pathname and read methods.
+  await proxy(new NextRequest("https://kocteau.com/manifest.webmanifest", {
+    method: "POST", headers: { cookie: "sb-fixture-auth-token=fixture" },
+  }));
+  await proxy(request("/manifest.webmanifest/child"));
+  assert.equal(calls, 2);
+});
 test("root with a session cookie and Auth 503 must not rewrite to guest Home",async()=>{
   result={data:null,error:{status:503,code:"unexpected_failure"}};
   writeCookie="delete";

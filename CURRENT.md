@@ -26,6 +26,17 @@ restored the verified session. No database, permissions, global Auth behavior
 or production change. A lost upstream rotation response can still require
 provider-supported session recovery. Other route deadlines remain separate.
 
+## Static PWA metadata candidate
+
+A browser reading the public manifest could start a second Auth refresh while
+an expired session was being recovered. The exact GET/HEAD manifest path now
+skips viewer verification after the existing public read policy; canonical and
+private routes, root deadline, cookie rotation and response cache policy stay
+unchanged. In an isolated Workerd browser trial, guest, healthy and expired
+sessions returned manifest metadata without any Auth/Data API reads. The
+native Feed recovery gate checks all six reads on the same existing build.
+No global navigation speed claim or production change.
+
 ## Active stabilization
 
 In review, Search shows keyboard or touch guidance without an initial gallery
