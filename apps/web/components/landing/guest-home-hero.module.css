@@ -1,5 +1,5 @@
 /* Coherent /home entrance. No scroll listener or runtime dependency.
-   Keep the hero's six-word sequencing and blur/rise; give the product its own
+   Keep the hero's five-word sequencing and blur/rise; give the product its own
    quieter beat. The original mini UI occupies its final layout at all times. */
 @keyframes hero-reveal {
   from {
@@ -29,7 +29,7 @@
   animation: navigation-reveal 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 100ms+: keep the six-word headline choreography.
+/* 100ms+: keep the five-word headline choreography.
    Later pieces overlap slightly, but none start simultaneously. */
 .word {
   display: inline-block;

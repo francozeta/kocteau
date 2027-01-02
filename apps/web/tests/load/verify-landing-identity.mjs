@@ -102,10 +102,21 @@ try {
       const heading = page.locator("h1");
       assert.equal(await heading.count(), 1);
       assert.equal((await heading.innerText()).replace(/\s+/g, " ").trim(),
-        "Kocteau. Music reviews, curation & discovery.");
+        "Music reviews, curation & discovery.");
       assert.equal(await page.title(), "Kocteau — Music Reviews, Curation & Discovery");
       assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute("href")).pathname, "/");
       assert.equal(await page.locator("#home-preview-review").count(), 1);
+      const shell = page.locator("[data-home-preview-shell]");
+      assert.equal(await shell.count(), 1);
+      assert.equal(await shell.getAttribute("inert"), "");
+      assert.equal(await shell.locator("aside").count(), 1, "one desktop navigation rail, no right rail");
+      assert.equal(await shell.locator("[data-home-preview-sidebar]").isVisible(), name === "desktop");
+      assert.equal(await shell.locator("[data-home-preview-dock]").isVisible(), name === "mobile");
+      assert.equal((await shell.locator("[data-home-preview-feed-header]").innerText()).trim(), "For You");
+      assert.equal(await shell.locator("[data-home-preview-review-stack]").count(), 1);
+      assert.equal(await shell.getByText("Curated picks", { exact: true }).count(), 0);
+      assert.equal(await shell.getByText("Following", { exact: true }).count(), 0);
+      assert.ok(await shell.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "mini shell must fit the preview");
       assert.equal(await page.getByText("Writers to notice", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Health", { exact: true }).count(), 0);
       assert.ok(await page.getByRole("link", { name: "Join Kocteau", exact: true }).first().isVisible());
@@ -114,7 +125,7 @@ try {
       await page.locator(".kocteau-product-preview").scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(evidence, name + "-preview.png") });
       assert.deepEqual(errors, []);
-      results.push({ name, width, height, h1: true, canonical: "/", publicPreview: true, overflow: false, pageErrors: errors });
+      results.push({ name, width, height, h1: true, canonical: "/", publicPreview: true, singleReadingColumn: true, currentHeader: true, desktopSidebar: name === "desktop", mobileDock: name === "mobile", overflow: false, pageErrors: errors });
     } finally {
       await context.close();
     }

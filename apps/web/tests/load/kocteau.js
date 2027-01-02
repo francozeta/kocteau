@@ -92,7 +92,7 @@ export function landingSurface() {
   check(response, {
     "landing returns 200": (result) => result.status === 200,
     "landing contains the public introduction": (result) =>
-      isHtml(result) && normalizedText(result, "h1") === "Kocteau. Music reviews, curation & discovery.",
+      isHtml(result) && normalizedText(result, "h1") === "Music reviews, curation & discovery.",
   });
   pause();
 }

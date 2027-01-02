@@ -1,276 +1,191 @@
-import type { ElementType, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import BrandLogo from "@/components/brand/brand-logo";
-import EntityCoverImage from "@/components/music/entity-cover-image";
 import {
-  KocteauActivityIcon,
-  KocteauHomeIcon,
-  KocteauLibraryIcon,
-  KocteauSearchIcon,
-  KocteauReviewsIcon,
+  KocteauBookmarkIcon,
+  KocteauCommentIcon,
+  KocteauLikeIcon,
+  KocteauMoreIcon,
+  KocteauProfileIcon,
   ReviewGlyphIcon,
 } from "@/components/icons/kocteau-icons";
 import ReviewCard from "@/components/reviews/review-card";
 import {
-  Bookmark,
-  Heart,
-  MessageCircle,
-  MoreHorizontal,
-} from "@/components/ui/icons";
-import type { StarterTrack } from "@/lib/starter";
+  reviewActionClass,
+  reviewColumn,
+  reviewListDisplay,
+  reviewStack,
+} from "@/components/reviews/review-layout";
+import { mobileDockCircleClassName } from "@/components/shell/mobile-dock-styles";
+import { primaryNavigation } from "@/components/shell/primary-navigation";
+import { sidebarPrimaryNavButtonClassName } from "@/components/shell/sidebar-nav-styles";
 import type { FeedBundleReview } from "@/queries/feed";
 
-type GuestProductPreviewProps = {
-  starterTracks: StarterTrack[];
-  starterPicks?: ReactNode;
-  recentReview?: ReactNode;
-};
-
-const browseItems = [
-  { label: "Feed", icon: KocteauHomeIcon, active: true },
-  { label: "Search", icon: KocteauSearchIcon },
-  { label: "Reviews", icon: KocteauReviewsIcon },
-] as const;
-
-const libraryItems = [
-  { label: "Library", icon: KocteauLibraryIcon },
-  { label: "Activity", icon: KocteauActivityIcon },
-] as const;
-
-type PreviewNavigationItem = {
-  label: string;
-  icon: ElementType;
-  active?: boolean;
-};
-
-function PreviewNavigationGroup({
-  label,
-  items,
-}: {
-  label: string;
-  items: readonly PreviewNavigationItem[];
-}) {
-  return (
-    <div className="space-y-1.5">
-      <p className="px-2 text-[10px] font-medium text-sidebar-foreground/52">
-        {label}
-      </p>
-      <div className="space-y-0.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
-              key={item.label}
-              className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-[11px] font-medium ${
-                item.active
-                  ? "bg-sidebar-accent/82 text-sidebar-foreground"
-                  : "text-sidebar-foreground/58"
-              }`}
-            >
-              <Icon
-                className={`size-3.5 shrink-0 ${
-                  item.active
-                    ? "text-sidebar-foreground"
-                    : "text-sidebar-foreground/52"
-                }`}
-                weight="regular"
-              />
-              <span className="truncate">{item.label}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+// A noninteractive illustration of the current authenticated reading shell.
+// Navigation and review display are shared with the app; no auth hooks or
+// additional reads are mounted by the public landing.
+const navigation = primaryNavigation("/", true);
 
 function PreviewSidebar() {
   return (
-    <aside className="flex min-h-0 flex-col bg-[var(--kocteau-preview-canvas)] px-2 py-2.5">
-      <div className="flex min-h-9 items-center justify-between gap-2 px-1">
-        <BrandLogo iconClassName="size-[1.15rem]" />
-        <div className="flex items-center gap-1">
-          <span className="flex size-7 items-center justify-center rounded-full text-sidebar-foreground/64">
-            <KocteauSearchIcon className="size-3.5" />
-          </span>
-          <span className="flex size-7 items-center justify-center rounded-full bg-sidebar-accent/82 text-sidebar-foreground">
-            <ReviewGlyphIcon className="size-3.5" />
-          </span>
-        </div>
+    <aside
+      data-home-preview-sidebar
+      className="hidden min-h-0 flex-col bg-[var(--kocteau-preview-canvas)] px-2 py-2.5 md:flex"
+    >
+      <div className="flex min-h-10 items-center justify-between gap-2 px-1.5">
+        <BrandLogo iconClassName="size-5" />
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border/58 bg-sidebar-accent/78 text-sidebar-foreground">
+          <ReviewGlyphIcon className="size-4" />
+        </span>
       </div>
 
-      <div className="mt-3 space-y-3.5">
-        <PreviewNavigationGroup label="Browse" items={browseItems} />
-        <PreviewNavigationGroup label="Library" items={libraryItems} />
+      <div className="mt-2 space-y-0.5 px-1">
+        {navigation.sidebar.map((item) => {
+          const Icon = item.icon;
+          return (
+            <span
+              key={item.title}
+              data-active={item.isActive}
+              className={`flex w-full items-center gap-2 px-2 ${sidebarPrimaryNavButtonClassName}`}
+            >
+              <Icon className="size-4 shrink-0" weight="regular" />
+              <span className="truncate">{item.title}</span>
+            </span>
+          );
+        })}
       </div>
-
-      <p className="mt-auto hidden px-2 py-2 text-[9px] text-sidebar-foreground/52 lg:block">Product preview</p>
     </aside>
   );
 }
 
-function PreviewFeedTabs() {
+function PreviewMobileDock() {
+  const SearchIcon = navigation.search.icon;
   return (
-    <div className="grid w-[16rem] grid-cols-3 gap-1 rounded-full p-0.5">
-      {["For You", "Following", "Top"].map((label, index) => (
-        <span
-          key={label}
-          className={`inline-flex h-8 items-center justify-center rounded-full px-2 text-[11px] font-medium ${
-            index === 0
-              ? "bg-foreground/[0.07] text-foreground"
-              : "text-muted-foreground/78"
-          }`}
-        >
-          {label}
+    <div
+      data-home-preview-dock
+      className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex h-[53px] w-[calc(100%-2rem)] max-w-[302px] -translate-x-1/2 gap-[9px] md:hidden"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full bg-[var(--kocteau-dock-surface)] p-1 shadow-[var(--kocteau-dock-shadow)]">
+        {navigation.tabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <span
+              key={item.title}
+              aria-current={item.isActive ? "page" : undefined}
+              className="flex h-[45px] min-w-0 flex-1 items-center justify-center rounded-full text-foreground/70 aria-[current=page]:bg-[var(--kocteau-dock-current)] aria-[current=page]:text-foreground"
+            >
+              <Icon className="size-[1.2rem]" weight="regular" />
+            </span>
+          );
+        })}
+        <span className="flex h-[45px] min-w-0 flex-1 items-center justify-center rounded-full text-foreground/70">
+          <KocteauProfileIcon className="size-5" />
         </span>
-      ))}
+      </div>
+      <span className={mobileDockCircleClassName}>
+        <SearchIcon className="size-[1.2rem]" weight="regular" />
+      </span>
+    </div>
+  );
+}
+
+function PreviewFeedHeader() {
+  return (
+    <header
+      data-home-preview-feed-header
+      className="relative flex h-11 shrink-0 items-center justify-center md:h-16"
+    >
+      <span className="absolute left-3 flex size-11 items-center justify-center text-muted-foreground md:hidden">
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-[1.15rem]">
+          <path d="M1 2.75h14M1 7.75h9M1 12.75h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </span>
+      <span className="flex h-11 items-center rounded-full px-3 text-[1.05rem] font-medium tracking-tight text-foreground">
+        For You
+      </span>
+    </header>
+  );
+}
+
+function PreviewReviewActions({ review }: { review: FeedBundleReview }) {
+  return (
+    <div className="inline-flex items-center gap-1" aria-hidden="true">
+      <span className={reviewActionClass}>
+        <KocteauLikeIcon className="size-4" weight="regular" />
+        <span className="min-w-[3ch] text-start">{review.likes_count > 0 ? review.likes_count : null}</span>
+      </span>
+      <span className={reviewActionClass}>
+        <KocteauCommentIcon className="size-4" />
+        <span className="min-w-[3ch] text-start">{review.comments_count > 0 ? review.comments_count : null}</span>
+      </span>
+      <span className={reviewActionClass}>
+        <KocteauBookmarkIcon className="size-4" weight="regular" />
+      </span>
     </div>
   );
 }
 
 export function GuestPreviewReview({ reviews }: { reviews: FeedBundleReview[] }) {
-  const review = reviews.find((item) => item.entities?.id && item.author?.username);
-  if (!review) {
+  const visibleReviews = reviews.filter((item) => item.entities?.id && item.author?.username);
+  if (visibleReviews.length === 0) {
     return (
-      <div className="rounded-[0.8rem] border border-white/[0.07] px-6 py-8">
-        <p className="font-circular text-xs text-muted-foreground/72">Public music reviews</p>
-        <p className="mt-3 font-editorial text-2xl text-foreground">Read listening notes from real listeners.</p>
+      <div className={reviewColumn}>
+        <p className="py-12 text-center text-sm text-muted-foreground">Public music reviews</p>
       </div>
     );
   }
-  return (
-    <ReviewCard
-      review={review}
-      entity={review.entities}
-      author={review.author}
-      rootProps={{ id: "home-preview-review" }}
-      display={{
-        entityMode: "cover",
-        bodyClampLines: 4,
-      }}
-      slots={{
-        headerActions: (
-          <span className="flex size-7 items-center justify-center text-muted-foreground/60">
-            <MoreHorizontal className="size-3.5" />
-          </span>
-        ),
-        footer: (
-          <div className="inline-flex items-center gap-0.5 rounded-full bg-foreground/[0.055] p-1">
-            {[Heart, MessageCircle, Bookmark].map((Icon, index) => (
-              <span
-                key={index}
-                className="flex size-7 items-center justify-center text-muted-foreground/72"
-              >
-                <Icon className="size-3.5" />
-              </span>
-            ))}
-          </div>
-        ),
-      }}
-    />
-  );
-}
-
-export function GuestPreviewStarterPicks({ starterTracks }: { starterTracks: StarterTrack[] }) {
-  const visibleStarterTracks = starterTracks.slice(0, 3);
-  if (visibleStarterTracks.length === 0) return null;
 
   return (
-      <section className="mt-auto space-y-2.5 pt-5">
-        <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Curated picks
-        </p>
-        <div className="flex gap-2 overflow-hidden px-1">
-          {visibleStarterTracks.map((track) => (
-            <div key={track.id} className="w-[4.5rem] shrink-0">
-              <EntityCoverImage
-                src={track.cover_url}
-                alt={`${track.title} by ${track.artist_name}`}
-                sizes="72px"
-                variant="thumbnail"
-                className="aspect-square w-full rounded-[0.58rem] bg-muted shadow-[0_0_0_1px_rgba(255,255,255,0.06)]"
-              />
-              <p className="mt-1.5 truncate text-[9px] font-medium text-foreground/86">
-                {track.title}
-              </p>
-              <p className="mt-0.5 truncate text-[8px] text-muted-foreground/58">
-                {track.artist_name}
-              </p>
-            </div>
-          ))}
+    <div data-home-preview-review-stack className={`${reviewColumn} ${reviewStack}`}>
+      {visibleReviews.map((review, index) => (
+        <div key={review.id} className="kocteau-review-card-list-item">
+          <ReviewCard
+            review={review}
+            entity={review.entities}
+            author={review.author}
+            rootProps={{ id: index === 0 ? "home-preview-review" : `home-preview-review-${index + 1}` }}
+            display={reviewListDisplay(false)}
+            slots={{
+              headerActions: (
+                <span className="flex size-9 items-center justify-center text-muted-foreground/60" aria-hidden="true">
+                  <KocteauMoreIcon className="size-[1.05rem]" />
+                </span>
+              ),
+              footer: <PreviewReviewActions review={review} />,
+            }}
+          />
         </div>
-      </section>
-  );
-}
-
-function PreviewEditorialRail({
-  starterTracks,
-  starterPicks,
-}: GuestProductPreviewProps) {
-
-  return (
-    <aside className="flex min-h-0 flex-col px-3 pb-4 pt-3">
-      <section className="min-h-[12.5rem] space-y-2.5">
-        <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Discover music
-        </p>
-        <div className="space-y-2 px-1">
-          <p className="text-[12px] font-medium text-foreground/86">Reviews from listeners</p>
-          <p className="text-[10px] leading-5 text-muted-foreground/70">
-            Find new music through listening notes, ratings, and editorial picks.
-          </p>
-        </div>
-      </section>
-
-      {starterPicks ?? <GuestPreviewStarterPicks starterTracks={starterTracks} />}
-
-    </aside>
+      ))}
+    </div>
   );
 }
 
 export default function GuestProductPreview({
-  starterTracks,
-  starterPicks,
   recentReview,
-}: GuestProductPreviewProps) {
+}: {
+  recentReview: ReactNode;
+}) {
   return (
     <section
       aria-label="Kocteau product preview with public music content"
-      className="kocteau-product-preview w-[calc(100%+5.5rem)] max-w-none sm:w-[calc(100%+4rem)] lg:w-[calc(100%+2rem)] xl:w-[calc(100%+3rem)]"
+      className="kocteau-product-preview w-full max-w-none"
     >
       <div className="relative h-[28rem] overflow-hidden rounded-[0.95rem] bg-[var(--kocteau-preview-canvas)] shadow-[0_22px_70px_rgba(0,0,0,0.2)] ring-1 ring-foreground/[0.075] sm:h-[32rem] lg:h-[36rem]">
-        <div className="grid h-full min-w-[52rem] grid-cols-[10.5rem_minmax(0,1fr)] lg:min-w-0 lg:grid-cols-[11.75rem_minmax(0,1fr)]">
+        <div
+          inert
+          data-home-preview-shell
+          className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)] md:grid-cols-[11.75rem_minmax(0,1fr)]"
+        >
           <PreviewSidebar />
-
-          <div className="kocteau-app-frame m-1.5 ml-0 flex min-h-0 flex-col overflow-hidden rounded-[0.8rem] border border-[var(--kocteau-line)] bg-[var(--kocteau-preview-shell)] shadow-[inset_0_1px_0_var(--kocteau-topline)] sm:m-2.5 sm:ml-0">
-            <header className="relative flex h-14 shrink-0 items-center justify-center shadow-[inset_0_-1px_0_rgba(255,255,255,0.045)] sm:h-16">
-              <p className="text-[12px] font-medium text-foreground sm:text-sm">
-                Feed preview
-              </p>
-            </header>
-
-            <div className="grid min-h-0 flex-1 grid-cols-[minmax(28rem,1fr)_13.5rem] gap-4 bg-[var(--kocteau-preview-shell)] px-5 lg:gap-5 lg:px-6">
-              <div className="no-scrollbar min-w-0 overflow-hidden pb-8 pt-3">
-                <PreviewFeedTabs />
-                <div className="mt-3.5">
-                  {recentReview ?? <GuestPreviewReview reviews={[]} />}
-                </div>
-              </div>
-
-              <PreviewEditorialRail starterTracks={starterTracks} starterPicks={starterPicks} />
+          <div className="kocteau-app-frame relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--kocteau-preview-shell)] md:m-2.5 md:ml-0 md:rounded-[0.8rem] md:border md:border-[var(--kocteau-line)] md:shadow-[inset_0_1px_0_var(--kocteau-topline)]">
+            <PreviewFeedHeader />
+            <div className="min-h-0 min-w-0 flex-1 overflow-hidden px-3.5 pb-8 sm:px-6 md:px-7">
+              {recentReview}
             </div>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,var(--kocteau-preview-shell),transparent)] md:hidden" />
+            <PreviewMobileDock />
           </div>
         </div>
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[38%] sm:w-[28%] lg:hidden"
-          style={{
-            background:
-              "linear-gradient(to left, var(--kocteau-preview-shell) 6%, color-mix(in oklch, var(--kocteau-preview-shell) 76%, transparent) 48%, transparent 100%)",
-          }}
-        />
       </div>
     </section>
   );

@@ -12,11 +12,15 @@ function assertLandingIdentity(html) {
   const document = documentHtml(html);
   const headings = [...document.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
   assert.equal(headings.length, 1, "The public document has one semantic H1");
-  assert.equal(text(headings[0][1]), "Kocteau. Music reviews, curation & discovery.");
+  assert.equal(text(headings[0][1]), "Music reviews, curation & discovery.");
   const title = document.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
   assert.ok(title);
   assert.equal(text(title), "Kocteau — Music Reviews, Curation & Discovery");
   assert.ok(document.includes('id="home-preview-review"'), "Public review preview renders server-side");
+  assert.ok(document.includes("data-home-preview-shell"));
+  assert.ok(document.includes("data-home-preview-review-stack"));
+  assert.ok(document.includes("data-home-preview-feed-header"));
+  assert.doesNotMatch(document, /Curated picks|Feed preview/);
   assert.doesNotMatch(document, /Writers to notice|Lee Robinson|Evil Rabbit|Reviewing lately|Mock review/i);
 }
 

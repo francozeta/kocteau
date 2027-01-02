@@ -424,7 +424,7 @@ try {
     await delay(1000);
     const heroBeforeData =
       (await page
-        .getByRole("heading", { name: baselineRef ? "Keep what the music left behind." : "Kocteau. Music reviews, curation & discovery." })
+        .getByRole("heading", { name: baselineRef ? "Keep what the music left behind." : "Music reviews, curation & discovery." })
         .count()) > 0;
     assert.equal(
       heroBeforeData,
@@ -448,6 +448,8 @@ try {
       await page.locator("#home-preview-review").waitFor();
       assert.equal(await page.getByText("Writers to notice", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Health", { exact: true }).count(), 0);
+      assert.equal(await page.locator("[data-home-preview-shell] aside").count(), 1);
+      assert.equal(await page.locator("[data-home-preview-feed-header]").innerText(), "For You");
     }
     results.push({
       mobile,
