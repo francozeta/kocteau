@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -131,4 +131,9 @@ try {
   await stop(app);
   await stop(build);
   await fixture.close();
+  // This gate runs before the existing native journey on the same disposable CI checkout.
+  // Do not let generated ISR/Data Cache output become the next fixture\x27s baseline.
+  if (process.env.CI === "true") {
+    await rm(join(webRoot, ".next"), { recursive: true, force: true });
+  }
 }
