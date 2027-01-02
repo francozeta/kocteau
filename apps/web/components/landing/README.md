@@ -3,7 +3,7 @@
 ## Entry Points
 
 - Public home: `guest-home.tsx`; navigation: `guest-header.tsx`, `guest-footer.tsx`.
-- Supporting visuals and testimonials stay in this directory.
+- Supporting visuals and the editorial interlude stay in this directory.
 - Public landing is canonical at `/` for guests: `proxy.ts` rewrites anonymous root requests internally to the same ISR-backed `/home` HTML without changing the browser URL. `/home` stays accessible to everyone, but points to `/` via canonical metadata. A valid session receives the private, noindex/no-store Feed at `/`; expired sessions get the public rewrite without caching private responses. The header CTA shows **Open app** after a browser session is detected.
 
 ## Preserve
@@ -40,8 +40,14 @@ Do not add a second initial session read or personalize the cached document.
 ## Data Boundaries
 
 The introduction renders independently of public review and starter reads.
-Preview artwork and product examples share one starter promise; recent reviews
-and their structured data resolve together. Keep the page's 300-second ISR policy.
+Preview artwork and product examples share one starter promise. The mini feed
+uses a separate nested Suspense slot for the first eligible public review from
+the same recent-review promise as the review list and its structured data. No
+fictional writer roster or hard-coded testimonial is shown. The original desktop-
+style illustration is retained (including the factual editorial picks rail); it
+is an illustrative composition rather than the current authenticated layout.
+Only its static navigation, header and action chrome disable text selection;
+review copy and the actual public landing heading remain selectable. Keep the page's 300-second ISR policy.
 The optional catch-all route returns no build-time static params, then generates
 only `/home` on its first request. Suffixes are rejected before public reads. This
 keeps public origin availability out of the build while retaining cached server

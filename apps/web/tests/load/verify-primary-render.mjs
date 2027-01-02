@@ -424,7 +424,7 @@ try {
     await delay(1000);
     const heroBeforeData =
       (await page
-        .getByRole("heading", { name: "Keep what the music left behind." })
+        .getByRole("heading", { name: baselineRef ? "Keep what the music left behind." : "Music reviews, curation & discovery." })
         .count()) > 0;
     assert.equal(
       heroBeforeData,
@@ -443,6 +443,15 @@ try {
       .first()
       .waitFor();
     assert.equal(state.reads.filter((x) => x.kind === "starters").length, 1);
+    if (!baselineRef) {
+      assert.equal(await page.locator("h1").count(), 1, "one public landing H1");
+      await page.locator("#home-preview-review").waitFor();
+      assert.equal(await page.locator(".kocteau-product-preview").getByText("Writers to notice", { exact: true }).count(), 1);
+      assert.equal(await page.locator("[data-preview-writer]").count(), 1);
+      assert.equal(await page.locator("[data-preview-writer]").getAttribute("data-preview-writer"), "fixture-listener");
+      assert.equal(await page.getByText("Evil Rabbit", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("Health", { exact: true }).count(), 0);
+    }
     results.push({
       mobile,
       scenario:

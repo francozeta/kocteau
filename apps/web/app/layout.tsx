@@ -6,7 +6,7 @@ import "./globals.css";
 import "./document-canvas.css";
 import JsonLd from "@/components/shared/json-ld";
 import { cn } from "@/lib/utils";
-import { getMetadataBase } from "@/lib/metadata";
+import { getMetadataBase, SITE_DESCRIPTION } from "@/lib/metadata";
 import { buildSiteGraphJsonLd } from "@/lib/structured-data";
 import { documentThemeColors } from "@/lib/document-viewport";
 import { initialAssetRecoveryScript } from "@/lib/initial-asset-recovery";
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     default: "Kocteau",
     template: "%s | Kocteau",
   },
-  description: "Music reviews by real listeners.",
+  description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
   openGraph: {
     siteName: "Kocteau",

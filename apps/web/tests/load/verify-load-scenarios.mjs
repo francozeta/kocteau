@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const k6 = process.env.K6_EXECUTABLE || "k6";
 const suite = fileURLToPath(new URL("./kocteau.js", import.meta.url));
 const trackPath = "/tracks/fixture-track-fixture-artist-123456789abc";
-const landing = "<h1><span>Keep</span> what the music left behind.</h1>";
+const landing = "<h1><span>Music</span> reviews, curation &amp; discovery.</h1>";
 const feed = '<section data-feed-view="for-you"></section>';
 const track = '<h1>Fixture track</h1><script id="track-structured-data" type="application/ld+json">{"@type":"MusicRecording"}</script>';
 const cases = ["healthy", "wrong_landing", "wrong_feed", "wrong_track", "expired_session", "wrong_redirect"];

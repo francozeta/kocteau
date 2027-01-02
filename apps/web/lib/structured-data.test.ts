@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createPageMetadata, HOME_PAGE_TITLE } from "./metadata";
+import { createPageMetadata, HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE, SITE_DESCRIPTION } from "./metadata";
 import type { EntityPage } from "./queries/entities";
 import type { ReviewPageReview } from "./queries/reviews";
 import {
+  buildAlbumPageJsonLd,
+  buildArtistPageJsonLd,
   buildFeedPageJsonLd,
   buildHomePageJsonLd,
   buildSiteGraphJsonLd,
@@ -141,9 +143,12 @@ describe("canonical public landing identity", () => {
 
 describe("brand identity", () => {
   it("uses a brand-first absolute title for the landing without changing internal titles or index directives", () => {
-    const home = createPageMetadata({ title: HOME_PAGE_TITLE, absoluteTitle: true, path: "/" });
+    const home = createPageMetadata({ title: HOME_PAGE_TITLE, description: HOME_PAGE_DESCRIPTION, absoluteTitle: true, path: "/" });
     assert.deepEqual(home.title, { absolute: HOME_PAGE_TITLE });
     assert.equal(home.openGraph?.title, HOME_PAGE_TITLE);
+    assert.equal(home.description, HOME_PAGE_DESCRIPTION);
+    assert.equal(home.openGraph?.description, HOME_PAGE_DESCRIPTION);
+    assert.equal(home.twitter?.description, HOME_PAGE_DESCRIPTION);
     assert.equal(home.twitter?.title, HOME_PAGE_TITLE);
     assert.equal(home.alternates?.canonical, "/");
     assert.equal(home.robots, undefined);
@@ -160,13 +165,46 @@ describe("brand identity", () => {
     assert.ok(org?.founder);
     assert.equal(org.founder["@id"], "https://francozeta.com/#franco-zeta");
     assert.equal(org.founder.name, "Franco Zeta");
+    assert.equal(org.description, SITE_DESCRIPTION);
+    assert.equal(website?.description, HOME_PAGE_DESCRIPTION);
+    assert.ok(!JSON.stringify(graph).includes("alternateName"));
     assert.equal(website?.publisher?.["@id"], org["@id"]);
     const landing = buildHomePageJsonLd()["@graph"];
     const page = landing.find((node) => node["@type"] === "WebPage");
     const app = landing.find((node) => node["@type"] === "WebApplication");
     assert.equal(page?.name, HOME_PAGE_TITLE);
+    assert.equal(page?.description, HOME_PAGE_DESCRIPTION);
+    assert.equal(app?.description, HOME_PAGE_DESCRIPTION);
     assert.equal(app?.publisher?.["@id"], org["@id"]);
     assert.equal(app?.subjectOf?.["@id"], "https://francozeta.com/work/kocteau#case-study");
     assert.equal(page?.mainEntity?.["@id"], app?.["@id"]);
+  });
+});
+
+describe("catalog structured data", () => {
+  it("describes an album without inventing ratings or track reviews", () => {
+    const album: EntityPage = { ...entity, type: "album", title: "Example album" };
+    const graph = buildAlbumPageJsonLd({ entity: album, title: album.title })["@graph"];
+    const node = graph.find((item) => item["@type"] === "MusicAlbum");
+    assert.equal(node?.name, album.title);
+    assert.ok(node?.["@id"].endsWith("#album"));
+    assert.ok(!JSON.stringify(graph).includes("aggregateRating"));
+    assert.ok(!JSON.stringify(graph).includes("MusicGroup"));
+  });
+
+  it("asserts an artist type only when the source declares group or person", () => {
+    const artist = {
+      id: entity.id,
+      name: "Visible artist",
+      provider: "deezer",
+      provider_id: "123",
+      artist_type: "Group",
+    };
+    for (const [artist_type, expected] of [["Group", "MusicGroup"], ["Person", "Person"], [null, undefined]] as const) {
+      const graph = buildArtistPageJsonLd({ artist: { ...artist, artist_type }, name: artist.name })["@graph"];
+      assert.equal(graph.find((item) => item["@type"] !== "WebPage")?.["@type"], expected);
+    }
+    const recording = buildTrackPageJsonLd({ entity, reviewCount: 1, averageRating: 4.5 });
+    assert.ok(!JSON.stringify(recording).includes("MusicGroup"), "unknown artist type must not imply a band");
   });
 });

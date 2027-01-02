@@ -11,7 +11,8 @@ import GuestDitheredMark from "@/components/landing/guest-dithered-mark";
 import GuestFooter from "@/components/landing/guest-footer";
 import GuestReviewList from "@/components/landing/guest-review-list";
 import heroReveal from "@/components/landing/guest-home-hero.module.css";
-import GuestTestimonials from "@/components/landing/guest-testimonials";
+import GuestEditorialInterlude from "@/components/landing/guest-editorial-interlude";
+import { HOME_HERO_DESCRIPTION } from "@/lib/metadata";
 import DeferredSpotlightLogo from "@/components/landing/deferred-spotlight-logo";
 import { ArrowRight, Search, Star } from "@/components/ui/icons";
 import type { StarterTrack } from "@/lib/starter";
@@ -73,13 +74,13 @@ function AskKocteauLinks() {
   );
 }
 
-const heroWords = ["Keep", "what", "the", "music", "left", "behind."] as const;
+const heroWords = ["Music", "reviews,", "curation", "&", "discovery."] as const;
 
 function GuestHomeHero() {
   return (
     <header className="flex min-h-[58svh] items-center py-14 sm:min-h-[62svh] sm:py-16 lg:min-h-[64svh] lg:py-20">
       <div className="relative z-10 max-w-[52rem]">
-        <h1 className="max-w-[43rem] text-balance font-editorial text-[clamp(2.7rem,5.8vw,4.65rem)] font-normal leading-[0.95] tracking-[-0.035em] text-foreground">
+        <h1 className="max-w-[52rem] text-balance font-editorial text-[clamp(2.7rem,5.8vw,4.65rem)] font-normal leading-[0.95] tracking-[-0.035em] text-foreground">
           {heroWords.map((word, index) => (
             <Fragment key={`${word}-${index}`}>
               <span
@@ -87,13 +88,14 @@ function GuestHomeHero() {
                 style={{ animationDelay: `${100 + index * 90}ms` }}
               >
                 {word}
+                {/* Keep the separator inside its animated word across WebKit soft wraps. */}
+                {index < heroWords.length - 1 ? "\u00a0" : null}
               </span>
-              {index < heroWords.length - 1 ? " " : null}
             </Fragment>
           ))}
         </h1>
         <p className={`mt-6 font-circular text-[14px] font-medium leading-6 text-muted-foreground/72 sm:text-[15px] ${heroReveal.description}`}>
-          Music reviews from real listeners.
+          {HOME_HERO_DESCRIPTION}
         </p>
         <div className={`mt-8 flex flex-wrap items-center gap-2.5 ${heroReveal.actions}`}>
           <Link
@@ -136,7 +138,7 @@ export function ProductFeatureGrid({ starterTracks }: { starterTracks: StarterTr
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <div className="flex h-11 items-center gap-2.5 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] px-3.5 text-muted-foreground shadow-[0_0_0_1px_oklch(1_0_0/0.06)]">
+              <div className="flex h-11 select-none items-center gap-2.5 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] px-3.5 text-muted-foreground shadow-[0_0_0_1px_oklch(1_0_0/0.06)]">
                 <Search className="size-3.5 shrink-0" />
                 <span className="truncate text-[11px]">Search tracks, albums, or artists…</span>
               </div>
@@ -167,18 +169,18 @@ export function ProductFeatureGrid({ starterTracks }: { starterTracks: StarterTr
             Find what stayed with you.
           </h3>
           <p className="mt-2 max-w-[31ch] text-pretty font-circular text-[13px] font-medium leading-[1.6] text-muted-foreground/76">
-            Search any track, album, or artist—and keep the feeling before it fades.
+            Search tracks, albums, and artists, and keep the feeling before it fades.
           </p>
         </article>
 
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex select-none items-center justify-between">
                 <span className="text-[10px] font-medium text-muted-foreground/62">New review</span>
                 <span className="text-[9px] text-muted-foreground/42">Draft</span>
               </div>
-              <div className="mt-4 flex gap-1 text-foreground/88" aria-hidden="true">
+              <div className="mt-4 flex select-none gap-1 text-foreground/88" aria-hidden="true">
                 {Array.from({ length: 5 }).map((_, index) => (
                   <Star key={index} className="size-3.5" fill="currentColor" stroke="currentColor" />
                 ))}
@@ -207,10 +209,10 @@ export function ProductFeatureGrid({ starterTracks }: { starterTracks: StarterTr
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <div className="flex items-center gap-1.5 text-[9.5px] font-medium">
+              <div className="flex select-none items-center gap-1.5 text-[9.5px] font-medium">
                 <span className="rounded-full bg-foreground/[0.08] px-2.5 py-1.5 text-foreground">For You</span>
                 <span className="px-2 py-1.5 text-muted-foreground/55">Following</span>
-                <span className="px-2 py-1.5 text-muted-foreground/55">Top</span>
+                <span className="px-2 py-1.5 text-muted-foreground/55">Trending</span>
               </div>
               <div className="mt-4 space-y-2.5" aria-hidden="true">
                 {visibleTracks.length > 0
@@ -351,7 +353,7 @@ export default function GuestHome({
       </div>
 
       <div className="mt-16 bg-[var(--kocteau-landing-canvas)] sm:mt-20 lg:mt-24">
-        <GuestTestimonials />
+        <GuestEditorialInterlude />
 
         <div className="space-y-16 pt-16 sm:space-y-20 sm:pt-20 lg:space-y-24 lg:pt-24">
           {recentReviews}

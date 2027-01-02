@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 
 const SITE_NAME = "Kocteau";
-export const HOME_PAGE_TITLE = "Kocteau — Music reviews & discovery";
+export const HOME_PAGE_TITLE = "Kocteau — Music Reviews, Curation & Discovery";
+export const HOME_PAGE_DESCRIPTION =
+  "Read and write music reviews, rate tracks, explore albums and curated recommendations, and discover new music on Kocteau.";
+export const HOME_HERO_DESCRIPTION =
+  "Review tracks, explore albums, build your music library and discover music through listeners and editorial curation.";
+export const SITE_DESCRIPTION = "Music reviews, curation and discovery by real listeners.";
 const DEFAULT_DESCRIPTION =
   "Kocteau is a music review and taste discovery app for public listening notes, ratings, and profiles.";
 const DEFAULT_OPEN_GRAPH_IMAGE = "/og/kocteau.webp";

@@ -5,7 +5,7 @@
 <h1 align="center">Kocteau</h1>
 
 <p align="center">
-  Music reviews by real listeners. Human taste, quiet discovery, and editorial starter picks.
+  Music reviews, curation and discovery. Human taste, listening notes, and editorial picks.
 </p>
 
 <p align="center">
@@ -51,9 +51,9 @@ Kocteau is an open-source music review and taste discovery app. The current prod
 
 The web app includes email OTP, profile and taste onboarding, track reviews,
 likes, bookmarks, comments, follows, a personalized For You feed, Search discovery,
-and editorial starter picks. `/` is the public landing; signed-in listeners reach
-For You at `/feed`. Curators research and manage picks in Studio through private
-roles. [CURRENT.md](./CURRENT.md) distinguishes integrated behavior from review work
+and editorial starter picks. `/` serves the public landing to guests and For You
+to authenticated listeners; `/feed` redirects to the signed-in experience.
+Curator research and editorial publication remain authorized workflows. [CURRENT.md](./CURRENT.md) distinguishes integrated behavior from review work
 and remaining verification.
 
 Next.js App Router, React, TypeScript, Tailwind/shadcn, TanStack Query, and Supabase
