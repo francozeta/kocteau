@@ -83,7 +83,7 @@ export async function verifyHomeRuntimeRecovery(fixture, appUrl) {
     assert.ok(document.includes(fixture.reviews[0].title),
       "Public reviews must be in server HTML, not only a script payload");
     assert.ok(document.includes("Home recovery starter"),
-      "A failed build or first fill must not pin an empty Starter section");
+      "A failed build or first fill must not pin an empty catalog example");
   };
   try {
     const before = homeReads(fixture).length;

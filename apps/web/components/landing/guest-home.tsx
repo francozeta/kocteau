@@ -146,15 +146,20 @@ export function ProductFeatureGrid({ starterTracks, reviews = [] }: { starterTra
               <div className="mt-auto grid grid-cols-3 gap-2" aria-hidden="true">
                 {visibleTracks.length > 0
                   ? visibleTracks.map((track) => (
-                      <EntityCoverImage
-                        key={track.id}
-                        src={track.cover_url}
-                        alt=""
-                        sizes="96px"
-                        variant="thumbnail"
-                        className="aspect-square w-full rounded-[0.55rem] bg-muted outline outline-1 -outline-offset-1 outline-white/10"
-                        imageClassName="saturate-[0.82]"
-                      />
+                      <figure key={track.id} className="min-w-0">
+                        <EntityCoverImage
+                          src={track.cover_url}
+                          alt=""
+                          sizes="96px"
+                          variant="thumbnail"
+                          className="aspect-square w-full rounded-[0.55rem] bg-muted outline outline-1 -outline-offset-1 outline-white/10"
+                          imageClassName="saturate-[0.82]"
+                        />
+                        <figcaption className="mt-1.5 text-center">
+                          <p className="truncate text-[9px] font-medium text-foreground/86">{track.title}</p>
+                          <p className="truncate text-[8px] text-muted-foreground/58">{track.artist_name}</p>
+                        </figcaption>
+                      </figure>
                     ))
                   : [0, 1, 2].map((index) => (
                       <span
