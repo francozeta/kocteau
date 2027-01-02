@@ -17,7 +17,10 @@ function assertLandingIdentity(html) {
   assert.ok(title);
   assert.equal(text(title), "Kocteau — Music Reviews, Curation & Discovery");
   assert.ok(document.includes('id="home-preview-review"'), "Public review preview renders server-side");
-  assert.doesNotMatch(document, /Writers to notice|Lee Robinson|Evil Rabbit|Reviewing lately|Mock review/i);
+  assert.doesNotMatch(document, /Lee Robinson|Evil Rabbit|Mock review/i);
+  assert.match(document, /Writers to notice/);
+  assert.equal([...document.matchAll(/data-preview-writer="fixture-listener"/g)].length, 1,
+    "Only the actual distinct public author appears in the original right rail");
 }
 
 export function prepareHomeBuildFailure(fixture) {

@@ -10,6 +10,7 @@ import {
   ReviewGlyphIcon,
 } from "@/components/icons/kocteau-icons";
 import ReviewCard from "@/components/reviews/review-card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Bookmark,
   Heart,
@@ -23,6 +24,7 @@ type GuestProductPreviewProps = {
   starterTracks: StarterTrack[];
   starterPicks?: ReactNode;
   recentReview?: ReactNode;
+  recentWriters?: ReactNode;
 };
 
 const browseItems = [
@@ -177,7 +179,7 @@ export function GuestPreviewStarterPicks({ starterTracks }: { starterTracks: Sta
   return (
       <section className="mt-auto space-y-2.5 pt-5">
         <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Curated picks
+          Selections
         </p>
         <div className="flex gap-2 overflow-hidden px-1">
           {visibleStarterTracks.map((track) => (
@@ -202,27 +204,70 @@ export function GuestPreviewStarterPicks({ starterTracks }: { starterTracks: Sta
   );
 }
 
+export function GuestPreviewWriters({ reviews }: { reviews: FeedBundleReview[] }) {
+  const seen = new Set<string>();
+  const writers = reviews.flatMap((review) => {
+    const writer = review.author;
+    if (!review.entities?.id || !writer?.username || seen.has(writer.username)) return [];
+    seen.add(writer.username);
+    return [writer];
+  }).slice(0, 3);
+  if (writers.length === 0) return <div aria-hidden="true" className="min-h-[12.5rem]" />;
+  return (
+    <section aria-label="Writers to notice" className="min-h-[12.5rem] space-y-2.5">
+      <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
+        Writers to notice
+      </p>
+      <div>
+        {writers.map((writer) => (
+          <div
+            key={writer.username}
+            data-preview-writer={writer.username}
+            className="flex items-start gap-2 rounded-[0.62rem] px-1 py-2.5"
+          >
+            <Avatar className="size-7 ring-1 ring-white/[0.05]">
+              <AvatarImage
+                src={writer.avatar_url ?? undefined}
+                alt={`@${writer.username}`}
+              />
+              <AvatarFallback className="text-[8px]">
+                {(writer.display_name || writer.username).slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="truncate text-[10px] font-medium text-foreground">
+                {writer.display_name || writer.username}
+              </p>
+              <p className="truncate text-[9px] text-muted-foreground/70">
+                Reviewing lately
+              </p>
+            </div>
+            <span className="select-none pt-1 text-[8.5px] font-medium text-foreground/82">
+              Follow
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function PreviewEditorialRail({
   starterTracks,
   starterPicks,
+  recentWriters,
 }: GuestProductPreviewProps) {
 
   return (
     <aside className="flex min-h-0 flex-col px-3 pb-4 pt-3">
-      <section className="min-h-[12.5rem] space-y-2.5">
-        <p className="px-1 text-[10px] font-medium leading-none text-muted-foreground/70">
-          Discover music
-        </p>
-        <div className="space-y-2 px-1">
-          <p className="text-[12px] font-medium text-foreground/86">Reviews from listeners</p>
-          <p className="text-[10px] leading-5 text-muted-foreground/70">
-            Find new music through listening notes, ratings, and editorial picks.
-          </p>
-        </div>
-      </section>
-
+      {recentWriters ?? <GuestPreviewWriters reviews={[]} />}
       {starterPicks ?? <GuestPreviewStarterPicks starterTracks={starterTracks} />}
 
+      <footer className="mt-5 select-none px-1 text-[8.5px] leading-4 text-muted-foreground/48">
+        <p>Terms&nbsp;&nbsp; Privacy&nbsp;&nbsp; Cookies</p>
+        <p>Changelog&nbsp;&nbsp; GitHub&nbsp;&nbsp; Discord</p>
+        <p>© 2026 Kocteau</p>
+      </footer>
     </aside>
   );
 }
@@ -231,6 +276,7 @@ export default function GuestProductPreview({
   starterTracks,
   starterPicks,
   recentReview,
+  recentWriters,
 }: GuestProductPreviewProps) {
   return (
     <section
@@ -256,7 +302,7 @@ export default function GuestProductPreview({
                 </div>
               </div>
 
-              <PreviewEditorialRail starterTracks={starterTracks} starterPicks={starterPicks} />
+              <PreviewEditorialRail starterTracks={starterTracks} starterPicks={starterPicks} recentWriters={recentWriters} />
             </div>
           </div>
         </div>

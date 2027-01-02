@@ -7,7 +7,7 @@ import GuestHome, {
   GuestRecentReviews,
   ProductFeatureGrid,
 } from "@/components/landing/guest-home";
-import GuestProductPreview, { GuestPreviewReview, GuestPreviewStarterPicks } from "@/components/landing/guest-product-preview";
+import GuestProductPreview, { GuestPreviewReview, GuestPreviewStarterPicks, GuestPreviewWriters } from "@/components/landing/guest-product-preview";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
 import type { StarterTrack } from "@/lib/starter";
 import type { FeedBundleReview } from "@/queries/feed";
@@ -59,6 +59,10 @@ async function HomeProductFeatures({
 
 async function HomePreviewReview({ data }: { data: Promise<FeedBundleReview[]> }) {
   return <GuestPreviewReview reviews={await data} />;
+}
+
+async function HomePreviewWriters({ data }: { data: Promise<FeedBundleReview[]> }) {
+  return <GuestPreviewWriters reviews={await data} />;
 }
 
 async function HomeRecentReviews({
@@ -182,6 +186,11 @@ export default async function HomePage({
               recentReview={
                 <Suspense fallback={<GuestPreviewReview reviews={[]} />}>
                   <HomePreviewReview data={recentReviews} />
+                </Suspense>
+              }
+              recentWriters={
+                <Suspense fallback={<GuestPreviewWriters reviews={[]} />}>
+                  <HomePreviewWriters data={recentReviews} />
                 </Suspense>
               }
               starterPicks={
