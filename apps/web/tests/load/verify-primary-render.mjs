@@ -446,7 +446,10 @@ try {
     if (!baselineRef) {
       assert.equal(await page.locator("h1").count(), 1, "one public landing H1");
       await page.locator("#home-preview-review").waitFor();
-      assert.equal(await page.getByText("Writers to notice", { exact: true }).count(), 0);
+      assert.equal(await page.locator(".kocteau-product-preview").getByText("Writers to notice", { exact: true }).count(), 1);
+      assert.equal(await page.locator("[data-preview-writer]").count(), 1);
+      assert.equal(await page.locator("[data-preview-writer]").getAttribute("data-preview-writer"), "fixture-listener");
+      assert.equal(await page.getByText("Evil Rabbit", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Health", { exact: true }).count(), 0);
     }
     results.push({
