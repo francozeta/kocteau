@@ -183,7 +183,7 @@ describe("brand identity", () => {
 
 describe("catalog structured data", () => {
   it("describes an album without inventing ratings or track reviews", () => {
-    const album = { ...entity, type: "album", title: "Example album" };
+    const album: EntityPage = { ...entity, type: "album", title: "Example album" };
     const graph = buildAlbumPageJsonLd({ entity: album, title: album.title })["@graph"];
     const node = graph.find((item) => item["@type"] === "MusicAlbum");
     assert.equal(node?.name, album.title);
