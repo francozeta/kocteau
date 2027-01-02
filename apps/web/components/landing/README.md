@@ -40,13 +40,14 @@ Do not add a second initial session read or personalize the cached document.
 ## Data Boundaries
 
 The introduction renders independently of public review and starter reads.
-The feature examples use the existing starter and recent-review promises. The
-mini feed uses a separate nested Suspense slot for eligible public reviews from
-the same recent-review promise as the review list and its structured data. Its
-noninteractive shell mirrors the current single-column authenticated Feed with
-shared primary navigation and review display, one centered For You label, a
-mobile-only dock and a desktop-only sidebar. No right rail, fictional account,
-writer roster or hard-coded testimonial is shown. Keep the page's 300-second ISR policy.
+Preview artwork and product examples share one starter promise. The mini feed
+uses a separate nested Suspense slot for the first eligible public review from
+the same recent-review promise as the review list and its structured data. No
+fictional writer roster or hard-coded testimonial is shown. The original desktop-
+style illustration is retained (including the factual editorial picks rail); it
+is an illustrative composition rather than the current authenticated layout.
+Only its static navigation, header and action chrome disable text selection;
+review copy and the actual public landing heading remain selectable. Keep the page's 300-second ISR policy.
 The optional catch-all route returns no build-time static params, then generates
 only `/home` on its first request. Suffixes are rejected before public reads. This
 keeps public origin availability out of the build while retaining cached server

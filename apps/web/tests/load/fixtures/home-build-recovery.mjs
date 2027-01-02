@@ -17,10 +17,6 @@ function assertLandingIdentity(html) {
   assert.ok(title);
   assert.equal(text(title), "Kocteau — Music Reviews, Curation & Discovery");
   assert.ok(document.includes('id="home-preview-review"'), "Public review preview renders server-side");
-  assert.ok(document.includes("data-home-preview-shell"));
-  assert.ok(document.includes("data-home-preview-review-stack"));
-  assert.ok(document.includes("data-home-preview-feed-header"));
-  assert.doesNotMatch(document, /Curated picks|Feed preview/);
   assert.doesNotMatch(document, /Writers to notice|Lee Robinson|Evil Rabbit|Reviewing lately|Mock review/i);
 }
 
@@ -83,7 +79,7 @@ export async function verifyHomeRuntimeRecovery(fixture, appUrl) {
     assert.ok(document.includes(fixture.reviews[0].title),
       "Public reviews must be in server HTML, not only a script payload");
     assert.ok(document.includes("Home recovery starter"),
-      "A failed build or first fill must not pin an empty catalog example");
+      "A failed build or first fill must not pin an empty Starter section");
   };
   try {
     const before = homeReads(fixture).length;

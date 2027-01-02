@@ -106,17 +106,13 @@ try {
       assert.equal(await page.title(), "Kocteau — Music Reviews, Curation & Discovery");
       assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute("href")).pathname, "/");
       assert.equal(await page.locator("#home-preview-review").count(), 1);
-      const shell = page.locator("[data-home-preview-shell]");
-      assert.equal(await shell.count(), 1);
-      assert.equal(await shell.getAttribute("inert"), "");
-      assert.equal(await shell.locator("aside").count(), 1, "one desktop navigation rail, no right rail");
-      assert.equal(await shell.locator("[data-home-preview-sidebar]").isVisible(), name === "desktop");
-      assert.equal(await shell.locator("[data-home-preview-dock]").isVisible(), name === "mobile");
-      assert.equal((await shell.locator("[data-home-preview-feed-header]").innerText()).trim(), "For You");
-      assert.equal(await shell.locator("[data-home-preview-review-stack]").count(), 1);
-      assert.equal(await shell.getByText("Curated picks", { exact: true }).count(), 0);
-      assert.equal(await shell.getByText("Following", { exact: true }).count(), 0);
-      assert.ok(await shell.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "mini shell must fit the preview");
+      const illustration = page.locator(".kocteau-product-preview");
+      assert.equal(await illustration.locator("aside").count(), 2, "retain original preview composition");
+      assert.equal(await illustration.getByText("Curated picks", { exact: true }).count(), 1);
+      assert.equal(await illustration.getByText("Activity", { exact: true }).count(), 0);
+      assert.equal(await illustration.locator("aside").first().evaluate((node) => getComputedStyle(node).userSelect), "none", "static navigation chrome is not selectable");
+      assert.notEqual(await page.locator("#home-preview-review").evaluate((node) => getComputedStyle(node).userSelect), "none", "real review copy stays selectable");
+      assert.notEqual(await heading.evaluate((node) => getComputedStyle(node).userSelect), "none", "heading stays selectable");
       assert.equal(await page.getByText("Writers to notice", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Health", { exact: true }).count(), 0);
       assert.ok(await page.getByRole("link", { name: "Join Kocteau", exact: true }).first().isVisible());
@@ -125,7 +121,7 @@ try {
       await page.locator(".kocteau-product-preview").scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(evidence, name + "-preview.png") });
       assert.deepEqual(errors, []);
-      results.push({ name, width, height, h1: true, canonical: "/", publicPreview: true, singleReadingColumn: true, currentHeader: true, desktopSidebar: name === "desktop", mobileDock: name === "mobile", overflow: false, pageErrors: errors });
+      results.push({ name, width, height, h1: true, canonical: "/", publicPreview: true, originalPreviewComposition: true, selectableReviewCopy: true, nonselectableChrome: true, overflow: false, pageErrors: errors });
     } finally {
       await context.close();
     }

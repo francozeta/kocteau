@@ -88,7 +88,7 @@ Google's stored URL Inspection status and live anonymous GET are different clock
 | Title | Kocteau — Music reviews & discovery | Kocteau — Music Reviews, Curation & Discovery |
 | Description | Music reviews from real listeners. | Review tracks, explore albums, build your music library and discover music through listeners and editorial curation. |
 | Editorial phrase | Primary heading | Secondary editorial interlude |
-| Mini feed | Hardcoded review/author, writer roster, retired navigation | Public review stack from existing promise; current one-column reading shell, desktop sidebar, mobile dock, single For You view; no right rail, unverifiable writer or account |
+| Mini feed | Hardcoded review/author, writer roster, retired navigation | First eligible public review from existing recent-review promise; no unverified writers or account; stable preview frame and factual editorial picks |
 | Social proof | External testimonial carousel | Existing visual interlude with brand's own editorial line; no unverified quote attribution |
 | Structured identity | Organization, WebSite, WebPage, WebApplication, review/track/profile graphs | Same stable organization/site/app/page IDs and founder/case-study identity; aligned descriptions, no marketing alternate names or unverified profile sameAs; album graph and conditional explicit group/person artist type |
 | Album description | Promises reviews | Describes tracks and release context (actual surface) |
@@ -103,17 +103,17 @@ visible; the schema omits unverified identity equivalence.
 ## Verification and budgets
 
 The landing still starts exactly the existing public review and starter promises.
-The mini review stack uses the same promise as the public review list and the
-review feature example; starter tracks are used only by the search feature tile.
-The frame's original heights, existing CSS word reveal timing and CTA destinations
-are retained. The brand stays in the header, metadata and structured site identity;
-the H1 is category-only after visual review.
+The mini review uses the same promise as the recent public review list; the same
+starter promise feeds the preview and feature tiles. The frame's original heights,
+existing CSS word reveal timing and CTA destinations are retained. The H1 is
+category-only after visual review; the brand stays in the existing header,
+title and structured identity.
 Do not use actual customer sessions for preview verification.
 
 Exact candidate requires existing Verify (unit, docs, lint, Next/type build) and
 Native navigation gates; the isolated landing-specific production-build fixture
 checks on-demand ISR, failure/recovery, anonymous root rewrite, noindex suffix,
-one real SSR H1, matching title, real public preview, single reading column, current header and responsive navigation, no fake roster, unchanged
+one real SSR H1, matching title, real public preview, no fake roster, unchanged
 public read budget and cached zero origin reads. WebKit mobile and desktop
 screenshots use only disposable fixture data. No physical iPhone, live origin
 timing, or protected hosted production-like preview is claimed by an isolated run.
@@ -142,15 +142,10 @@ No new runtime dependency/polling, data fetch, schema or infrastructure.
   samples, prioritize confirmed brand queries and indexing over percent growth.
   A position target is a goal, not a forecast.
 
-## Visual review refinement
+## Visual review direction
 
-Current production source (`16add185`) establishes the single-column Feed:
-`app-shell.tsx` uses `kocteau-main-grid` with one column, `authenticated-feed-surface.tsx`
-uses the centered review column, `primary-navigation.ts` defines Feed/Search/Reviews/Library,
-`feed-view-tabs.tsx` places one For You trigger in the header, and `mobile-bottom-bar.tsx`
-uses Feed/Reviews/Library/Profile plus separate Search. The landing preview now mirrors
-those visible surfaces using static controls and shared review/navigation definitions.
-It does not mount an authenticated AppShell or impersonate a viewer. A mobile-only
-dock is inside the preview, not attached to the public landing. No right rail or
-starter picks appear as a Feed module. The title, descriptions, canonical and JSON-LD
-brand identifiers remain unchanged.
+Retain the established mini-interface composition and frame geometry as an
+illustration (not a claim that it is the current authenticated AppShell). Its
+review and picks come from existing public promises rather than a fake roster
+or obsolete Studio/Health controls. Only the illustrative navigation/header/
+action chrome is nonselectable; review content and main copy remain selectable.

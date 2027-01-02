@@ -7,7 +7,7 @@ import GuestHome, {
   GuestRecentReviews,
   ProductFeatureGrid,
 } from "@/components/landing/guest-home";
-import GuestProductPreview, { GuestPreviewReview } from "@/components/landing/guest-product-preview";
+import GuestProductPreview, { GuestPreviewReview, GuestPreviewStarterPicks } from "@/components/landing/guest-product-preview";
 import { FeedReviewStackSkeleton } from "@/components/feed/feed-loading-skeletons";
 import type { StarterTrack } from "@/lib/starter";
 import type { FeedBundleReview } from "@/queries/feed";
@@ -41,15 +41,20 @@ export const metadata = createPageMetadata({
   path: "/",
 });
 
-async function HomeProductFeatures({
+async function HomePreviewStarterPicks({
   tracks,
-  reviews,
 }: {
   tracks: Promise<StarterTrack[]>;
-  reviews: Promise<FeedBundleReview[]>;
 }) {
-  const [starterTracks, publicReviews] = await Promise.all([tracks, reviews]);
-  return <ProductFeatureGrid starterTracks={starterTracks} reviews={publicReviews} />;
+  return <GuestPreviewStarterPicks starterTracks={await tracks} />;
+}
+
+async function HomeProductFeatures({
+  tracks,
+}: {
+  tracks: Promise<StarterTrack[]>;
+}) {
+  return <ProductFeatureGrid starterTracks={await tracks} />;
 }
 
 async function HomePreviewReview({ data }: { data: Promise<FeedBundleReview[]> }) {
@@ -173,16 +178,24 @@ export default async function HomePage({
           }
           productPreview={
             <GuestProductPreview
+              starterTracks={[]}
               recentReview={
                 <Suspense fallback={<GuestPreviewReview reviews={[]} />}>
                   <HomePreviewReview data={recentReviews} />
+                </Suspense>
+              }
+              starterPicks={
+                <Suspense
+                  fallback={<div aria-hidden="true" className="mt-auto min-h-[8rem]" />}
+                >
+                  <HomePreviewStarterPicks tracks={starterTracks} />
                 </Suspense>
               }
             />
           }
           productFeatures={
             <Suspense fallback={<ProductFeatureGrid starterTracks={[]} />}>
-              <HomeProductFeatures tracks={starterTracks} reviews={recentReviews} />
+              <HomeProductFeatures tracks={starterTracks} />
             </Suspense>
           }
         />

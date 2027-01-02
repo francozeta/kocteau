@@ -18,7 +18,7 @@ This method emerged from two reference recordings and iterative feedback. The wo
 | H1 | Five word spans with staggered opacity, blur and upward movement | Editorial typography, intentional line wrap and stable block geometry |
 | Description | One semantic text block, revealing after the first words | One concise factual text block and existing spacing |
 | CTAs | One group after the description begins | Two existing links, focus treatment and destinations |
-| Product frame | Visible from the initial HTML; stationary | Current reading-only grid, background, responsive navigation, centered Feed view and clipping |
+| Product frame | Visible from the initial HTML; stationary | Original grid, background, sidebar, Feed header, review, editorial rail and clipping |
 | Mini UI inner grid | A **single** opacity/blur layer from soft to sharp, with **no translation** | No movement, per-widget stagger, fabricated activity, new rows or content swaps |
 
 The interior mini UI and the frame serve different purposes. Keeping the **frame** present while revealing its **content** helps the composition read as an existing application, rather than a card that flies up from nowhere.
@@ -47,9 +47,9 @@ Source entry points:
 - `apps/web/components/landing/guest-header.tsx`: fixed guest header and its navigation reveal.
 - `apps/web/components/landing/guest-home.tsx`: H1 word spans, description/CTA groups and **height-reserved** product wrapper.
 - `apps/web/components/landing/guest-home-hero.module.css`: semantic entrance classes and one CSS-only motion timeline.
-- `apps/web/components/landing/guest-product-preview.tsx`: stable single-column Feed preview with real public ReviewCards, reusing the existing review promise and the app's navigation/display definitions. The preview is labelled as an illustration of the product rather than a live personal feed.
+- `apps/web/components/landing/guest-product-preview.tsx`: stable Feed preview with a real public ReviewCard and editorial picks, reusing existing promises. The preview is labelled as an illustration of the product rather than a live personal feed.
 
-The preview reserves **28rem mobile, 32rem at `sm`, 36rem at `lg`**, regardless of whether starter data has loaded. Its server-rendered shell does **not** get replaced when the starter promise resolves. The public review stack occupies a nested Suspense slot; the existing height-reserved frame remains stable while the shared review promise resolves. Starter picks remain in the feature examples, not in the Feed preview. This prevents a second animation, a flash or layout displacement on delayed responses.
+The preview reserves **28rem mobile, 32rem at `sm`, 36rem at `lg`**, regardless of whether starter data has loaded. Its server-rendered shell does **not** get replaced when the starter promise resolves. The `Curated picks` portion of the editorial rail and public ReviewCard occupy independent nested Suspense slots; placeholders preserve the frame while the shared promises resolve. This prevents a second animation, a flash or layout displacement on delayed responses.
 
 The outer frame is visible and remains at its final coordinates. Animate only the existing `.kocteau-product-preview > div > div:first-child` grid as a unified layer. Avoid broad selectors on every article, sidebar or button.
 
@@ -79,7 +79,7 @@ The outer frame is visible and remains at its final coordinates. Animate only th
 
 - Verify the public `/home` as signed out and signed in. It stays independent of the private `/` Feed.
 - Inspect first load, hard reload at the top, reload after scrolling, back/forward navigation, and fragment navigation on **iPhone Safari** and desktop.
-- Verify the frame has its final height before and after delayed review data, with no double entry, flash, scroll jump or content change.
+- Verify the frame has its final height before and after delayed starter data, with no double entry, flash, scroll jump or content change.
 - Slow down screen recordings to inspect word order, overlap and the unified product reveal.
 - Verify no scrolling is needed to start entrance, and changing scroll does not replay it.
 - Check keyboard focus, screen-reader headings, reduced motion, JavaScript disabled, and narrow-screen clipping.

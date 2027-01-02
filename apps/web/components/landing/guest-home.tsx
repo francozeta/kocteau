@@ -117,9 +117,8 @@ function GuestHomeHero() {
   );
 }
 
-export function ProductFeatureGrid({ starterTracks, reviews = [] }: { starterTracks: StarterTrack[]; reviews?: FeedBundleReview[] }) {
+export function ProductFeatureGrid({ starterTracks }: { starterTracks: StarterTrack[] }) {
   const visibleTracks = starterTracks.slice(0, 3);
-  const visibleReviews = reviews.filter((review) => review.entities?.id && review.author?.username).slice(0, 2);
 
   return (
     <section
@@ -139,27 +138,22 @@ export function ProductFeatureGrid({ starterTracks, reviews = [] }: { starterTra
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <div className="flex h-11 items-center gap-2.5 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] px-3.5 text-muted-foreground shadow-[0_0_0_1px_oklch(1_0_0/0.06)]">
+              <div className="flex h-11 select-none items-center gap-2.5 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] px-3.5 text-muted-foreground shadow-[0_0_0_1px_oklch(1_0_0/0.06)]">
                 <Search className="size-3.5 shrink-0" />
                 <span className="truncate text-[11px]">Search tracks, albums, or artists…</span>
               </div>
               <div className="mt-auto grid grid-cols-3 gap-2" aria-hidden="true">
                 {visibleTracks.length > 0
                   ? visibleTracks.map((track) => (
-                      <figure key={track.id} className="min-w-0">
-                        <EntityCoverImage
-                          src={track.cover_url}
-                          alt=""
-                          sizes="96px"
-                          variant="thumbnail"
-                          className="aspect-square w-full rounded-[0.55rem] bg-muted outline outline-1 -outline-offset-1 outline-white/10"
-                          imageClassName="saturate-[0.82]"
-                        />
-                        <figcaption className="mt-1.5 text-center">
-                          <p className="truncate text-[9px] font-medium text-foreground/86">{track.title}</p>
-                          <p className="truncate text-[8px] text-muted-foreground/58">{track.artist_name}</p>
-                        </figcaption>
-                      </figure>
+                      <EntityCoverImage
+                        key={track.id}
+                        src={track.cover_url}
+                        alt=""
+                        sizes="96px"
+                        variant="thumbnail"
+                        className="aspect-square w-full rounded-[0.55rem] bg-muted outline outline-1 -outline-offset-1 outline-white/10"
+                        imageClassName="saturate-[0.82]"
+                      />
                     ))
                   : [0, 1, 2].map((index) => (
                       <span
@@ -182,11 +176,11 @@ export function ProductFeatureGrid({ starterTracks, reviews = [] }: { starterTra
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex select-none items-center justify-between">
                 <span className="text-[10px] font-medium text-muted-foreground/62">New review</span>
                 <span className="text-[9px] text-muted-foreground/42">Draft</span>
               </div>
-              <div className="mt-4 flex gap-1 text-foreground/88" aria-hidden="true">
+              <div className="mt-4 flex select-none gap-1 text-foreground/88" aria-hidden="true">
                 {Array.from({ length: 5 }).map((_, index) => (
                   <Star key={index} className="size-3.5" fill="currentColor" stroke="currentColor" />
                 ))}
@@ -215,28 +209,40 @@ export function ProductFeatureGrid({ starterTracks, reviews = [] }: { starterTra
         <article className="min-w-0">
           <div className="h-[14rem] rounded-[0.9rem] bg-[var(--kocteau-surface)] p-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[calc(0.9rem-4px)] bg-[var(--kocteau-canvas)] p-4">
-              <p className="flex h-8 items-center justify-center text-[11px] font-medium text-foreground">For You</p>
+              <div className="flex select-none items-center gap-1.5 text-[9.5px] font-medium">
+                <span className="rounded-full bg-foreground/[0.08] px-2.5 py-1.5 text-foreground">For You</span>
+                <span className="px-2 py-1.5 text-muted-foreground/55">Following</span>
+                <span className="px-2 py-1.5 text-muted-foreground/55">Trending</span>
+              </div>
               <div className="mt-4 space-y-2.5" aria-hidden="true">
-                {visibleReviews.length > 0
-                  ? visibleReviews.map((review) => (
+                {visibleTracks.length > 0
+                  ? visibleTracks.slice(0, 2).map((track) => (
                       <div
-                        key={review.id}
-                        className="flex items-center gap-3 border-b border-foreground/[0.06] px-1 pb-2.5"
+                        key={track.id}
+                        className="flex items-center gap-3 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] p-2.5 shadow-[0_0_0_1px_oklch(1_0_0/0.055)]"
                       >
                         <EntityCoverImage
-                          src={review.entities?.cover_url}
+                          src={track.cover_url}
                           alt=""
                           sizes="40px"
                           variant="thumbnail"
                           className="size-9 shrink-0 rounded-[0.42rem] bg-muted outline outline-1 -outline-offset-1 outline-white/10"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[10px] font-medium text-foreground/86">{review.entities?.title}</p>
-                          <p className="mt-0.5 truncate text-[9px] text-muted-foreground/55">{review.author?.display_name || review.author?.username}</p>
+                          <p className="truncate text-[10px] font-medium text-foreground/86">{track.title}</p>
+                          <p className="mt-0.5 truncate text-[9px] text-muted-foreground/55">{track.artist_name}</p>
                         </div>
                       </div>
                     ))
-                  : <p className="py-8 text-center text-[10px] text-muted-foreground/55">Public music reviews</p>}
+                  : [0, 1].map((index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 rounded-[0.65rem] bg-[var(--kocteau-surface-control)] p-2.5"
+                      >
+                        <span className="size-9 shrink-0 rounded-[0.42rem] bg-foreground/[0.045]" />
+                        <span className="h-1.5 w-24 rounded-full bg-foreground/[0.065]" />
+                      </div>
+                    ))}
               </div>
             </div>
           </div>

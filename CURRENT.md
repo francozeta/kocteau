@@ -5,9 +5,9 @@
 [SEO baseline and candidate](.plan/brand-identity-seo-2027.md) prioritizes brand
 recognition over creative direction. Search Console confirms the root is indexed
 and selected as canonical; no visible brand-query rows in the sampled 90 days.
-The landing has one category H1, brand identity in the header/metadata, accurate
-track-review copy, a current single-column mini Feed with responsive navigation
-and public reviews from the existing promise, an editorial interlude, and
+The landing has one category H1 with brand identity in the existing header and
+metadata, accurate track-review copy,
+public mini-feed data from the existing promise, an editorial interlude, and
 aligned metadata and entity schemas. No new reads, dependencies, permissions,
 route or database changes. CI/isolated browser evidence and protected preview
 remain release gates; no production promotion or ranking promise.
